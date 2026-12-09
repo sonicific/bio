@@ -3,7 +3,7 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { MotionConfig, motion } from 'motion/react';
-import { ExternalLink, Copy, Check } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
 import { ChannelLinkItem, ShopData } from '@/lib/mintify-data';
 import {
   ChannelBrandIcon,
@@ -276,23 +276,17 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           <ChannelBrandIcon icon={channel.icon} variant="card" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
-                              {channel.title}
-                            </h3>
-                            <ExternalLink
-                              className="w-3.5 h-3.5 text-light-on-surface-variant dark:text-[#8CA398] opacity-45 group-hover:opacity-90 transition-opacity shrink-0"
-                              aria-hidden="true"
-                            />
-                          </div>
-                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
-                            {channel.subtitle}
-                          </p>
+                          <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
+                            {channel.title}
+                          </h3>
                           {channel.displayDomain && (
-                            <p className="font-mono text-[11px] leading-4 text-light-primary/80 dark:text-[#7BD8B1]/85 truncate mt-0.5">
+                            <p className="font-mono text-[11px] leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
                               {channel.displayDomain}
                             </p>
                           )}
+                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate mt-0.5">
+                            {channel.subtitle}
+                          </p>
                         </div>
                       </a>
                     )}

@@ -2,7 +2,12 @@
 
 import React from 'react';
 import { Globe } from 'lucide-react';
-import { ChromeBrowserIcon, SafariBrowserIcon } from '@/components/BrandIcons';
+import {
+  ChromeBrowserIcon,
+  SafariBrowserIcon,
+  EdgeBrowserIcon,
+  SamsungInternetBrowserIcon,
+} from '@/components/BrandIcons';
 
 export function ShoppingGuideCard() {
   return (
@@ -21,22 +26,40 @@ export function ShoppingGuideCard() {
       </div>
 
       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE] leading-relaxed">
-        Visiting from TikTok? Open your favorite store in Chrome or Safari for a smoother shopping
-        experience.
+        Visiting from TikTok? Open your favorite store in Chrome, Safari, Edge, or Samsung
+        Internet for a smoother shopping experience.
       </p>
 
       <div className="flex items-center justify-center gap-4 py-1" aria-hidden="true">
-        <span className="inline-flex items-center justify-center rounded-full shadow-sm">
+        <span
+          title="Chrome"
+          className="inline-flex items-center justify-center rounded-full shadow-sm"
+        >
           <ChromeBrowserIcon className="w-8 h-8" />
         </span>
-        <span className="inline-flex items-center justify-center rounded-full shadow-sm">
+        <span
+          title="Safari"
+          className="inline-flex items-center justify-center rounded-full shadow-sm"
+        >
           <SafariBrowserIcon className="w-8 h-8" />
+        </span>
+        <span
+          title="Microsoft Edge"
+          className="inline-flex items-center justify-center rounded-full shadow-sm"
+        >
+          <EdgeBrowserIcon className="w-8 h-8" />
+        </span>
+        <span
+          title="Samsung Internet"
+          className="inline-flex items-center justify-center rounded-xl shadow-sm"
+        >
+          <SamsungInternetBrowserIcon className="w-8 h-8" />
         </span>
       </div>
 
       <ol className="rounded-md px-3.5 py-3 bg-[#047857]/[0.07] dark:bg-[#10B981]/[0.10] border border-[#047857]/12 dark:border-[#34D399]/18 flex flex-col gap-1.5 font-body text-body-sm text-light-on-surface dark:text-[#E5F2EC]">
         <li>1. Copy your favorite store link.</li>
-        <li>2. Paste it into Chrome or Safari.</li>
+        <li>2. Paste it into Chrome, Safari, Edge, or Samsung Internet.</li>
         <li>3. Explore, shop, and enjoy!</li>
       </ol>
     </section>

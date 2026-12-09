@@ -1,7 +1,7 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { MintifyHubClient } from '@/components/MintifyHubClient';
-import { fetchShopDataFromSheet, resolveShopTab } from '@/lib/google-sheets';
+import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
 import { buildShopJsonLd, buildShopMetadata } from '@/lib/shop-seo';
 
 interface ShopRoutePageProps {
@@ -16,8 +16,8 @@ async function loadShopByParam(params: Promise<{ shop: string }>) {
   } catch {
     // Keep raw segment if percent-encoding is malformed
   }
-  const tabName = resolveShopTab({ paramShop: decodedShop });
-  return fetchShopDataFromSheet(tabName);
+  const identifier = resolveShopIdentifier({ idParam: decodedShop });
+  return fetchShopDataFromSheet(identifier);
 }
 
 export async function generateMetadata({ params }: ShopRoutePageProps): Promise<Metadata> {

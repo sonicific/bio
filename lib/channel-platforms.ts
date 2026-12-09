@@ -216,6 +216,30 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
   return null;
 }
 
+const PLATFORM_DISPLAY_NAMES: Partial<Record<ChannelPlatform, string>> = {
+  [ChannelPlatform.YouTube]: 'YouTube',
+  [ChannelPlatform.TikTok]: 'TikTok',
+  [ChannelPlatform.Facebook]: 'Facebook',
+  [ChannelPlatform.Instagram]: 'Instagram',
+  [ChannelPlatform.Threads]: 'Threads',
+  [ChannelPlatform.KoFi]: 'Ko-fi',
+  [ChannelPlatform.BuyMeACoffee]: 'Buy Me a Coffee',
+  [ChannelPlatform.Gmail]: 'Gmail',
+  [ChannelPlatform.Email]: 'Email',
+  [ChannelPlatform.X]: 'X',
+  [ChannelPlatform.Telegram]: 'Telegram',
+  [ChannelPlatform.Zalo]: 'Zalo',
+  [ChannelPlatform.Shopee]: 'Shopee',
+  [ChannelPlatform.Lazada]: 'Lazada',
+  [ChannelPlatform.Discord]: 'Discord',
+  [ChannelPlatform.LinkedIn]: 'LinkedIn',
+  [ChannelPlatform.GitHub]: 'GitHub',
+  [ChannelPlatform.WhatsApp]: 'WhatsApp',
+  [ChannelPlatform.Spotify]: 'Spotify',
+  [ChannelPlatform.Patreon]: 'Patreon',
+  [ChannelPlatform.Twitch]: 'Twitch',
+};
+
 export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
   displayDomain: string;
   href: string;
@@ -225,12 +249,25 @@ export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
   const parsed = new URL(withProtocol);
   const rawHost = cleaned.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./i, '');
   const lowerHost = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const cleanPath = parsed.pathname.replace(/\/+$/, '');
 
   const preset = KNOWN_STORE_PRESETS[lowerHost];
   if (preset) {
     return {
       ...preset,
       displayDomain: rawHost || lowerHost,
+      href: parsed.toString(),
+    };
+  }
+
+  const matchedPlatform = matchPlatformByUrl(parsed.toString());
+  if (matchedPlatform && PLATFORM_DISPLAY_NAMES[matchedPlatform]) {
+    const compactPath = cleanPath && cleanPath.length <= 36 ? cleanPath : '';
+    return {
+      title: PLATFORM_DISPLAY_NAMES[matchedPlatform]!,
+      subtitle: `Visit our ${PLATFORM_DISPLAY_NAMES[matchedPlatform]} channel`,
+      platform: matchedPlatform,
+      displayDomain: `${lowerHost}${compactPath}`,
       href: parsed.toString(),
     };
   }
@@ -242,7 +279,7 @@ export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const lower = lowerHost.toLowerCase();
-  let platform = matchPlatformByUrl(parsed.toString()) || ChannelPlatform.Store;
+  let platform = matchedPlatform || ChannelPlatform.Website;
   let subtitle = 'Official online storefront & deals';
 
   if (lower.includes('coffee') || lower.includes('espresso') || lower.includes('brew')) {

@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   ChannelPlatform,
-  SOCIAL_PLATFORMS,
   enrichDomainEntry,
   resolveChannelPlatform,
 } from '@/lib/channel-platforms';
@@ -13,14 +12,14 @@ import {
   PROFILE,
   ShopData,
   ShopProfile,
-  SocialLinkItem,
   getDefaultShopData,
 } from '@/lib/mintify-data';
 
 const SHEET_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 const TAB_NAME_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
-const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-const DOMAIN_CELL_REGEX = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/;
+const NUMERIC_GID_REGEX = /^[0-9]{1,20}$/;
+const URL_OR_DOMAIN_REGEX = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/i;
+const EMAIL_REGEX = /^(?:mailto:)?[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
 const ATTACHED_SHEET_DIR = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
 const ATTACHED_SHEET_FILENAME = 'Facebook_account_test_7093ebe1';
@@ -34,51 +33,35 @@ const PLATFORM_HOSTS = [
   '.netlify.app',
 ];
 
-const KNOWN_HEADER_KEYS = new Set([
-  'type',
-  'row_type',
-  'kind',
-  'section',
-  'title',
-  'name',
-  'label',
-  'channel',
-  'subtitle',
-  'description',
-  'desc',
-  'url',
-  'href',
-  'link',
-  'domain',
-  'icon',
-  'platform',
-]);
-
-export function sanitizeTabName(raw: string | null | undefined): string {
-  const fallback = (process.env.DEFAULT_SHOP_TAB || PROFILE.tabName).trim();
-  if (!raw) return fallback;
-  const trimmed = raw.trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./i, '');
-  if (!trimmed || !TAB_NAME_REGEX.test(trimmed)) {
-    return fallback;
-  }
-  return trimmed;
+export interface ShopIdentifier {
+  /** Tab name (e.g. "mintifystore.com") when provided by name or custom domain */
+  tabName: string | null;
+  /** Numeric Google Sheet tab gid (e.g. "0", "1847291042") when provided as numeric ID */
+  gid: string | null;
 }
 
-export function resolveShopTab({
-  paramShop,
-  queryShop,
+export function resolveShopIdentifier({
+  idParam,
   hostHeader,
 }: {
-  paramShop?: string | null;
-  queryShop?: string | null;
+  idParam?: string | null;
   hostHeader?: string | null;
-}): string {
-  if (paramShop && paramShop.trim()) {
-    return sanitizeTabName(paramShop);
+}): ShopIdentifier {
+  if (idParam && idParam.trim()) {
+    const raw = idParam.trim();
+    if (NUMERIC_GID_REGEX.test(raw)) {
+      return { tabName: null, gid: raw };
+    }
+    const cleanTab = raw
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/.*$/, '')
+      .replace(/^www\./i, '')
+      .trim();
+    if (cleanTab && TAB_NAME_REGEX.test(cleanTab)) {
+      return { tabName: cleanTab, gid: null };
+    }
   }
-  if (queryShop && queryShop.trim()) {
-    return sanitizeTabName(queryShop);
-  }
+
   if (hostHeader) {
     const cleanHost = hostHeader.split(':')[0].trim().toLowerCase().replace(/^www\./, '');
     const isPlatformHost =
@@ -87,10 +70,18 @@ export function resolveShopTab({
         suffix.startsWith('.') ? cleanHost.endsWith(suffix) : cleanHost === suffix
       );
     if (!isPlatformHost && TAB_NAME_REGEX.test(cleanHost)) {
-      return cleanHost;
+      return { tabName: cleanHost, gid: null };
     }
   }
-  return sanitizeTabName(process.env.DEFAULT_SHOP_TAB || PROFILE.tabName);
+
+  // No explicit ID in URL -> use first tab (gid=0) when shared sheet is configured
+  return { tabName: null, gid: null };
+}
+
+function isUrlOrEmailCell(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed || /\s/.test(trimmed)) return false;
+  return URL_OR_DOMAIN_REGEX.test(trimmed) || EMAIL_REGEX.test(trimmed);
 }
 
 function sanitizeHref(raw: string | undefined): string | null {
@@ -122,29 +113,8 @@ function sanitizeHref(raw: string | undefined): string | null {
   return null;
 }
 
-function sanitizeImageUrl(raw: string | undefined, fallback: string): string {
-  if (!raw) return fallback;
-  const trimmed = raw.trim();
-  if (!trimmed) return fallback;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-  } catch {
-    return fallback;
-  }
-  return fallback;
-}
-
-function sanitizeHexColor(raw: string | undefined): string | undefined {
-  if (!raw) return undefined;
-  const trimmed = raw.trim();
-  return HEX_COLOR_REGEX.test(trimmed) ? trimmed : undefined;
-}
-
 /**
- * RFC-4180 compliant CSV parser supporting quoted fields, commas, and newlines.
+ * RFC-4180 compliant CSV parser supporting quoted fields, commas, and UTF-8 text.
  */
 export function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
@@ -196,270 +166,201 @@ export function parseCsvRows(csvText: string): string[][] {
   return rows;
 }
 
-function normalizeHeader(header: string): string {
-  return header
-    .trim()
-    .toLowerCase()
-    .replace(/^\ufeff/, '')
-    .replace(/[^a-z0-9]+/g, '_');
-}
-
-function getField(record: Record<string, string>, keys: string[]): string {
-  for (const key of keys) {
-    const val = record[key];
-    if (val !== undefined && val.trim() !== '') {
-      return val.trim();
-    }
-  }
-  return '';
-}
-
-function isRowEnabled(record: Record<string, string>): boolean {
-  const val = getField(record, ['active', 'enabled', 'show', 'status']).toLowerCase();
-  if (!val) return true;
-  return !['false', '0', 'no', 'off', 'hidden', 'inactive', 'disabled'].includes(val);
-}
-
-function buildDefaultProfileForTab(tabName: string): ShopProfile {
-  const isDefaultTab = tabName.toLowerCase() === PROFILE.tabName.toLowerCase();
-  if (isDefaultTab) {
-    return { ...PROFILE, tabName };
+function formatShopNameFromTab(tabName: string): string {
+  const clean = tabName.trim();
+  if (!clean) return PROFILE.name;
+  if (clean.toLowerCase() === PROFILE.domain.toLowerCase()) {
+    return PROFILE.name;
   }
 
-  const inferredDomain = tabName.includes('.') ? tabName : `${tabName}.mintifystore.com`;
-  const inferredName = tabName.includes('.')
-    ? tabName
-        .split('.')[0]
-        .replace(/[-_]+/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : tabName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  // Strip TLD if tabName is a domain (e.g., "EspressoCraft.site" -> "EspressoCraft")
+  const base = clean.includes('.') ? clean.split('.')[0] : clean;
+  const spaced = base
+    .replace(/[-_]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .trim();
+
+  if (!spaced) return clean;
+  return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopProfile {
+  const cleanTab = tabName?.trim();
+  if (!cleanTab) {
+    return {
+      ...PROFILE,
+      tagline: shopDesc || PROFILE.tagline,
+      bio: shopDesc || PROFILE.bio,
+    };
+  }
+
+  const displayDomain = cleanTab.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  const fullUrl = displayDomain.includes('.')
+    ? `https://${displayDomain}`
+    : PROFILE.fullUrl;
 
   return {
-    tabName,
-    name: inferredName || PROFILE.name,
-    domain: inferredDomain,
-    fullUrl: `https://${inferredDomain}`,
+    tabName: displayDomain,
+    name: formatShopNameFromTab(displayDomain),
+    domain: displayDomain,
+    fullUrl,
     email: PROFILE.email,
-    tagline: PROFILE.tagline,
-    bio: PROFILE.bio,
+    tagline: shopDesc || PROFILE.tagline,
+    bio: shopDesc || PROFILE.bio,
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
     avatarUrl: DEFAULT_AVATAR_URL,
   };
 }
 
+function isSimpleHeaderRow(col0: string, col1: string): boolean {
+  const a = col0.trim().toLowerCase();
+  const b = col1.trim().toLowerCase();
+  return (
+    ['url', 'link', 'domain', 'website', 'href'].includes(a) &&
+    ['desc', 'description', 'subtitle', 'mo ta', 'mô tả', ''].includes(b)
+  );
+}
+
 /**
- * Parses either a structured headered sheet OR a simple headerless domain/URL list sheet
- * (like the attached Facebook_account_test_7093ebe1 export).
+ * Parses a shop tab using the exact user format:
+ * - Tab name = shop displayed domain (and derived shop display name)
+ * - Line 1 (Row 1) = Shop description (unless Row 1 is blank or already a link URL)
+ * - Each subsequent row = 2 columns: Col 1 = URL, Col 2 = Link description
  */
-function parseSheetMatrix(
+function parseShopTabMatrix(
   matrix: string[][],
-  tabName: string,
+  resolvedTabName: string | null,
   source: 'google-sheet' | 'attached-sheet'
 ): ShopData | null {
-  const nonEmptyRows = matrix.filter((row) => row.some((cell) => cell && cell.trim() !== ''));
-  if (nonEmptyRows.length === 0) return null;
+  if (!matrix || matrix.length === 0) return null;
 
-  const firstRowHeaders = nonEmptyRows[0].map(normalizeHeader);
-  const hasKnownHeaders = firstRowHeaders.some((h) => KNOWN_HEADER_KEYS.has(h));
-  const profile = buildDefaultProfileForTab(tabName);
+  let shopDescription: string | undefined;
+  let linkStartIndex = 0;
 
-  // Mode 1: Headerless domain/URL list (e.g., 1 column of store domains)
-  if (!hasKnownHeaders) {
-    const channels: ChannelLinkItem[] = [];
-    nonEmptyRows.forEach((row, idx) => {
-      const cells = row.map((c) => c.trim()).filter(Boolean);
-      const urlCell = cells.find((c) => DOMAIN_CELL_REGEX.test(c) || c.includes('@'));
-      if (!urlCell) return;
+  // Check Line 1 (index 0) for Shop Description
+  const line1 = matrix[0] || [];
+  const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
+  const line1Col1 = (line1[1] || '').trim();
 
-      const safeUrl = sanitizeHref(urlCell);
-      if (!safeUrl) return;
-
-      if (safeUrl.startsWith('mailto:')) {
-        const emailAddr = safeUrl.slice(7);
-        profile.email = emailAddr;
-        channels.push({
-          id: `${source}-ch-${idx}`,
-          icon: resolveChannelPlatform(undefined, safeUrl, 'Contact'),
-          title: cells.find((c) => c !== urlCell) || 'Contact Us',
-          subtitle: emailAddr,
-          displayDomain: emailAddr,
-          href: safeUrl,
-          actionType: 'contact',
-        });
-        return;
-      }
-
-      const enriched = enrichDomainEntry(urlCell);
-      const customTitle = cells.length >= 2 && cells[0] !== urlCell ? cells[0] : enriched.title;
-      const customSubtitle =
-        cells.length >= 3 && cells[1] !== urlCell ? cells[1] : enriched.subtitle;
-
-      channels.push({
-        id: `${source}-ch-${idx}`,
-        icon: enriched.platform,
-        title: customTitle,
-        subtitle: customSubtitle,
-        displayDomain: enriched.displayDomain,
-        href: enriched.href,
-        actionType: 'link',
-      });
-    });
-
-    if (channels.length === 0) return null;
-
-    return {
-      profile,
-      socials: [],
-      channels,
-      source,
-    };
+  if (line1Col0 && !isUrlOrEmailCell(line1Col0) && !isSimpleHeaderRow(line1Col0, line1Col1)) {
+    shopDescription = line1Col0;
+    linkStartIndex = 1;
   }
 
-  // Mode 2: Structured headered sheet
-  const headers = firstRowHeaders;
-  const records = nonEmptyRows
-    .slice(1)
-    .map((row, idx) => {
-      const obj: Record<string, string> = {};
-      headers.forEach((h, i) => {
-        if (h) obj[h] = (row[i] ?? '').trim();
-      });
-      return { obj, idx };
-    })
-    .filter(({ obj }) => isRowEnabled(obj));
-
-  if (records.length === 0) return null;
-
-  records.sort((a, b) => {
-    const orderA = Number(getField(a.obj, ['order', 'sort', 'priority']));
-    const orderB = Number(getField(b.obj, ['order', 'sort', 'priority']));
-    const validA = !Number.isNaN(orderA) && getField(a.obj, ['order', 'sort', 'priority']) !== '';
-    const validB = !Number.isNaN(orderB) && getField(b.obj, ['order', 'sort', 'priority']) !== '';
-    if (validA && validB) return orderA - orderB;
-    if (validA) return -1;
-    if (validB) return 1;
-    return a.idx - b.idx;
-  });
-
-  const socials: SocialLinkItem[] = [];
+  const profile = buildProfileFromTab(resolvedTabName, shopDescription);
   const channels: ChannelLinkItem[] = [];
 
-  for (const { obj, idx } of records) {
-    const rowType = getField(obj, ['type', 'row_type', 'kind', 'section']).toLowerCase();
+  for (let i = linkStartIndex; i < matrix.length; i++) {
+    const row = matrix[i];
+    if (!row) continue;
 
-    if (rowType === 'profile' || rowType === 'shop' || rowType === 'meta' || rowType === 'header') {
-      const name = getField(obj, ['title', 'name', 'shop_name']);
-      const tagline = getField(obj, ['subtitle', 'tagline', 'description', 'bio']);
-      const bio = getField(obj, ['bio', 'description', 'subtitle']);
-      const domain = getField(obj, ['domain', 'handle']);
-      const url = sanitizeHref(getField(obj, ['url', 'href', 'link', 'website']));
-      const email = getField(obj, ['email', 'contact_email']);
-      const avatar = getField(obj, ['avatar', 'avatar_url', 'logo', 'image']);
-      const wallpaper = getField(obj, ['wallpaper', 'wallpaper_url', 'background', 'bg']);
+    const col0 = (row[0] || '').replace(/^\ufeff/, '').trim();
+    const col1 = (row[1] || '').trim();
+    const col2 = (row[2] || '').trim();
 
-      if (name) profile.name = name;
-      if (tagline) profile.tagline = tagline;
-      if (bio) profile.bio = bio;
-      if (domain) {
-        profile.domain = domain.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-      } else if (url && url.startsWith('http')) {
-        try {
-          profile.domain = new URL(url).hostname.replace(/^www\./, '');
-        } catch {
-          // keep existing domain
-        }
-      }
-      if (url && url.startsWith('http')) {
-        profile.fullUrl = url;
-      } else {
-        profile.fullUrl = `https://${profile.domain}`;
-      }
-      if (email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        profile.email = email;
-      }
-      profile.avatarUrl = sanitizeImageUrl(avatar, profile.avatarUrl);
-      profile.wallpaperUrl = sanitizeImageUrl(wallpaper, profile.wallpaperUrl);
-      continue;
-    }
+    if (!col0) continue;
+    if (isSimpleHeaderRow(col0, col1)) continue;
 
-    const rawUrl = getField(obj, ['url', 'href', 'link', 'target', 'domain']);
-    const safeUrl = sanitizeHref(rawUrl);
+    const safeUrl = sanitizeHref(col0);
     if (!safeUrl) continue;
 
-    const enriched = safeUrl.startsWith('http') ? enrichDomainEntry(rawUrl) : null;
-    const title = getField(obj, ['title', 'name', 'label', 'channel']) || enriched?.title || rawUrl;
-    const subtitle =
-      getField(obj, ['subtitle', 'description', 'desc', 'handle']) ||
-      enriched?.subtitle ||
-      (safeUrl.startsWith('mailto:') ? 'Partnerships & inquiries' : 'Open channel');
-
-    const icon = resolveChannelPlatform(
-      getField(obj, ['icon', 'platform', 'channel_type']),
-      safeUrl,
-      title
-    );
-    const accentColor = sanitizeHexColor(getField(obj, ['color', 'accent', 'border_color']));
-
-    if (rowType === 'social' || rowType === 'icon') {
-      socials.push({
-        id: `sheet-social-${idx}`,
-        icon,
-        label: title,
-        handle: subtitle || title,
+    if (safeUrl.startsWith('mailto:')) {
+      const emailAddr = safeUrl.slice(7);
+      profile.email = emailAddr;
+      const platform = resolveChannelPlatform(undefined, safeUrl, col1 || 'Email');
+      channels.push({
+        id: `${source}-link-${i}`,
+        icon: platform,
+        title: platform === ChannelPlatform.Gmail ? 'Gmail' : 'Contact Me',
+        displayDomain: emailAddr,
+        subtitle: col1 || 'Partnerships & inquiries',
         href: safeUrl,
-        accentColor,
+        actionType: 'contact',
       });
       continue;
     }
 
-    const isContact =
-      safeUrl.startsWith('mailto:') ||
-      icon === ChannelPlatform.Email ||
-      (icon === ChannelPlatform.Gmail && safeUrl.startsWith('mailto:'));
-    if (safeUrl.startsWith('mailto:')) {
-      profile.email = safeUrl.slice(7);
-    }
+    const enriched = enrichDomainEntry(col0);
+    const title = col2 || enriched.title;
+    const desc = col1 || enriched.subtitle;
 
     channels.push({
-      id: `sheet-channel-${idx}`,
-      icon,
+      id: `${source}-link-${i}`,
+      icon: enriched.platform,
       title,
-      subtitle,
-      displayDomain: enriched?.displayDomain,
-      href: safeUrl,
-      actionType: isContact ? 'contact' : 'link',
-      accentColor,
+      displayDomain: enriched.displayDomain,
+      subtitle: desc,
+      href: enriched.href,
+      actionType: 'link',
     });
   }
 
-  const resolvedSocials: SocialLinkItem[] =
-    socials.length > 0
-      ? socials
-      : channels
-          .filter((ch) => SOCIAL_PLATFORMS.has(ch.icon))
-          .slice(0, 6)
-          .map((ch) => ({
-            id: `derived-${ch.id}`,
-            icon: ch.icon,
-            label: ch.title,
-            handle: ch.subtitle,
-            href: ch.href,
-            accentColor: ch.accentColor,
-          }));
-
-  if (channels.length === 0 && resolvedSocials.length === 0) {
+  if (channels.length === 0) {
     return null;
   }
 
   return {
     profile,
-    socials: resolvedSocials,
+    socials: [],
     channels,
     source,
   };
 }
 
-async function readAttachedSheetData(tabName: string): Promise<ShopData | null> {
+function extractSheetIdFromEnv(): string | null {
+  const rawId = (process.env.GOOGLE_SHEET_ID || '').trim();
+  if (rawId && SHEET_ID_REGEX.test(rawId)) {
+    return rawId;
+  }
+
+  const rawUrl = (process.env.GOOGLE_SHEET_URL || '').trim();
+  if (rawUrl) {
+    const match = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{10,120})/);
+    if (match && match[1] && SHEET_ID_REGEX.test(match[1])) {
+      return match[1];
+    }
+    if (SHEET_ID_REGEX.test(rawUrl)) {
+      return rawUrl;
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Extracts the real tab name from Google Sheets' Content-Disposition header
+ * (e.g. `attachment; filename="My Sheet - EspressoCraft.site.csv"` -> `EspressoCraft.site`).
+ */
+function extractTabNameFromContentDisposition(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+
+  let filename = '';
+  const utf8Match = headerValue.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
+  if (utf8Match && utf8Match[1]) {
+    try {
+      filename = decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+    } catch {
+      filename = utf8Match[1].trim().replace(/^"|"$/g, '');
+    }
+  } else {
+    const asciiMatch = headerValue.match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
+    if (asciiMatch && asciiMatch[1]) {
+      filename = asciiMatch[1].trim();
+    }
+  }
+
+  if (!filename) return null;
+  const withoutExt = filename.replace(/\.csv$/i, '').trim();
+  const dashIndex = withoutExt.lastIndexOf(' - ');
+  const candidate = (dashIndex >= 0 ? withoutExt.slice(dashIndex + 3) : withoutExt).trim();
+
+  if (candidate && TAB_NAME_REGEX.test(candidate)) {
+    return candidate;
+  }
+  return null;
+}
+
+async function readAttachedSheetData(resolvedTabName: string | null): Promise<ShopData | null> {
   try {
     const resolvedFile = path.resolve(ATTACHED_SHEET_DIR, ATTACHED_SHEET_FILENAME);
     if (!resolvedFile.startsWith(ATTACHED_SHEET_DIR + path.sep)) {
@@ -467,48 +368,43 @@ async function readAttachedSheetData(tabName: string): Promise<ShopData | null> 
     }
     const rawContent = await readFile(resolvedFile, 'utf8');
     const matrix = parseCsvRows(rawContent);
-    return parseSheetMatrix(matrix, tabName, 'attached-sheet');
+    return parseShopTabMatrix(matrix, resolvedTabName, 'attached-sheet');
   } catch {
     return null;
   }
 }
 
-export async function fetchShopDataFromSheet(rawTabName?: string | null): Promise<ShopData> {
-  const tabName = sanitizeTabName(rawTabName);
-  const sheetId = (process.env.GOOGLE_SHEET_ID || '').trim();
-  const apiKey = (process.env.GOOGLE_SHEETS_API_KEY || '').trim();
+export async function fetchShopDataFromSheet(identifier: ShopIdentifier): Promise<ShopData> {
+  const { tabName, gid } = identifier;
+  const sheetId = extractSheetIdFromEnv();
   const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
   const revalidate =
     Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
       ? Math.floor(cacheSecondsRaw)
       : 60;
 
-  // 1. Live Google Sheet via .env when GOOGLE_SHEET_ID is configured
-  if (sheetId && SHEET_ID_REGEX.test(sheetId)) {
+  // 1. Fetch directly from Shared Google Sheet ("Anyone with the link can view")
+  if (sheetId) {
     try {
-      if (apiKey) {
-        const range = encodeURIComponent(`'${tabName.replace(/'/g, "''")}'!A1:Z200`);
-        const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${range}?key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(apiUrl, { next: { revalidate } });
+      const targetGid = gid ?? (!tabName ? '0' : null);
+      const csvUrl = targetGid
+        ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`
+        : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName!)}`;
 
-        if (res.ok) {
-          const json = (await res.json()) as { values?: string[][] };
-          if (Array.isArray(json.values) && json.values.length > 0) {
-            const parsed = parseSheetMatrix(json.values, tabName, 'google-sheet');
-            if (parsed) return parsed;
-          }
-        }
-      }
-
-      const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
-      const csvRes = await fetch(csvUrl, { next: { revalidate } });
+      const csvRes = await fetch(csvUrl, {
+        next: { revalidate },
+        redirect: 'follow',
+      });
 
       if (csvRes.ok) {
         const contentType = csvRes.headers.get('content-type') || '';
         const text = await csvRes.text();
         if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
+          const detectedTabName =
+            tabName ||
+            extractTabNameFromContentDisposition(csvRes.headers.get('content-disposition'));
           const matrix = parseCsvRows(text);
-          const parsed = parseSheetMatrix(matrix, tabName, 'google-sheet');
+          const parsed = parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
           if (parsed) return parsed;
         }
       }
@@ -523,5 +419,5 @@ export async function fetchShopDataFromSheet(rawTabName?: string | null): Promis
     return attachedData;
   }
 
-  return getDefaultShopData(tabName);
+  return getDefaultShopData(tabName || undefined);
 }

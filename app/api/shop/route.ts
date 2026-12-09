@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { fetchShopDataFromSheet, resolveShopTab } from '@/lib/google-sheets';
+import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
 
 export async function GET(req: NextRequest) {
-  const queryTab = req.nextUrl.searchParams.get('tab') || req.nextUrl.searchParams.get('shop');
+  const idParam =
+    req.nextUrl.searchParams.get('id') ||
+    req.nextUrl.searchParams.get('gid') ||
+    req.nextUrl.searchParams.get('tab') ||
+    req.nextUrl.searchParams.get('shop');
   const hostHeader = req.headers.get('x-forwarded-host') || req.headers.get('host');
 
-  const tabName = resolveShopTab({
-    queryShop: queryTab,
+  const identifier = resolveShopIdentifier({
+    idParam,
     hostHeader,
   });
 
-  const shopData = await fetchShopDataFromSheet(tabName);
+  const shopData = await fetchShopDataFromSheet(identifier);
 
   return NextResponse.json(shopData, {
     headers: {

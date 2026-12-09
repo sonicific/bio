@@ -452,46 +452,149 @@ export function LunchBrandIcon({ className = 'w-6 h-6' }: { className?: string }
 export function ChromeBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
-      <circle cx="24" cy="24" r="21" fill="#FFFFFF" />
-      <path
-        fill="#EA4335"
-        d="M24 3a21 21 0 0 1 18.2 10.5H24a10.5 10.5 0 0 0-9.1 5.25L8.2 7.2A20.9 20.9 0 0 1 24 3z"
-      />
-      <path
-        fill="#34A853"
-        d="M8.2 7.2l6.7 11.55a10.5 10.5 0 0 0 9.1 15.75l-6.6 11.4A21 21 0 0 1 8.2 7.2z"
-      />
-      <path
-        fill="#FBBC04"
-        d="M42.2 13.5A21 21 0 0 1 17.4 45.9L24 34.5a10.5 10.5 0 0 0 9.1-15.75H24V13.5h18.2z"
-      />
-      <circle cx="24" cy="24" r="10.2" fill="#FFFFFF" />
-      <circle cx="24" cy="24" r="8.2" fill="#4285F4" />
+      <defs>
+        <clipPath id="chrome-outer-clip">
+          <circle cx="24" cy="24" r="21" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#chrome-outer-clip)">
+        {/* Yellow bottom-right sector */}
+        <circle cx="24" cy="24" r="21" fill="#FBBC04" />
+        {/* Green bottom-left sector with exact tangent edges */}
+        <path
+          fill="#34A853"
+          d="M0.77 2.77 L15.77 28.75 L24 24 L32.23 28.75 L17.23 54.73 L-4 54.73 L-4 2.77 Z"
+        />
+        {/* Red top sector with exact tangent edges */}
+        <path
+          fill="#EA4335"
+          d="M0.77 2.77 L15.77 28.75 L24 24 L24 14.5 L52 14.5 L52 -4 L0.77 -4 Z"
+        />
+      </g>
+      <circle cx="24" cy="24" r="9.8" fill="#FFFFFF" />
+      <circle cx="24" cy="24" r="7.7" fill="#4285F4" />
     </svg>
   );
 }
 
 export function SafariBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
+  const tickAngles = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
   return (
     <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
       <defs>
-        <linearGradient id="safari-bg-grad" x1="24" y1="4" x2="24" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="100%" stopColor="#1D6FF2" />
+        <linearGradient id="safari-dial-grad" x1="24" y1="5" x2="24" y2="43" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38C6FF" />
+          <stop offset="100%" stopColor="#1B6EF3" />
         </linearGradient>
       </defs>
-      <circle cx="24" cy="24" r="21" fill="#F4F7FA" stroke="#E2E8F0" strokeWidth="1.5" />
-      <circle cx="24" cy="24" r="18" fill="url(#safari-bg-grad)" />
-      <path
-        d="M24 8v2.5M24 37.5V40M8 24h2.5M37.5 24H40M12.7 12.7l1.8 1.8M33.5 33.5l1.8 1.8M35.3 12.7l-1.8 1.8M14.5 33.5l-1.8 1.8"
+      <circle cx="24" cy="24" r="21" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
+      <circle cx="24" cy="24" r="18.2" fill="url(#safari-dial-grad)" />
+      {tickAngles.map((deg) => (
+        <line
+          key={deg}
+          x1="24"
+          y1="7.8"
+          x2="24"
+          y2={deg % 90 === 0 ? '11' : '9.8'}
+          stroke="#FFFFFF"
+          strokeWidth={deg % 90 === 0 ? '1.6' : '1.1'}
+          strokeLinecap="round"
+          opacity="0.88"
+          transform={`rotate(${deg} 24 24)`}
+        />
+      ))}
+      <g transform="rotate(45 24 24)">
+        <polygon points="24,9.5 27.6,24 20.4,24" fill="#FF3B30" />
+        <polygon points="24,38.5 27.6,24 20.4,24" fill="#FFFFFF" />
+        <circle cx="24" cy="24" r="1.7" fill="#E2E8F0" />
+      </g>
+    </svg>
+  );
+}
+
+export function EdgeBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="edge-deep" x1="8" y1="30" x2="40" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0C59A4" />
+          <stop offset="100%" stopColor="#114A8B" />
+        </linearGradient>
+        <linearGradient id="edge-mid" x1="10" y1="10" x2="36" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#0078D4" />
+          <stop offset="100%" stopColor="#28A8EA" />
+        </linearGradient>
+        <linearGradient id="edge-top" x1="8" y1="6" x2="42" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#35C1F1" />
+          <stop offset="55%" stopColor="#2CD19F" />
+          <stop offset="100%" stopColor="#4CE08A" />
+        </linearGradient>
+        <clipPath id="edge-outer-clip">
+          <circle cx="24" cy="24" r="21" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#edge-outer-clip)">
+        {/* Lower deep blue wave */}
+        <path
+          fill="url(#edge-deep)"
+          d="M41.5 34.2C37.8 41.2 30.8 45.5 22.8 45.2 11.4 44.8 3 35.4 3 24c0-3 .6-5.8 1.6-8.4 3 10.2 11.8 17.5 23.2 17.5 5.3 0 10.1-1.3 13.7-3.6v4.7z"
+        />
+        {/* Left & middle azure curl */}
+        <path
+          fill="url(#edge-mid)"
+          d="M23.5 3C12 3 3 12.2 3 23.8c0 9.6 6.4 17.8 15.2 20.3-4.6-2.8-7.4-7.8-7.2-13.5.3-7.6 6.5-13.6 14.1-13.6 5.2 0 9.8 2.8 12.2 7.1l7.7-4.1C41.8 10 33.4 3 23.5 3z"
+        />
+        {/* Top mint-teal crest */}
+        <path
+          fill="url(#edge-top)"
+          d="M24 3C14.8 3 7.2 8.9 4.3 17.1c3.4-3.7 8.4-5.9 14.1-5.9 8.9 0 15.8 5.2 15.8 11.7 0 2.7-1.1 5.1-3.1 6.7 8.1-1.1 13.9-6.6 13.9-13.4C45 8.8 35.6 3 24 3z"
+        />
+        {/* Crisp inner white counter */}
+        <circle cx="23.5" cy="24.5" r="7.2" fill="#FFFFFF" />
+      </g>
+    </svg>
+  );
+}
+
+export function SamsungInternetBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="samsung-bg" x1="6" y1="6" x2="42" y2="42" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#7C5CFF" />
+          <stop offset="100%" stopColor="#5243E8" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="3" width="42" height="42" rx="13" fill="url(#samsung-bg)" />
+      {/* Back orbital ring behind planet */}
+      <ellipse
+        cx="24"
+        cy="24"
+        rx="16.2"
+        ry="5.6"
+        fill="none"
         stroke="#FFFFFF"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        opacity="0.85"
+        strokeWidth="2.4"
+        opacity="0.55"
+        transform="rotate(-24 24 24)"
       />
-      <polygon points="34.2,13.8 26.8,26.8 21.2,21.2" fill="#FF3B30" />
-      <polygon points="13.8,34.2 21.2,21.2 26.8,26.8" fill="#FFFFFF" />
-      <circle cx="24" cy="24" r="2.2" fill="#E2E8F0" />
+      {/* Planet sphere */}
+      <circle cx="24" cy="24" r="9.4" fill="#FFFFFF" />
+      {/* Front orbital arc crossing over planet */}
+      <path
+        d="M9.6 29.8 C15.2 31.8 33.4 24.4 38.4 18.2"
+        fill="none"
+        stroke="#6B52F5"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M9.2 30 C14.8 32 33.6 24.4 38.8 18"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

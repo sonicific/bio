@@ -2,27 +2,36 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { MintifyHubClient } from '@/components/MintifyHubClient';
-import { fetchShopDataFromSheet, resolveShopTab } from '@/lib/google-sheets';
+import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
 import { buildShopJsonLd, buildShopMetadata } from '@/lib/shop-seo';
 
 interface HomePageProps {
-  searchParams: Promise<{ shop?: string | string[] }>;
+  searchParams: Promise<{
+    id?: string | string[];
+    shop?: string | string[];
+    gid?: string | string[];
+  }>;
 }
 
-async function loadHomeShopData(searchParams: Promise<{ shop?: string | string[] }>) {
+function firstParam(val?: string | string[]): string | undefined {
+  return Array.isArray(val) ? val[0] : val;
+}
+
+async function loadHomeShopData(searchParams: HomePageProps['searchParams']) {
   const resolvedParams = await searchParams;
-  const rawQueryShop = Array.isArray(resolvedParams.shop)
-    ? resolvedParams.shop[0]
-    : resolvedParams.shop;
+  const rawId =
+    firstParam(resolvedParams.id) ||
+    firstParam(resolvedParams.gid) ||
+    firstParam(resolvedParams.shop);
   const reqHeaders = await headers();
   const hostHeader = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
 
-  const tabName = resolveShopTab({
-    queryShop: rawQueryShop,
+  const identifier = resolveShopIdentifier({
+    idParam: rawId,
     hostHeader,
   });
 
-  return fetchShopDataFromSheet(tabName);
+  return fetchShopDataFromSheet(identifier);
 }
 
 export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
