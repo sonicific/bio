@@ -1,5 +1,9 @@
 import {
-  ChannelIconType,
+  ChannelPlatform,
+  SOCIAL_PLATFORMS,
+  resolveChannelPlatform,
+} from '@/lib/channel-platforms';
+import {
   ChannelLinkItem,
   DEFAULT_AVATAR_URL,
   DEFAULT_WALLPAPER_URL,
@@ -13,32 +17,6 @@ import {
 const SHEET_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 const TAB_NAME_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
-
-const VALID_ICONS = new Set<ChannelIconType>([
-  'website',
-  'tiktok',
-  'youtube',
-  'facebook',
-  'instagram',
-  'contact',
-  'shopee',
-  'telegram',
-  'zalo',
-  'x',
-  'threads',
-  'store',
-]);
-
-const SOCIAL_ICON_SET = new Set<ChannelIconType>([
-  'youtube',
-  'facebook',
-  'tiktok',
-  'instagram',
-  'x',
-  'threads',
-  'telegram',
-  'zalo',
-]);
 
 const PLATFORM_HOSTS = [
   'localhost',
@@ -137,35 +115,6 @@ function sanitizeHexColor(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   return HEX_COLOR_REGEX.test(trimmed) ? trimmed : undefined;
-}
-
-function inferIconType(iconRaw: string | undefined, url: string, title: string): ChannelIconType {
-  const normalized = (iconRaw || '').trim().toLowerCase();
-  if (normalized === 'mail' || normalized === 'email') return 'contact';
-  if (normalized === 'web' || normalized === 'globe' || normalized === 'site') return 'website';
-  if (normalized === 'twitter') return 'x';
-  if (normalized === 'fb') return 'facebook';
-  if (normalized === 'yt') return 'youtube';
-  if (normalized === 'ig') return 'instagram';
-  if (normalized === 'tt') return 'tiktok';
-  if (normalized === 'shop' || normalized === 'cart') return 'store';
-
-  if (VALID_ICONS.has(normalized as ChannelIconType)) {
-    return normalized as ChannelIconType;
-  }
-
-  const hay = `${url} ${title}`.toLowerCase();
-  if (hay.startsWith('mailto:') || hay.includes('contact') || hay.includes('liên hệ')) return 'contact';
-  if (hay.includes('tiktok.com') || hay.includes('tiktok')) return 'tiktok';
-  if (hay.includes('youtube.com') || hay.includes('youtu.be') || hay.includes('youtube')) return 'youtube';
-  if (hay.includes('facebook.com') || hay.includes('fb.com') || hay.includes('facebook')) return 'facebook';
-  if (hay.includes('instagram.com') || hay.includes('instagram')) return 'instagram';
-  if (hay.includes('shopee.')) return 'shopee';
-  if (hay.includes('t.me/') || hay.includes('telegram')) return 'telegram';
-  if (hay.includes('zalo.me') || hay.includes('zalo')) return 'zalo';
-  if (hay.includes('x.com/') || hay.includes('twitter.com')) return 'x';
-  if (hay.includes('threads.net')) return 'threads';
-  return 'website';
 }
 
 /**
@@ -345,7 +294,11 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
 
     if (!title || !safeUrl) continue;
 
-    const icon = inferIconType(getField(obj, ['icon', 'platform', 'channel_type']), safeUrl, title);
+    const icon = resolveChannelPlatform(
+      getField(obj, ['icon', 'platform', 'channel_type']),
+      safeUrl,
+      title
+    );
     const accentColor = sanitizeHexColor(getField(obj, ['color', 'accent', 'border_color']));
 
     if (rowType === 'social' || rowType === 'icon') {
@@ -360,8 +313,11 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
       continue;
     }
 
-    const isContact = icon === 'contact' || safeUrl.startsWith('mailto:');
-    if (isContact && safeUrl.startsWith('mailto:')) {
+    const isContact =
+      safeUrl.startsWith('mailto:') ||
+      icon === ChannelPlatform.Email ||
+      (icon === ChannelPlatform.Gmail && safeUrl.startsWith('mailto:'));
+    if (safeUrl.startsWith('mailto:')) {
       profile.email = safeUrl.slice(7);
     }
 
@@ -381,7 +337,7 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
     socials.length > 0
       ? socials
       : channels
-          .filter((ch) => SOCIAL_ICON_SET.has(ch.icon))
+          .filter((ch) => SOCIAL_PLATFORMS.has(ch.icon))
           .slice(0, 6)
           .map((ch) => ({
             id: `derived-${ch.id}`,

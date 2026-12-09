@@ -112,7 +112,7 @@ export function ContactModal({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 24 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="liquid-glass-card w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border-t sm:border border-light-surface-container-lowest dark:border-dark-outline-variant px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 text-light-on-surface dark:text-dark-on-surface"
+            className="liquid-glass-card w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-xl bg-light-surface-container-lowest/95 dark:bg-[#0F1916]/94 border-t sm:border border-light-surface-container-lowest dark:border-white/[0.12] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 text-light-on-surface dark:text-[#F2F8F5]"
           >
             {/* Mobile Bottom Sheet Grab Handle */}
             <div

@@ -23,7 +23,7 @@ export function LiquidGlassHeader({
   justShared,
 }: LiquidGlassHeaderProps) {
   const subtleActionBtnClass =
-    'liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/60 dark:bg-dark-surface-container-low/55 border border-light-surface-container-lowest/75 dark:border-dark-outline-variant/45 text-light-on-surface-variant/70 dark:text-dark-on-surface-variant/65 hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-lowest/85 dark:hover:bg-dark-surface-container/80 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer';
+    'liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/60 dark:bg-[#111B17]/65 border border-light-surface-container-lowest/75 dark:border-white/[0.11] text-light-on-surface-variant/70 dark:text-[#A4B9AE] hover:text-light-on-surface dark:hover:text-[#F2F8F5] hover:bg-light-surface-container-lowest/85 dark:hover:bg-[#182621]/85 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer';
 
   return (
     <header className="flex items-center justify-between gap-2.5">
@@ -32,10 +32,9 @@ export function LiquidGlassHeader({
         onClick={onCopyDomain}
         aria-label={`Copy ${domain} URL`}
         title="Tap to copy store URL"
-        className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] max-w-[60%] rounded-full bg-light-surface-container-lowest/60 dark:bg-dark-surface-container-low/55 border border-light-surface-container-lowest/75 dark:border-dark-outline-variant/45 hover:bg-light-surface-container-lowest/85 dark:hover:bg-dark-surface-container/80 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+        className="liquid-glass-pill inline-flex items-center px-3 py-1.5 min-h-[36px] max-w-[62%] rounded-full bg-light-surface-container-lowest/60 dark:bg-[#111B17]/65 border border-light-surface-container-lowest/75 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/85 dark:hover:bg-[#182621]/85 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-accent/80 shrink-0" aria-hidden="true" />
-        <span className="font-mono text-[11px] leading-4 text-light-on-surface-variant/85 dark:text-dark-on-surface-variant/80 truncate">
+        <span className="font-mono text-[11px] leading-4 text-light-on-surface-variant/85 dark:text-[#B4C7BE] truncate">
           {domain}
         </span>
       </button>

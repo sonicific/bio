@@ -1,16 +1,6 @@
-export type ChannelIconType =
-  | 'website'
-  | 'tiktok'
-  | 'youtube'
-  | 'facebook'
-  | 'instagram'
-  | 'contact'
-  | 'shopee'
-  | 'telegram'
-  | 'zalo'
-  | 'x'
-  | 'threads'
-  | 'store';
+import { ChannelPlatform } from '@/lib/channel-platforms';
+
+export type ChannelIconType = ChannelPlatform;
 
 export interface ShopProfile {
   tabName: string;
@@ -26,7 +16,7 @@ export interface ShopProfile {
 
 export interface SocialLinkItem {
   id: string;
-  icon: ChannelIconType;
+  icon: ChannelPlatform;
   label: string;
   handle: string;
   href: string;
@@ -35,7 +25,7 @@ export interface SocialLinkItem {
 
 export interface ChannelLinkItem {
   id: string;
-  icon: ChannelIconType;
+  icon: ChannelPlatform;
   title: string;
   subtitle: string;
   href: string;
@@ -71,28 +61,28 @@ export const PROFILE: ShopProfile = {
 export const SOCIAL_LINKS: SocialLinkItem[] = [
   {
     id: 'social-youtube',
-    icon: 'youtube',
+    icon: ChannelPlatform.YouTube,
     label: 'YouTube',
     handle: '@mintifystore',
     href: 'https://www.youtube.com/@mintifystore',
   },
   {
     id: 'social-facebook',
-    icon: 'facebook',
+    icon: ChannelPlatform.Facebook,
     label: 'Facebook',
     handle: 'fb.com/mintifystore',
     href: 'https://www.facebook.com/mintifystore',
   },
   {
     id: 'social-tiktok',
-    icon: 'tiktok',
+    icon: ChannelPlatform.TikTok,
     label: 'TikTok',
     handle: '@mintifystore',
     href: 'https://www.tiktok.com/@mintifystore',
   },
   {
     id: 'social-instagram',
-    icon: 'instagram',
+    icon: ChannelPlatform.Instagram,
     label: 'Instagram',
     handle: '@mintifystore',
     href: 'https://www.instagram.com/mintifystore',
@@ -102,7 +92,7 @@ export const SOCIAL_LINKS: SocialLinkItem[] = [
 export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: 'ch-website',
-    icon: 'website',
+    icon: ChannelPlatform.Website,
     title: 'Open Website',
     subtitle: 'Curated products, deals & guides',
     href: 'https://mintifystore.com',
@@ -110,7 +100,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   },
   {
     id: 'ch-tiktok',
-    icon: 'tiktok',
+    icon: ChannelPlatform.TikTok,
     title: 'TikTok Channel',
     subtitle: 'Daily product unboxings & deals',
     href: 'https://www.tiktok.com/@mintifystore',
@@ -118,7 +108,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   },
   {
     id: 'ch-youtube',
-    icon: 'youtube',
+    icon: ChannelPlatform.YouTube,
     title: 'YouTube Channel',
     subtitle: 'In-depth reviews & tutorials',
     href: 'https://www.youtube.com/@mintifystore',
@@ -126,7 +116,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   },
   {
     id: 'ch-facebook',
-    icon: 'facebook',
+    icon: ChannelPlatform.Facebook,
     title: 'Facebook Fanpage',
     subtitle: 'Community updates & flash sales',
     href: 'https://www.facebook.com/mintifystore',
@@ -134,7 +124,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   },
   {
     id: 'ch-contact',
-    icon: 'contact',
+    icon: ChannelPlatform.Email,
     title: 'Contact Me',
     subtitle: 'Partnerships & brand inquiries',
     href: 'mailto:hello@mintifystore.com',

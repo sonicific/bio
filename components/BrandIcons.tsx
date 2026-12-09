@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChannelIconType } from '@/lib/mintify-data';
+import { ChannelPlatform } from '@/lib/channel-platforms';
 
 export function YouTubeBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -40,7 +40,7 @@ export function TikTokBrandIcon({ className = 'w-5 h-5' }: { className?: string 
         transform="translate(0.7, 0.5)"
       />
       <path
-        className="fill-[#181D1A] dark:fill-[#DFE4DF]"
+        className="fill-[#181D1A] dark:fill-[#F3F8F5]"
         d="M16.6 5.82s.51.5 0 0A4.278 4.278 0 0 1 15.54 3h-3.09v12.4a2.592 2.592 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"
       />
     </svg>
@@ -81,6 +81,18 @@ export function WebsiteGlobeBrandIcon({ className = 'w-6 h-6' }: { className?: s
   );
 }
 
+export function GmailBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M3 7.5V18a1.5 1.5 0 0 0 1.5 1.5H6.5V11L3 7.5z" />
+      <path fill="#34A853" d="M17.5 11v8.5h2A1.5 1.5 0 0 0 21 18V7.5L17.5 11z" />
+      <path fill="#FBBC04" d="M17.5 6.5V11L21 7.5V6a1.5 1.5 0 0 0-2.4-1.2l-1.1 1.7z" />
+      <path fill="#EA4335" d="M6.5 11V6.5L12 10.7l5.5-4.2V11L12 15.2 6.5 11z" />
+      <path fill="#C5221F" d="M3 6v1.5L6.5 11V6.5L5.4 4.8A1.5 1.5 0 0 0 3 6z" />
+    </svg>
+  );
+}
+
 export function ContactMailBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -102,6 +114,59 @@ export function ContactMailBrandIcon({ className = 'w-6 h-6' }: { className?: st
   );
 }
 
+export function ThreadsBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        className="stroke-[#181D1A] dark:stroke-[#F3F8F5]"
+        d="M16.7 11.4c-.2-3.1-2-4.9-4.7-4.9-2.5 0-4.3 1.5-4.7 3.8M15.9 12.2c-.4 2.7-2 4.3-4.3 4.3-1.8 0-3-1-3-2.5 0-1.5 1.3-2.5 3.3-2.5 1.5 0 2.8.3 3.8 1 1.6 1 2.6 2.4 2.6 4.2 0 2.9-2.5 5.1-6.3 5.1-4.6 0-7.5-3.1-7.5-7.7S7.4 3.5 12.3 3.5c4.2 0 7.1 2.2 7.8 5.9"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function KoFiBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 7.5h13a1.5 1.5 0 0 1 1.5 1.5v5.2a5.3 5.3 0 0 1-5.3 5.3H8.8a5.3 5.3 0 0 1-5.3-5.3V7.5z"
+        fill="#29ABE0"
+      />
+      <path
+        d="M17.5 9.2h1.6a2.4 2.4 0 0 1 0 4.8h-1.6"
+        stroke="#29ABE0"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M10.75 15.8s-3.15-1.95-3.15-3.95a1.85 1.85 0 0 1 3.15-1.3 1.85 1.85 0 0 1 3.15 1.3c0 2-3.15 3.95-3.15 3.95z"
+        fill="#FF5E5B"
+      />
+    </svg>
+  );
+}
+
+export function BuyMeACoffeeBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#FFDD00" />
+      <path
+        d="M7.5 9.5h9l-.9 7.6a1.6 1.6 0 0 1-1.6 1.4H10a1.6 1.6 0 0 1-1.6-1.4l-.9-7.6z"
+        fill="#FFFFFF"
+        stroke="#181D1A"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M6.8 9.2h10.4" stroke="#181D1A" strokeWidth="1.7" strokeLinecap="round" />
+      <path d="M8.5 7.2h7" stroke="#181D1A" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M9.4 13.3c1.6.9 3.6.9 5.2 0" stroke="#F59E0B" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function ShopeeBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -117,6 +182,24 @@ export function ShopeeBrandIcon({ className = 'w-6 h-6' }: { className?: string 
         stroke="#FFFFFF"
         strokeWidth="1.9"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function LazadaBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="lazada-grad" x1="2" y1="4" x2="22" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FF6A00" />
+          <stop offset="55%" stopColor="#F50057" />
+          <stop offset="100%" stopColor="#1D2A8A" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#lazada-grad)"
+        d="M12 20.5c-.4 0-.8-.1-1.1-.4L3.6 14.3A4.6 4.6 0 0 1 2 10.8V7.6a2 2 0 0 1 1.1-1.8l3.1-1.5a2 2 0 0 1 2 .2L12 7.1l3.8-2.6a2 2 0 0 1 2-.2l3.1 1.5A2 2 0 0 1 22 7.6v3.2c0 1.4-.6 2.7-1.6 3.5l-7.3 5.8c-.3.3-.7.4-1.1.4z"
       />
     </svg>
   );
@@ -155,23 +238,85 @@ export function XBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path
-        className="fill-[#181D1A] dark:fill-[#DFE4DF]"
+        className="fill-[#181D1A] dark:fill-[#F3F8F5]"
         d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
       />
     </svg>
   );
 }
 
-export function ThreadsBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
+export function DiscordBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" fill="#5865F2" aria-hidden="true">
+      <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+    </svg>
+  );
+}
+
+export function LinkedInBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="#0A66C2" aria-hidden="true">
+      <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 1 1 0-4.125 2.062 2.062 0 0 1 0 4.125zM7.119 20.452H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z" />
+    </svg>
+  );
+}
+
+export function GitHubBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
       <path
-        className="stroke-[#181D1A] dark:stroke-[#DFE4DF]"
-        d="M16.5 11.2c-.2-3-1.9-4.7-4.5-4.7-2.4 0-4.2 1.5-4.6 3.7M15.8 12.1c-.4 2.6-2 4.2-4.3 4.2-1.8 0-3-1-3-2.4 0-1.5 1.3-2.5 3.3-2.5 1.4 0 2.7.3 3.7.9 1.6.9 2.6 2.3 2.6 4.1 0 2.9-2.5 5.1-6.2 5.1-4.5 0-7.4-3-7.4-7.5S7.4 3.5 12.2 3.5c4.2 0 7.1 2.2 7.8 5.8"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        className="fill-[#181D1A] dark:fill-[#F3F8F5]"
+        d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"
       />
+    </svg>
+  );
+}
+
+export function WhatsAppBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="#25D366" />
+      <path
+        fill="#FFFFFF"
+        d="M16.5 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1-.2.2-.6.8-.8.9-.1.2-.3.2-.5.1-.2-.1-1-.4-1.9-1.2-.7-.6-1.2-1.4-1.3-1.6-.1-.2 0-.4.1-.5l.4-.4c.1-.1.2-.3.2-.4.1-.1 0-.3 0-.4-.1-.1-.5-1.3-.7-1.8-.2-.5-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 2 0 1.1.8 2.2.9 2.4.1.2 1.6 2.5 4 3.5.6.2 1 .4 1.3.5.6.2 1.1.1 1.5.1.5-.1 1.4-.6 1.6-1.1.2-.6.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z"
+      />
+    </svg>
+  );
+}
+
+export function SpotifyBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="#1DB954" />
+      <path
+        d="M7.5 9.6c2.9-.8 6.4-.5 9.1.9M8.3 12.7c2.4-.6 5.2-.4 7.4.8M9 15.6c1.9-.5 4.1-.3 5.8.6"
+        stroke="#FFFFFF"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        fill="none"
+      />
+    </svg>
+  );
+}
+
+export function PatreonBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="4" y="4" width="3.5" height="16" rx="1.2" fill="#FF424D" />
+      <circle cx="14.5" cy="10.2" r="5.8" fill="#FF424D" />
+    </svg>
+  );
+}
+
+export function TwitchBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#9146FF"
+        d="M4.3 3L3 6.3v13.4h4.5V22l2.3-2.3h3.6L21 12.1V3H4.3zm14.9 8.4l-2.9 2.9h-4.6l-2.5 2.5v-2.5H6V4.8h13.2v6.6z"
+      />
+      <rect x="14.2" y="7.5" width="1.8" height="4.2" fill="#9146FF" />
+      <rect x="10.2" y="7.5" width="1.8" height="4.2" fill="#9146FF" />
     </svg>
   );
 }
@@ -201,93 +346,150 @@ export function ChannelBrandIcon({
   icon,
   variant = 'card',
 }: {
-  icon: ChannelIconType;
+  icon: ChannelPlatform;
   variant?: 'card' | 'social';
 }) {
   const sizeClass = variant === 'social' ? 'w-5 h-5' : 'w-6 h-6';
 
   switch (icon) {
-    case 'website':
+    case ChannelPlatform.Website:
       return <WebsiteGlobeBrandIcon className={sizeClass} />;
-    case 'tiktok':
+    case ChannelPlatform.TikTok:
       return <TikTokBrandIcon className={sizeClass} />;
-    case 'youtube':
+    case ChannelPlatform.YouTube:
       return variant === 'social' ? (
         <YouTubeBrandIcon className={sizeClass} />
       ) : (
         <YouTubeCardBrandIcon className={sizeClass} />
       );
-    case 'facebook':
+    case ChannelPlatform.Facebook:
       return <FacebookBrandIcon className={sizeClass} />;
-    case 'instagram':
+    case ChannelPlatform.Instagram:
       return <InstagramBrandIcon className={sizeClass} />;
-    case 'contact':
+    case ChannelPlatform.Gmail:
+      return <GmailBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Email:
       return <ContactMailBrandIcon className={sizeClass} />;
-    case 'shopee':
-      return <ShopeeBrandIcon className={sizeClass} />;
-    case 'telegram':
-      return <TelegramBrandIcon className={sizeClass} />;
-    case 'zalo':
-      return <ZaloBrandIcon className={sizeClass} />;
-    case 'x':
-      return <XBrandIcon className={sizeClass} />;
-    case 'threads':
+    case ChannelPlatform.Threads:
       return <ThreadsBrandIcon className={sizeClass} />;
-    case 'store':
+    case ChannelPlatform.KoFi:
+      return <KoFiBrandIcon className={sizeClass} />;
+    case ChannelPlatform.BuyMeACoffee:
+      return <BuyMeACoffeeBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Shopee:
+      return <ShopeeBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Lazada:
+      return <LazadaBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Telegram:
+      return <TelegramBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Zalo:
+      return <ZaloBrandIcon className={sizeClass} />;
+    case ChannelPlatform.X:
+      return <XBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Discord:
+      return <DiscordBrandIcon className={sizeClass} />;
+    case ChannelPlatform.LinkedIn:
+      return <LinkedInBrandIcon className={sizeClass} />;
+    case ChannelPlatform.GitHub:
+      return <GitHubBrandIcon className={sizeClass} />;
+    case ChannelPlatform.WhatsApp:
+      return <WhatsAppBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Spotify:
+      return <SpotifyBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Patreon:
+      return <PatreonBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Twitch:
+      return <TwitchBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Store:
       return <StoreBagBrandIcon className={sizeClass} />;
   }
 }
 
-/**
- * Returns subtle, icon-matched colored border & soft glass tint Tailwind classes
- * for each channel link icon container in both light and dark modes.
- */
-export function getChannelIconBoxClasses(icon: ChannelIconType): string {
-  switch (icon) {
-    case 'website':
-      return 'bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.15] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#0EA5E9]/60 dark:group-hover:border-[#34D399]/70';
-    case 'tiktok':
-      return 'bg-[#FE2C55]/[0.07] dark:bg-[#25F4EE]/[0.12] border-[#FE2C55]/30 dark:border-[#25F4EE]/35 group-hover:border-[#FE2C55]/55 dark:group-hover:border-[#25F4EE]/65';
-    case 'youtube':
-      return 'bg-[#FF0000]/[0.07] dark:bg-[#FF0000]/[0.14] border-[#FF0000]/30 dark:border-[#FF5C5C]/40 group-hover:border-[#FF0000]/55 dark:group-hover:border-[#FF5C5C]/70';
-    case 'facebook':
-      return 'bg-[#1877F2]/[0.08] dark:bg-[#1877F2]/[0.16] border-[#1877F2]/35 dark:border-[#60A5FA]/40 group-hover:border-[#1877F2]/60 dark:group-hover:border-[#60A5FA]/70';
-    case 'instagram':
-      return 'bg-[#D6249F]/[0.08] dark:bg-[#D6249F]/[0.15] border-[#D6249F]/35 dark:border-[#F472B6]/40 group-hover:border-[#D6249F]/60 dark:group-hover:border-[#F472B6]/70';
-    case 'contact':
-      return 'bg-[#F59E0B]/[0.09] dark:bg-[#F59E0B]/[0.15] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#EF4444]/60 dark:group-hover:border-[#FBBF24]/70';
-    case 'shopee':
-      return 'bg-[#EE4D2D]/[0.08] dark:bg-[#EE4D2D]/[0.15] border-[#EE4D2D]/35 dark:border-[#FB7185]/40 group-hover:border-[#EE4D2D]/60';
-    case 'telegram':
-      return 'bg-[#229ED9]/[0.08] dark:bg-[#229ED9]/[0.15] border-[#229ED9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#229ED9]/65';
-    case 'zalo':
-      return 'bg-[#0068FF]/[0.08] dark:bg-[#0068FF]/[0.15] border-[#0068FF]/35 dark:border-[#60A5FA]/40 group-hover:border-[#0068FF]/65';
-    case 'x':
-    case 'threads':
-      return 'bg-[#181D1A]/[0.05] dark:bg-[#DFE4DF]/[0.10] border-[#181D1A]/20 dark:border-[#DFE4DF]/25 group-hover:border-[#181D1A]/40 dark:group-hover:border-[#DFE4DF]/45';
-    case 'store':
-      return 'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.15] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60';
-  }
+const CHANNEL_ICON_BOX_STYLES: Record<ChannelPlatform, string> = {
+  [ChannelPlatform.Website]:
+    'bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.16] border-[#10B981]/35 dark:border-[#34D399]/35 group-hover:border-[#0EA5E9]/60 dark:group-hover:border-[#34D399]/65',
+  [ChannelPlatform.TikTok]:
+    'bg-[#FE2C55]/[0.07] dark:bg-[#25F4EE]/[0.12] border-[#FE2C55]/30 dark:border-[#25F4EE]/35 group-hover:border-[#FE2C55]/55 dark:group-hover:border-[#25F4EE]/65',
+  [ChannelPlatform.YouTube]:
+    'bg-[#FF0000]/[0.07] dark:bg-[#FF0000]/[0.14] border-[#FF0000]/30 dark:border-[#FF5C5C]/40 group-hover:border-[#FF0000]/55 dark:group-hover:border-[#FF5C5C]/70',
+  [ChannelPlatform.Facebook]:
+    'bg-[#1877F2]/[0.08] dark:bg-[#1877F2]/[0.16] border-[#1877F2]/35 dark:border-[#60A5FA]/40 group-hover:border-[#1877F2]/60 dark:group-hover:border-[#60A5FA]/70',
+  [ChannelPlatform.Instagram]:
+    'bg-[#D6249F]/[0.08] dark:bg-[#D6249F]/[0.16] border-[#D6249F]/35 dark:border-[#F472B6]/40 group-hover:border-[#D6249F]/60 dark:group-hover:border-[#F472B6]/70',
+  [ChannelPlatform.Gmail]:
+    'bg-[#EA4335]/[0.08] dark:bg-[#EA4335]/[0.15] border-[#EA4335]/35 dark:border-[#F87171]/40 group-hover:border-[#EA4335]/60 dark:group-hover:border-[#F87171]/70',
+  [ChannelPlatform.Email]:
+    'bg-[#F59E0B]/[0.09] dark:bg-[#F59E0B]/[0.16] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#EF4444]/60 dark:group-hover:border-[#FBBF24]/70',
+  [ChannelPlatform.Threads]:
+    'bg-[#181D1A]/[0.05] dark:bg-white/[0.08] border-[#181D1A]/20 dark:border-white/20 group-hover:border-[#181D1A]/40 dark:group-hover:border-white/40',
+  [ChannelPlatform.KoFi]:
+    'bg-[#29ABE0]/[0.09] dark:bg-[#29ABE0]/[0.16] border-[#29ABE0]/35 dark:border-[#38BDF8]/40 group-hover:border-[#29ABE0]/65 dark:group-hover:border-[#38BDF8]/70',
+  [ChannelPlatform.BuyMeACoffee]:
+    'bg-[#FFDD00]/[0.16] dark:bg-[#FFDD00]/[0.15] border-[#EAB308]/45 dark:border-[#FACC15]/40 group-hover:border-[#CA8A04]/70 dark:group-hover:border-[#FACC15]/70',
+  [ChannelPlatform.Shopee]:
+    'bg-[#EE4D2D]/[0.08] dark:bg-[#EE4D2D]/[0.16] border-[#EE4D2D]/35 dark:border-[#FB7185]/40 group-hover:border-[#EE4D2D]/60',
+  [ChannelPlatform.Lazada]:
+    'bg-[#F50057]/[0.08] dark:bg-[#F50057]/[0.16] border-[#F50057]/35 dark:border-[#FB7185]/40 group-hover:border-[#F50057]/60',
+  [ChannelPlatform.Telegram]:
+    'bg-[#229ED9]/[0.08] dark:bg-[#229ED9]/[0.16] border-[#229ED9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#229ED9]/65',
+  [ChannelPlatform.Zalo]:
+    'bg-[#0068FF]/[0.08] dark:bg-[#0068FF]/[0.16] border-[#0068FF]/35 dark:border-[#60A5FA]/40 group-hover:border-[#0068FF]/65',
+  [ChannelPlatform.X]:
+    'bg-[#181D1A]/[0.05] dark:bg-white/[0.08] border-[#181D1A]/20 dark:border-white/20 group-hover:border-[#181D1A]/40 dark:group-hover:border-white/40',
+  [ChannelPlatform.Discord]:
+    'bg-[#5865F2]/[0.08] dark:bg-[#5865F2]/[0.18] border-[#5865F2]/35 dark:border-[#818CF8]/40 group-hover:border-[#5865F2]/65',
+  [ChannelPlatform.LinkedIn]:
+    'bg-[#0A66C2]/[0.08] dark:bg-[#0A66C2]/[0.18] border-[#0A66C2]/35 dark:border-[#60A5FA]/40 group-hover:border-[#0A66C2]/65',
+  [ChannelPlatform.GitHub]:
+    'bg-[#181D1A]/[0.05] dark:bg-white/[0.08] border-[#181D1A]/20 dark:border-white/20 group-hover:border-[#181D1A]/40 dark:group-hover:border-white/40',
+  [ChannelPlatform.WhatsApp]:
+    'bg-[#25D366]/[0.09] dark:bg-[#25D366]/[0.16] border-[#25D366]/35 dark:border-[#4ADE80]/40 group-hover:border-[#25D366]/65',
+  [ChannelPlatform.Spotify]:
+    'bg-[#1DB954]/[0.09] dark:bg-[#1DB954]/[0.16] border-[#1DB954]/35 dark:border-[#4ADE80]/40 group-hover:border-[#1DB954]/65',
+  [ChannelPlatform.Patreon]:
+    'bg-[#FF424D]/[0.08] dark:bg-[#FF424D]/[0.16] border-[#FF424D]/35 dark:border-[#FB7185]/40 group-hover:border-[#FF424D]/65',
+  [ChannelPlatform.Twitch]:
+    'bg-[#9146FF]/[0.08] dark:bg-[#9146FF]/[0.18] border-[#9146FF]/35 dark:border-[#C084FC]/40 group-hover:border-[#9146FF]/65',
+  [ChannelPlatform.Store]:
+    'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.16] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60',
+};
+
+const SOCIAL_PILL_BORDER_STYLES: Partial<Record<ChannelPlatform, string>> = {
+  [ChannelPlatform.YouTube]:
+    'border-[#FF0000]/25 dark:border-[#FF5C5C]/30 hover:border-[#FF0000]/50 dark:hover:border-[#FF5C5C]/60',
+  [ChannelPlatform.Facebook]:
+    'border-[#1877F2]/25 dark:border-[#60A5FA]/30 hover:border-[#1877F2]/50 dark:hover:border-[#60A5FA]/60',
+  [ChannelPlatform.TikTok]:
+    'border-[#FE2C55]/25 dark:border-[#25F4EE]/30 hover:border-[#FE2C55]/50 dark:hover:border-[#25F4EE]/60',
+  [ChannelPlatform.Instagram]:
+    'border-[#D6249F]/25 dark:border-[#F472B6]/30 hover:border-[#D6249F]/50 dark:hover:border-[#F472B6]/60',
+  [ChannelPlatform.Threads]:
+    'border-[#181D1A]/20 dark:border-white/20 hover:border-[#181D1A]/45 dark:hover:border-white/40',
+  [ChannelPlatform.Gmail]:
+    'border-[#EA4335]/25 dark:border-[#F87171]/30 hover:border-[#EA4335]/50',
+  [ChannelPlatform.KoFi]:
+    'border-[#29ABE0]/25 dark:border-[#38BDF8]/30 hover:border-[#29ABE0]/55',
+  [ChannelPlatform.BuyMeACoffee]:
+    'border-[#EAB308]/35 dark:border-[#FACC15]/35 hover:border-[#CA8A04]/60',
+  [ChannelPlatform.Telegram]:
+    'border-[#229ED9]/25 dark:border-[#38BDF8]/30 hover:border-[#229ED9]/55',
+  [ChannelPlatform.Zalo]:
+    'border-[#0068FF]/25 dark:border-[#60A5FA]/30 hover:border-[#0068FF]/55',
+  [ChannelPlatform.Discord]:
+    'border-[#5865F2]/25 dark:border-[#818CF8]/30 hover:border-[#5865F2]/55',
+  [ChannelPlatform.LinkedIn]:
+    'border-[#0A66C2]/25 dark:border-[#60A5FA]/30 hover:border-[#0A66C2]/55',
+  [ChannelPlatform.X]:
+    'border-[#181D1A]/20 dark:border-white/20 hover:border-[#181D1A]/45 dark:hover:border-white/40',
+};
+
+export function getChannelIconBoxClasses(icon: ChannelPlatform): string {
+  return CHANNEL_ICON_BOX_STYLES[icon] || CHANNEL_ICON_BOX_STYLES[ChannelPlatform.Website];
 }
 
-/**
- * Returns subtle colored border accents for the circular social icon pills.
- */
-export function getSocialPillBorderClasses(icon: ChannelIconType): string {
-  switch (icon) {
-    case 'youtube':
-      return 'border-[#FF0000]/25 dark:border-[#FF5C5C]/30 hover:border-[#FF0000]/50 dark:hover:border-[#FF5C5C]/55';
-    case 'facebook':
-      return 'border-[#1877F2]/25 dark:border-[#60A5FA]/30 hover:border-[#1877F2]/50 dark:hover:border-[#60A5FA]/55';
-    case 'tiktok':
-      return 'border-[#FE2C55]/25 dark:border-[#25F4EE]/30 hover:border-[#FE2C55]/50 dark:hover:border-[#25F4EE]/55';
-    case 'instagram':
-      return 'border-[#D6249F]/25 dark:border-[#F472B6]/30 hover:border-[#D6249F]/50 dark:hover:border-[#F472B6]/55';
-    case 'telegram':
-      return 'border-[#229ED9]/25 dark:border-[#38BDF8]/30 hover:border-[#229ED9]/50';
-    case 'zalo':
-      return 'border-[#0068FF]/25 dark:border-[#60A5FA]/30 hover:border-[#0068FF]/50';
-    default:
-      return 'border-[#10B981]/25 dark:border-[#34D399]/30 hover:border-[#10B981]/50';
-  }
+export function getSocialPillBorderClasses(icon: ChannelPlatform): string {
+  return (
+    SOCIAL_PILL_BORDER_STYLES[icon] ||
+    'border-[#10B981]/25 dark:border-[#34D399]/30 hover:border-[#10B981]/50 dark:hover:border-[#34D399]/55'
+  );
 }
