@@ -3,14 +3,14 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { MotionConfig, motion } from 'motion/react';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Copy, Check } from 'lucide-react';
 import { ChannelLinkItem, ShopData } from '@/lib/mintify-data';
 import {
   ChannelBrandIcon,
   getChannelIconBoxClasses,
-  getSocialPillBorderClasses,
 } from '@/components/BrandIcons';
 import { LiquidGlassHeader } from '@/components/LiquidGlassHeader';
+import { ShoppingGuideCard } from '@/components/ShoppingGuideCard';
 import { QrCodeModal } from '@/components/QrCodeModal';
 import { ContactModal } from '@/components/ContactModal';
 
@@ -36,7 +36,7 @@ interface MintifyHubClientProps {
 }
 
 export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
-  const { profile, socials, channels } = shopData;
+  const { profile, channels } = shopData;
 
   const isDark = useSyncExternalStore(
     subscribeTheme,
@@ -46,11 +46,13 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const [qrOpen, setQrOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [justShared, setJustShared] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bgError, setBgError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -110,29 +112,21 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     }
   };
 
-  const renderChannelCardContent = (channel: ChannelLinkItem) => (
-    <>
-      <div
-        className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
-          channel.icon
-        )}`}
-      >
-        <ChannelBrandIcon icon={channel.icon} variant="card" />
-      </div>
-      <div className="min-w-0 flex-1 text-left">
-        <h2 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
-          {channel.title}
-        </h2>
-        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
-          {channel.subtitle}
-        </p>
-      </div>
-      <ExternalLink
-        className="w-4 h-4 text-light-on-surface-variant dark:text-[#8CA398] opacity-45 group-hover:opacity-90 transition-opacity shrink-0"
-        aria-hidden="true"
-      />
-    </>
-  );
+  const handleCopyChannelUrl = async (channel: ChannelLinkItem) => {
+    const textToCopy = channel.href.startsWith('mailto:')
+      ? channel.href.slice(7)
+      : channel.href;
+    const label = channel.displayDomain || channel.title;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopiedId(channel.id);
+      showToast(`Copied ${label} — paste in Chrome or Safari`);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
+    } catch {
+      showToast(textToCopy);
+    }
+  };
 
   const initials = profile.name
     .split(/\s+/)
@@ -148,10 +142,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#EFF7F1] dark:bg-[#070D0B]"
         >
-          {/* Base Ambient Gradient */}
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_#9FFDD3_0%,_#E5F4EC_45%,_#F6FBF5_100%)] dark:bg-[radial-gradient(ellipse_at_top_left,_#0A3B2C_0%,_#091411_48%,_#050A08_100%)]" />
 
-          {/* Wallpaper locked inside fixed container so it never moves on scroll */}
           {!bgError && (
             <Image
               src={profile.wallpaperUrl}
@@ -172,12 +164,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           <div className="hidden dark:block absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#0EA5E9]/14 blur-[120px]" />
           <div className="hidden dark:block absolute -bottom-28 left-1/4 w-[400px] h-[400px] rounded-full bg-[#047857]/22 blur-[120px]" />
 
-          {/* Contrast Scrim */}
           <div className="absolute inset-0 bg-light-surface/30 dark:bg-[#070D0B]/58" />
         </div>
 
         {/* Mobile-First Centered Liquid Glass Shell */}
-        <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col gap-5 sm:gap-6">
+        <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col gap-4 sm:gap-5">
           <LiquidGlassHeader
             domain={profile.domain}
             isDark={isDark}
@@ -188,16 +179,16 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             justShared={justShared}
           />
 
-          <main className="flex-1 flex flex-col gap-5">
-            {/* Profile Identity & Colorful Social Row */}
-            <section className="flex flex-col gap-4" aria-label="Profile header">
+          <main className="flex-1 flex flex-col gap-4">
+            {/* Profile Identity Card */}
+            <section aria-label="Profile header">
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                 className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.11] flex items-center gap-4"
               >
-                <div className="liquid-glass-pill shrink-0 w-[76px] h-[76px] sm:w-20 sm:h-20 rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden">
+                <div className="liquid-glass-pill shrink-0 w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden">
                   {!avatarError ? (
                     <Image
                       src={profile.avatarUrl}
@@ -233,60 +224,104 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                   </p>
                 </div>
               </motion.div>
-
-              {socials.length > 0 && (
-                <nav
-                  className="flex items-center justify-center flex-wrap gap-3 pt-0.5"
-                  aria-label="Social media links"
-                >
-                  {socials.map((social) => (
-                    <a
-                      key={social.id}
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`${social.label} (${social.handle})`}
-                      title={social.label}
-                      className={`liquid-glass-pill inline-flex items-center justify-center w-12 h-12 sm:w-11 sm:h-11 rounded-full bg-light-surface-container-lowest/80 dark:bg-[#111B17]/75 border hover:scale-105 active:scale-95 transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation ${getSocialPillBorderClasses(
-                        social.icon
-                      )}`}
-                    >
-                      <ChannelBrandIcon icon={social.icon} variant="social" />
-                    </a>
-                  ))}
-                </nav>
-              )}
             </section>
 
-            {/* Primary Channel Link Stack */}
-            <section className="flex flex-col gap-3" aria-label="Channel links">
-              {channels.map((channel) => {
-                const cardClassName =
-                  'liquid-glass-card group w-full px-4 py-3.5 min-h-[72px] rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] active:scale-[0.985] transition-all duration-150 ease-out flex items-center gap-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation';
+            {/* Chrome / Safari Shopping Experience Guide Card (replaces circular social icons row) */}
+            <ShoppingGuideCard />
 
-                if (channel.actionType === 'contact') {
-                  return (
-                    <button
-                      key={channel.id}
-                      type="button"
-                      onClick={() => setContactOpen(true)}
-                      className={`${cardClassName} cursor-pointer`}
-                    >
-                      {renderChannelCardContent(channel)}
-                    </button>
-                  );
-                }
+            {/* Store Web Links Stack from Sheet */}
+            <section className="flex flex-col gap-3" aria-label="Store links">
+              {channels.map((channel) => {
+                const isCopied = copiedId === channel.id;
 
                 return (
-                  <a
+                  <div
                     key={channel.id}
-                    href={channel.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cardClassName}
+                    className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] transition-all duration-150 ease-out flex items-center gap-2 pr-2.5"
                   >
-                    {renderChannelCardContent(channel)}
-                  </a>
+                    {channel.actionType === 'contact' ? (
+                      <button
+                        type="button"
+                        onClick={() => setContactOpen(true)}
+                        className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
+                      >
+                        <div
+                          className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
+                            channel.icon
+                          )}`}
+                        >
+                          <ChannelBrandIcon icon={channel.icon} variant="card" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
+                            {channel.title}
+                          </h3>
+                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                            {channel.subtitle}
+                          </p>
+                        </div>
+                      </button>
+                    ) : (
+                      <a
+                        href={channel.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
+                      >
+                        <div
+                          className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
+                            channel.icon
+                          )}`}
+                        >
+                          <ChannelBrandIcon icon={channel.icon} variant="card" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
+                              {channel.title}
+                            </h3>
+                            <ExternalLink
+                              className="w-3.5 h-3.5 text-light-on-surface-variant dark:text-[#8CA398] opacity-45 group-hover:opacity-90 transition-opacity shrink-0"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                            {channel.subtitle}
+                          </p>
+                          {channel.displayDomain && (
+                            <p className="font-mono text-[11px] leading-4 text-light-primary/80 dark:text-[#7BD8B1]/85 truncate mt-0.5">
+                              {channel.displayDomain}
+                            </p>
+                          )}
+                        </div>
+                      </a>
+                    )}
+
+                    {/* Quick Copy Store Link Button (pairs with Chrome/Safari guide Step 1) */}
+                    <button
+                      type="button"
+                      onClick={() => handleCopyChannelUrl(channel)}
+                      aria-label={`Copy link for ${channel.title}`}
+                      title={`Copy ${channel.displayDomain || channel.href}`}
+                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                        isCopied
+                          ? 'bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]'
+                          : 'bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]'
+                      }`}
+                    >
+                      {isCopied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 );
               })}
             </section>
@@ -300,7 +335,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4"
         >
           {toastMessage && (
-            <div className="liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-dark-surface-container-highest dark:text-dark-on-surface text-label-sm shadow-lg whitespace-nowrap">
+            <div className="liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap">
               {toastMessage}
             </div>
           )}

@@ -28,6 +28,7 @@ export interface ChannelLinkItem {
   icon: ChannelPlatform;
   title: string;
   subtitle: string;
+  displayDomain?: string;
   href: string;
   actionType: 'link' | 'contact';
   accentColor?: string;
@@ -37,7 +38,7 @@ export interface ShopData {
   profile: ShopProfile;
   socials: SocialLinkItem[];
   channels: ChannelLinkItem[];
-  source: 'google-sheet' | 'fallback';
+  source: 'google-sheet' | 'attached-sheet' | 'fallback';
 }
 
 export const DEFAULT_WALLPAPER_URL =
@@ -52,83 +53,57 @@ export const PROFILE: ShopProfile = {
   domain: 'mintifystore.com',
   fullUrl: 'https://mintifystore.com',
   email: 'hello@mintifystore.com',
-  tagline: 'Affiliate · MMO · Dropship',
-  bio: 'Explore Mintify Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.',
+  tagline: 'Curated Stores · Lifestyle · Essentials',
+  bio: 'Discover our curated collection of specialty stores — home espresso tools, cozy crochet kits, compact fitness gear, ergonomic accessories, and bento meal-prep essentials.',
   wallpaperUrl: DEFAULT_WALLPAPER_URL,
   avatarUrl: DEFAULT_AVATAR_URL,
 };
 
-export const SOCIAL_LINKS: SocialLinkItem[] = [
-  {
-    id: 'social-youtube',
-    icon: ChannelPlatform.YouTube,
-    label: 'YouTube',
-    handle: '@mintifystore',
-    href: 'https://www.youtube.com/@mintifystore',
-  },
-  {
-    id: 'social-facebook',
-    icon: ChannelPlatform.Facebook,
-    label: 'Facebook',
-    handle: 'fb.com/mintifystore',
-    href: 'https://www.facebook.com/mintifystore',
-  },
-  {
-    id: 'social-tiktok',
-    icon: ChannelPlatform.TikTok,
-    label: 'TikTok',
-    handle: '@mintifystore',
-    href: 'https://www.tiktok.com/@mintifystore',
-  },
-  {
-    id: 'social-instagram',
-    icon: ChannelPlatform.Instagram,
-    label: 'Instagram',
-    handle: '@mintifystore',
-    href: 'https://www.instagram.com/mintifystore',
-  },
-];
-
 export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
-    id: 'ch-website',
-    icon: ChannelPlatform.Website,
-    title: 'Open Website',
-    subtitle: 'Curated products, deals & guides',
-    href: 'https://mintifystore.com',
+    id: 'sheet-store-0',
+    icon: ChannelPlatform.Coffee,
+    title: 'EspressoCraft',
+    subtitle: 'Home espresso tools & barista gear',
+    displayDomain: 'EspressoCraft.site',
+    href: 'https://espressocraft.site/',
     actionType: 'link',
   },
   {
-    id: 'ch-tiktok',
-    icon: ChannelPlatform.TikTok,
-    title: 'TikTok Channel',
-    subtitle: 'Daily product unboxings & deals',
-    href: 'https://www.tiktok.com/@mintifystore',
+    id: 'sheet-store-1',
+    icon: ChannelPlatform.Craft,
+    title: 'CrochetAura',
+    subtitle: 'Cozy crochet kits, yarns & handmade crafts',
+    displayDomain: 'CrochetAura.site',
+    href: 'https://crochetaura.site/',
     actionType: 'link',
   },
   {
-    id: 'ch-youtube',
-    icon: ChannelPlatform.YouTube,
-    title: 'YouTube Channel',
-    subtitle: 'In-depth reviews & tutorials',
-    href: 'https://www.youtube.com/@mintifystore',
+    id: 'sheet-store-2',
+    icon: ChannelPlatform.Fitness,
+    title: 'FitCompact',
+    subtitle: 'Compact home fitness & smart workout gear',
+    displayDomain: 'FitCompact.space',
+    href: 'https://fitcompact.space/',
     actionType: 'link',
   },
   {
-    id: 'ch-facebook',
-    icon: ChannelPlatform.Facebook,
-    title: 'Facebook Fanpage',
-    subtitle: 'Community updates & flash sales',
-    href: 'https://www.facebook.com/mintifystore',
+    id: 'sheet-store-3',
+    icon: ChannelPlatform.Ergonomic,
+    title: 'ComfortGrip',
+    subtitle: 'Ergonomic grip & everyday comfort accessories',
+    displayDomain: 'ComfortGrip.site',
+    href: 'https://comfortgrip.site/',
     actionType: 'link',
   },
   {
-    id: 'ch-contact',
-    icon: ChannelPlatform.Email,
-    title: 'Contact Me',
-    subtitle: 'Partnerships & brand inquiries',
-    href: 'mailto:hello@mintifystore.com',
-    actionType: 'contact',
+    id: 'sheet-store-4',
+    icon: ChannelPlatform.Lunch,
+    title: 'LunchNest',
+    subtitle: 'Insulated bento boxes & meal-prep essentials',
+    displayDomain: 'LunchNest.space',
+    href: 'https://lunchnest.space/',
+    actionType: 'link',
   },
 ];
 
@@ -139,7 +114,7 @@ export function getDefaultShopData(tabName?: string): ShopData {
       ...PROFILE,
       tabName: cleanTab,
     },
-    socials: SOCIAL_LINKS,
+    socials: [],
     channels: DEFAULT_CHANNEL_LINKS,
     source: 'fallback',
   };

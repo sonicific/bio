@@ -1,6 +1,9 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import {
   ChannelPlatform,
   SOCIAL_PLATFORMS,
+  enrichDomainEntry,
   resolveChannelPlatform,
 } from '@/lib/channel-platforms';
 import {
@@ -17,6 +20,10 @@ import {
 const SHEET_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 const TAB_NAME_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
 const HEX_COLOR_REGEX = /^#[0-9a-fA-F]{6}$/;
+const DOMAIN_CELL_REGEX = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/;
+
+const ATTACHED_SHEET_DIR = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
+const ATTACHED_SHEET_FILENAME = 'Facebook_account_test_7093ebe1';
 
 const PLATFORM_HOSTS = [
   'localhost',
@@ -26,6 +33,26 @@ const PLATFORM_HOSTS = [
   '.vercel.app',
   '.netlify.app',
 ];
+
+const KNOWN_HEADER_KEYS = new Set([
+  'type',
+  'row_type',
+  'kind',
+  'section',
+  'title',
+  'name',
+  'label',
+  'channel',
+  'subtitle',
+  'description',
+  'desc',
+  'url',
+  'href',
+  'link',
+  'domain',
+  'icon',
+  'platform',
+]);
 
 export function sanitizeTabName(raw: string | null | undefined): string {
   const fallback = (process.env.DEFAULT_SHOP_TAB || PROFILE.tabName).trim();
@@ -79,7 +106,6 @@ function sanitizeHref(raw: string | undefined): string | null {
     return null;
   }
 
-  // Allow plain email addresses in contact rows
   if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
     return `mailto:${trimmed}`;
   }
@@ -194,15 +220,105 @@ function isRowEnabled(record: Record<string, string>): boolean {
   return !['false', '0', 'no', 'off', 'hidden', 'inactive', 'disabled'].includes(val);
 }
 
-function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null {
-  if (!matrix || matrix.length < 2) return null;
+function buildDefaultProfileForTab(tabName: string): ShopProfile {
+  const isDefaultTab = tabName.toLowerCase() === PROFILE.tabName.toLowerCase();
+  if (isDefaultTab) {
+    return { ...PROFILE, tabName };
+  }
 
-  const headers = matrix[0].map(normalizeHeader);
-  if (headers.length === 0 || headers.every((h) => !h)) return null;
+  const inferredDomain = tabName.includes('.') ? tabName : `${tabName}.mintifystore.com`;
+  const inferredName = tabName.includes('.')
+    ? tabName
+        .split('.')[0]
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+    : tabName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const records = matrix
+  return {
+    tabName,
+    name: inferredName || PROFILE.name,
+    domain: inferredDomain,
+    fullUrl: `https://${inferredDomain}`,
+    email: PROFILE.email,
+    tagline: PROFILE.tagline,
+    bio: PROFILE.bio,
+    wallpaperUrl: DEFAULT_WALLPAPER_URL,
+    avatarUrl: DEFAULT_AVATAR_URL,
+  };
+}
+
+/**
+ * Parses either a structured headered sheet OR a simple headerless domain/URL list sheet
+ * (like the attached Facebook_account_test_7093ebe1 export).
+ */
+function parseSheetMatrix(
+  matrix: string[][],
+  tabName: string,
+  source: 'google-sheet' | 'attached-sheet'
+): ShopData | null {
+  const nonEmptyRows = matrix.filter((row) => row.some((cell) => cell && cell.trim() !== ''));
+  if (nonEmptyRows.length === 0) return null;
+
+  const firstRowHeaders = nonEmptyRows[0].map(normalizeHeader);
+  const hasKnownHeaders = firstRowHeaders.some((h) => KNOWN_HEADER_KEYS.has(h));
+  const profile = buildDefaultProfileForTab(tabName);
+
+  // Mode 1: Headerless domain/URL list (e.g., 1 column of store domains)
+  if (!hasKnownHeaders) {
+    const channels: ChannelLinkItem[] = [];
+    nonEmptyRows.forEach((row, idx) => {
+      const cells = row.map((c) => c.trim()).filter(Boolean);
+      const urlCell = cells.find((c) => DOMAIN_CELL_REGEX.test(c) || c.includes('@'));
+      if (!urlCell) return;
+
+      const safeUrl = sanitizeHref(urlCell);
+      if (!safeUrl) return;
+
+      if (safeUrl.startsWith('mailto:')) {
+        const emailAddr = safeUrl.slice(7);
+        profile.email = emailAddr;
+        channels.push({
+          id: `${source}-ch-${idx}`,
+          icon: resolveChannelPlatform(undefined, safeUrl, 'Contact'),
+          title: cells.find((c) => c !== urlCell) || 'Contact Us',
+          subtitle: emailAddr,
+          displayDomain: emailAddr,
+          href: safeUrl,
+          actionType: 'contact',
+        });
+        return;
+      }
+
+      const enriched = enrichDomainEntry(urlCell);
+      const customTitle = cells.length >= 2 && cells[0] !== urlCell ? cells[0] : enriched.title;
+      const customSubtitle =
+        cells.length >= 3 && cells[1] !== urlCell ? cells[1] : enriched.subtitle;
+
+      channels.push({
+        id: `${source}-ch-${idx}`,
+        icon: enriched.platform,
+        title: customTitle,
+        subtitle: customSubtitle,
+        displayDomain: enriched.displayDomain,
+        href: enriched.href,
+        actionType: 'link',
+      });
+    });
+
+    if (channels.length === 0) return null;
+
+    return {
+      profile,
+      socials: [],
+      channels,
+      source,
+    };
+  }
+
+  // Mode 2: Structured headered sheet
+  const headers = firstRowHeaders;
+  const records = nonEmptyRows
     .slice(1)
-    .filter((row) => row.some((cell) => cell && cell.trim() !== ''))
     .map((row, idx) => {
       const obj: Record<string, string> = {};
       headers.forEach((h, i) => {
@@ -214,7 +330,6 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
 
   if (records.length === 0) return null;
 
-  // Sort by optional numeric `order` / `sort` column while preserving row order
   records.sort((a, b) => {
     const orderA = Number(getField(a.obj, ['order', 'sort', 'priority']));
     const orderB = Number(getField(b.obj, ['order', 'sort', 'priority']));
@@ -225,26 +340,6 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
     if (validB) return 1;
     return a.idx - b.idx;
   });
-
-  const inferredDomain = tabName.includes('.') ? tabName : `${tabName}.mintifystore.com`;
-  const inferredName = tabName.includes('.')
-    ? tabName
-        .split('.')[0]
-        .replace(/[-_]+/g, ' ')
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-    : tabName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-
-  const profile: ShopProfile = {
-    tabName,
-    name: inferredName || PROFILE.name,
-    domain: inferredDomain,
-    fullUrl: `https://${inferredDomain}`,
-    email: PROFILE.email,
-    tagline: PROFILE.tagline,
-    bio: PROFILE.bio,
-    wallpaperUrl: DEFAULT_WALLPAPER_URL,
-    avatarUrl: DEFAULT_AVATAR_URL,
-  };
 
   const socials: SocialLinkItem[] = [];
   const channels: ChannelLinkItem[] = [];
@@ -287,12 +382,16 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
       continue;
     }
 
-    const title = getField(obj, ['title', 'name', 'label', 'channel']);
-    const subtitle = getField(obj, ['subtitle', 'description', 'desc', 'handle']);
-    const rawUrl = getField(obj, ['url', 'href', 'link', 'target']);
+    const rawUrl = getField(obj, ['url', 'href', 'link', 'target', 'domain']);
     const safeUrl = sanitizeHref(rawUrl);
+    if (!safeUrl) continue;
 
-    if (!title || !safeUrl) continue;
+    const enriched = safeUrl.startsWith('http') ? enrichDomainEntry(rawUrl) : null;
+    const title = getField(obj, ['title', 'name', 'label', 'channel']) || enriched?.title || rawUrl;
+    const subtitle =
+      getField(obj, ['subtitle', 'description', 'desc', 'handle']) ||
+      enriched?.subtitle ||
+      (safeUrl.startsWith('mailto:') ? 'Partnerships & inquiries' : 'Open channel');
 
     const icon = resolveChannelPlatform(
       getField(obj, ['icon', 'platform', 'channel_type']),
@@ -325,14 +424,14 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
       id: `sheet-channel-${idx}`,
       icon,
       title,
-      subtitle: subtitle || (isContact ? 'Partnerships & inquiries' : 'Open channel'),
+      subtitle,
+      displayDomain: enriched?.displayDomain,
       href: safeUrl,
       actionType: isContact ? 'contact' : 'link',
       accentColor,
     });
   }
 
-  // If the tab only listed channel rows without separate `social` rows, derive the top social icon bar automatically
   const resolvedSocials: SocialLinkItem[] =
     socials.length > 0
       ? socials
@@ -356,8 +455,22 @@ function parseSheetMatrix(matrix: string[][], tabName: string): ShopData | null 
     profile,
     socials: resolvedSocials,
     channels,
-    source: 'google-sheet',
+    source,
   };
+}
+
+async function readAttachedSheetData(tabName: string): Promise<ShopData | null> {
+  try {
+    const resolvedFile = path.resolve(ATTACHED_SHEET_DIR, ATTACHED_SHEET_FILENAME);
+    if (!resolvedFile.startsWith(ATTACHED_SHEET_DIR + path.sep)) {
+      return null;
+    }
+    const rawContent = await readFile(resolvedFile, 'utf8');
+    const matrix = parseCsvRows(rawContent);
+    return parseSheetMatrix(matrix, tabName, 'attached-sheet');
+  } catch {
+    return null;
+  }
 }
 
 export async function fetchShopDataFromSheet(rawTabName?: string | null): Promise<ShopData> {
@@ -370,46 +483,44 @@ export async function fetchShopDataFromSheet(rawTabName?: string | null): Promis
       ? Math.floor(cacheSecondsRaw)
       : 60;
 
-  if (!sheetId || !SHEET_ID_REGEX.test(sheetId)) {
-    return getDefaultShopData(tabName);
-  }
+  // 1. Live Google Sheet via .env when GOOGLE_SHEET_ID is configured
+  if (sheetId && SHEET_ID_REGEX.test(sheetId)) {
+    try {
+      if (apiKey) {
+        const range = encodeURIComponent(`'${tabName.replace(/'/g, "''")}'!A1:Z200`);
+        const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${range}?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(apiUrl, { next: { revalidate } });
 
-  try {
-    // Path A: Google Sheets API v4 when GOOGLE_SHEETS_API_KEY is configured
-    if (apiKey) {
-      const range = encodeURIComponent(`'${tabName.replace(/'/g, "''")}'!A1:Z200`);
-      const apiUrl = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values/${range}?key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(apiUrl, {
-        next: { revalidate },
-      });
+        if (res.ok) {
+          const json = (await res.json()) as { values?: string[][] };
+          if (Array.isArray(json.values) && json.values.length > 0) {
+            const parsed = parseSheetMatrix(json.values, tabName, 'google-sheet');
+            if (parsed) return parsed;
+          }
+        }
+      }
 
-      if (res.ok) {
-        const json = (await res.json()) as { values?: string[][] };
-        if (Array.isArray(json.values) && json.values.length > 0) {
-          const parsed = parseSheetMatrix(json.values, tabName);
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+      const csvRes = await fetch(csvUrl, { next: { revalidate } });
+
+      if (csvRes.ok) {
+        const contentType = csvRes.headers.get('content-type') || '';
+        const text = await csvRes.text();
+        if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
+          const matrix = parseCsvRows(text);
+          const parsed = parseSheetMatrix(matrix, tabName, 'google-sheet');
           if (parsed) return parsed;
         }
       }
+    } catch {
+      // Fall through cleanly to attached sheet / defaults
     }
+  }
 
-    // Path B: Public / Link-shared Google Sheets CSV export (no API key needed)
-    const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
-    const csvRes = await fetch(csvUrl, {
-      next: { revalidate },
-    });
-
-    if (csvRes.ok) {
-      const contentType = csvRes.headers.get('content-type') || '';
-      const text = await csvRes.text();
-      // Guard against Google returning an HTML sign-in page if the sheet is private
-      if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
-        const matrix = parseCsvRows(text);
-        const parsed = parseSheetMatrix(matrix, tabName);
-        if (parsed) return parsed;
-      }
-    }
-  } catch {
-    // Fall through cleanly to default shop data on network or timeout issues
+  // 2. Attached workspace sheet export (Facebook_account_test_7093ebe1)
+  const attachedData = await readAttachedSheetData(tabName);
+  if (attachedData) {
+    return attachedData;
   }
 
   return getDefaultShopData(tabName);

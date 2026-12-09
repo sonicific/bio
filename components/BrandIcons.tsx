@@ -342,6 +342,160 @@ export function StoreBagBrandIcon({ className = 'w-6 h-6' }: { className?: strin
   );
 }
 
+export function CoffeeBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="coffee-grad" x1="4" y1="8" x2="18" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#D97706" />
+          <stop offset="100%" stopColor="#78350F" />
+        </linearGradient>
+      </defs>
+      <path d="M8.5 5.2c0-1 .8-1.5.8-2.4M12 5.2c0-1 .8-1.5.8-2.4" stroke="#B45309" strokeWidth="1.6" strokeLinecap="round" />
+      <path
+        d="M4.5 8.5h11.5v6a5.2 5.2 0 0 1-5.2 5.2H9.7a5.2 5.2 0 0 1-5.2-5.2v-6z"
+        fill="url(#coffee-grad)"
+      />
+      <path
+        d="M16 10h1.8a2.3 2.3 0 0 1 0 4.6H16"
+        stroke="#B45309"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+      <path d="M7.2 11.2h6.1" stroke="#FDE68A" strokeWidth="1.4" strokeLinecap="round" opacity="0.85" />
+    </svg>
+  );
+}
+
+export function CraftBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="craft-grad" x1="4" y1="4" x2="20" y2="20" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#FB7185" />
+          <stop offset="100%" stopColor="#E11D48" />
+        </linearGradient>
+      </defs>
+      <circle cx="11.5" cy="12.5" r="7.5" fill="url(#craft-grad)" />
+      <path
+        d="M6.2 9.8c3.2-.8 7 .3 10 2.8M5.6 13.5c3.4-.6 7 .6 9.8 3.2M9.2 6.2c2.8 1.6 4.7 4.5 5.5 8.2"
+        stroke="#FFF1F2"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        opacity="0.9"
+      />
+      <path d="M16.8 6.8l3.2-3.2" stroke="#BE123C" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="20.2" cy="3.4" r="1.2" fill="#FDA4AF" />
+    </svg>
+  );
+}
+
+export function FitnessBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="fit-grad" x1="3" y1="6" x2="21" y2="18" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#06B6D4" />
+          <stop offset="100%" stopColor="#0D9488" />
+        </linearGradient>
+      </defs>
+      <rect x="3" y="8.5" width="3" height="7" rx="1.2" fill="url(#fit-grad)" />
+      <rect x="6.5" y="6.5" width="2.8" height="11" rx="1.2" fill="url(#fit-grad)" />
+      <rect x="9.3" y="10.7" width="5.4" height="2.6" rx="0.8" fill="#0F766E" />
+      <rect x="14.7" y="6.5" width="2.8" height="11" rx="1.2" fill="url(#fit-grad)" />
+      <rect x="18" y="8.5" width="3" height="7" rx="1.2" fill="url(#fit-grad)" />
+    </svg>
+  );
+}
+
+export function ErgonomicBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="ergo-grad" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#2563EB" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 2.8l7.5 3.2v5.4c0 4.6-3.1 8.5-7.5 9.8-4.4-1.3-7.5-5.2-7.5-9.8V6L12 2.8z"
+        fill="url(#ergo-grad)"
+      />
+      <path
+        d="M8.8 12.2l2.2 2.2 4.4-4.6"
+        stroke="#FFFFFF"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function LunchBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="lunch-grad" x1="3" y1="6" x2="21" y2="19" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10B981" />
+          <stop offset="100%" stopColor="#059669" />
+        </linearGradient>
+      </defs>
+      <path d="M8.5 7.5V6.2A2.7 2.7 0 0 1 11.2 3.5h1.6a2.7 2.7 0 0 1 2.7 2.7v1.3" stroke="#047857" strokeWidth="1.9" strokeLinecap="round" />
+      <rect x="3.5" y="7.5" width="17" height="12.5" rx="3.5" fill="url(#lunch-grad)" />
+      <path d="M4.5 12h15" stroke="#ECFDF5" strokeWidth="1.6" opacity="0.9" />
+      <rect x="9.8" y="10.8" width="4.4" height="2.4" rx="1" fill="#FFFFFF" />
+    </svg>
+  );
+}
+
+export function ChromeBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <circle cx="24" cy="24" r="21" fill="#FFFFFF" />
+      <path
+        fill="#EA4335"
+        d="M24 3a21 21 0 0 1 18.2 10.5H24a10.5 10.5 0 0 0-9.1 5.25L8.2 7.2A20.9 20.9 0 0 1 24 3z"
+      />
+      <path
+        fill="#34A853"
+        d="M8.2 7.2l6.7 11.55a10.5 10.5 0 0 0 9.1 15.75l-6.6 11.4A21 21 0 0 1 8.2 7.2z"
+      />
+      <path
+        fill="#FBBC04"
+        d="M42.2 13.5A21 21 0 0 1 17.4 45.9L24 34.5a10.5 10.5 0 0 0 9.1-15.75H24V13.5h18.2z"
+      />
+      <circle cx="24" cy="24" r="10.2" fill="#FFFFFF" />
+      <circle cx="24" cy="24" r="8.2" fill="#4285F4" />
+    </svg>
+  );
+}
+
+export function SafariBrowserIcon({ className = 'w-9 h-9' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 48 48" aria-hidden="true">
+      <defs>
+        <linearGradient id="safari-bg-grad" x1="24" y1="4" x2="24" y2="44" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" />
+          <stop offset="100%" stopColor="#1D6FF2" />
+        </linearGradient>
+      </defs>
+      <circle cx="24" cy="24" r="21" fill="#F4F7FA" stroke="#E2E8F0" strokeWidth="1.5" />
+      <circle cx="24" cy="24" r="18" fill="url(#safari-bg-grad)" />
+      <path
+        d="M24 8v2.5M24 37.5V40M8 24h2.5M37.5 24H40M12.7 12.7l1.8 1.8M33.5 33.5l1.8 1.8M35.3 12.7l-1.8 1.8M14.5 33.5l-1.8 1.8"
+        stroke="#FFFFFF"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        opacity="0.85"
+      />
+      <polygon points="34.2,13.8 26.8,26.8 21.2,21.2" fill="#FF3B30" />
+      <polygon points="13.8,34.2 21.2,21.2 26.8,26.8" fill="#FFFFFF" />
+      <circle cx="24" cy="24" r="2.2" fill="#E2E8F0" />
+    </svg>
+  );
+}
+
 export function ChannelBrandIcon({
   icon,
   variant = 'card',
@@ -402,6 +556,16 @@ export function ChannelBrandIcon({
       return <TwitchBrandIcon className={sizeClass} />;
     case ChannelPlatform.Store:
       return <StoreBagBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Coffee:
+      return <CoffeeBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Craft:
+      return <CraftBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Fitness:
+      return <FitnessBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Ergonomic:
+      return <ErgonomicBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Lunch:
+      return <LunchBrandIcon className={sizeClass} />;
   }
 }
 
@@ -452,6 +616,16 @@ const CHANNEL_ICON_BOX_STYLES: Record<ChannelPlatform, string> = {
     'bg-[#9146FF]/[0.08] dark:bg-[#9146FF]/[0.18] border-[#9146FF]/35 dark:border-[#C084FC]/40 group-hover:border-[#9146FF]/65',
   [ChannelPlatform.Store]:
     'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.16] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60',
+  [ChannelPlatform.Coffee]:
+    'bg-[#D97706]/[0.09] dark:bg-[#D97706]/[0.16] border-[#D97706]/35 dark:border-[#FBBF24]/40 group-hover:border-[#B45309]/65 dark:group-hover:border-[#FBBF24]/70',
+  [ChannelPlatform.Craft]:
+    'bg-[#E11D48]/[0.08] dark:bg-[#FB7185]/[0.15] border-[#FB7185]/40 dark:border-[#FDA4AF]/40 group-hover:border-[#E11D48]/65 dark:group-hover:border-[#FDA4AF]/70',
+  [ChannelPlatform.Fitness]:
+    'bg-[#06B6D4]/[0.09] dark:bg-[#06B6D4]/[0.16] border-[#06B6D4]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0D9488]/65 dark:group-hover:border-[#22D3EE]/70',
+  [ChannelPlatform.Ergonomic]:
+    'bg-[#4F46E5]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#6366F1]/35 dark:border-[#818CF8]/40 group-hover:border-[#2563EB]/65 dark:group-hover:border-[#818CF8]/70',
+  [ChannelPlatform.Lunch]:
+    'bg-[#10B981]/[0.09] dark:bg-[#10B981]/[0.16] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#059669]/65 dark:group-hover:border-[#34D399]/70',
 };
 
 const SOCIAL_PILL_BORDER_STYLES: Partial<Record<ChannelPlatform, string>> = {

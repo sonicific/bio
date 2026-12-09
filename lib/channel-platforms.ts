@@ -22,6 +22,11 @@ export enum ChannelPlatform {
   Patreon = 'patreon',
   Twitch = 'twitch',
   Store = 'store',
+  Coffee = 'coffee',
+  Craft = 'craft',
+  Fitness = 'fitness',
+  Ergonomic = 'ergonomic',
+  Lunch = 'lunch',
 }
 
 export const SOCIAL_PLATFORMS = new Set<ChannelPlatform>([
@@ -77,7 +82,6 @@ const ICON_ALIAS_MAP: Record<string, ChannelPlatform> = {
   'buy-me-a-coffee': ChannelPlatform.BuyMeACoffee,
   buy_me_a_coffee: ChannelPlatform.BuyMeACoffee,
   bmc: ChannelPlatform.BuyMeACoffee,
-  coffee: ChannelPlatform.BuyMeACoffee,
 
   shopee: ChannelPlatform.Shopee,
   lazada: ChannelPlatform.Lazada,
@@ -102,6 +106,17 @@ const ICON_ALIAS_MAP: Record<string, ChannelPlatform> = {
   cart: ChannelPlatform.Store,
   gumroad: ChannelPlatform.Store,
   etsy: ChannelPlatform.Store,
+
+  coffee: ChannelPlatform.Coffee,
+  espresso: ChannelPlatform.Coffee,
+  craft: ChannelPlatform.Craft,
+  crochet: ChannelPlatform.Craft,
+  fitness: ChannelPlatform.Fitness,
+  gym: ChannelPlatform.Fitness,
+  ergonomic: ChannelPlatform.Ergonomic,
+  comfort: ChannelPlatform.Ergonomic,
+  lunch: ChannelPlatform.Lunch,
+  bento: ChannelPlatform.Lunch,
 };
 
 interface DomainRule {
@@ -133,6 +148,40 @@ export const CHANNEL_DOMAIN_RULES: DomainRule[] = [
   { domains: ['gumroad.com', 'etsy.com', 'myshopify.com', 'shopify.com'], platform: ChannelPlatform.Store },
 ];
 
+interface EnrichedStoreMeta {
+  title: string;
+  subtitle: string;
+  platform: ChannelPlatform;
+}
+
+const KNOWN_STORE_PRESETS: Record<string, EnrichedStoreMeta> = {
+  'espressocraft.site': {
+    title: 'EspressoCraft',
+    subtitle: 'Home espresso tools & barista gear',
+    platform: ChannelPlatform.Coffee,
+  },
+  'crochetaura.site': {
+    title: 'CrochetAura',
+    subtitle: 'Cozy crochet kits, yarns & handmade crafts',
+    platform: ChannelPlatform.Craft,
+  },
+  'fitcompact.space': {
+    title: 'FitCompact',
+    subtitle: 'Compact home fitness & smart workout gear',
+    platform: ChannelPlatform.Fitness,
+  },
+  'comfortgrip.site': {
+    title: 'ComfortGrip',
+    subtitle: 'Ergonomic grip & everyday comfort accessories',
+    platform: ChannelPlatform.Ergonomic,
+  },
+  'lunchnest.space': {
+    title: 'LunchNest',
+    subtitle: 'Insulated bento boxes & meal-prep essentials',
+    platform: ChannelPlatform.Lunch,
+  },
+};
+
 function hostMatchesDomain(hostname: string, targetDomain: string): boolean {
   return hostname === targetDomain || hostname.endsWith(`.${targetDomain}`);
 }
@@ -152,6 +201,9 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
   try {
     const parsed = new URL(trimmed);
     const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (KNOWN_STORE_PRESETS[hostname]) {
+      return KNOWN_STORE_PRESETS[hostname].platform;
+    }
     for (const rule of CHANNEL_DOMAIN_RULES) {
       if (rule.domains.some((domain) => hostMatchesDomain(hostname, domain))) {
         return rule.platform;
@@ -164,24 +216,76 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
   return null;
 }
 
+export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
+  displayDomain: string;
+  href: string;
+} {
+  const cleaned = rawDomainOrUrl.trim();
+  const withProtocol = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+  const parsed = new URL(withProtocol);
+  const rawHost = cleaned.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./i, '');
+  const lowerHost = parsed.hostname.toLowerCase().replace(/^www\./, '');
+
+  const preset = KNOWN_STORE_PRESETS[lowerHost];
+  if (preset) {
+    return {
+      ...preset,
+      displayDomain: rawHost || lowerHost,
+      href: parsed.toString(),
+    };
+  }
+
+  const labelRoot = (rawHost || lowerHost).split('.')[0] || lowerHost;
+  const formattedTitle = labelRoot
+    .replace(/[-_]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+
+  const lower = lowerHost.toLowerCase();
+  let platform = matchPlatformByUrl(parsed.toString()) || ChannelPlatform.Store;
+  let subtitle = 'Official online storefront & deals';
+
+  if (lower.includes('coffee') || lower.includes('espresso') || lower.includes('brew')) {
+    platform = ChannelPlatform.Coffee;
+    subtitle = 'Coffee gear & brewing essentials';
+  } else if (lower.includes('crochet') || lower.includes('craft') || lower.includes('yarn')) {
+    platform = ChannelPlatform.Craft;
+    subtitle = 'Handmade craft kits & supplies';
+  } else if (lower.includes('fit') || lower.includes('gym') || lower.includes('workout')) {
+    platform = ChannelPlatform.Fitness;
+    subtitle = 'Compact home fitness & training gear';
+  } else if (lower.includes('comfort') || lower.includes('grip') || lower.includes('ergo')) {
+    platform = ChannelPlatform.Ergonomic;
+    subtitle = 'Ergonomic everyday accessories';
+  } else if (lower.includes('lunch') || lower.includes('bento') || lower.includes('kitchen')) {
+    platform = ChannelPlatform.Lunch;
+    subtitle = 'Meal-prep & lunchbox essentials';
+  }
+
+  return {
+    title: formattedTitle,
+    subtitle,
+    platform,
+    displayDomain: rawHost || lowerHost,
+    href: parsed.toString(),
+  };
+}
+
 export function resolveChannelPlatform(
   iconRaw: string | undefined,
   url: string,
   title: string
 ): ChannelPlatform {
-  // 1. Explicit icon column override from sheet
   const normalizedIcon = (iconRaw || '').trim().toLowerCase().replace(/\s+/g, '');
   if (normalizedIcon && ICON_ALIAS_MAP[normalizedIcon]) {
     return ICON_ALIAS_MAP[normalizedIcon];
   }
 
-  // 2. Automatic URL domain matching
   const matchedByUrl = matchPlatformByUrl(url);
   if (matchedByUrl) {
     return matchedByUrl;
   }
 
-  // 3. Soft title fallback for plain labels
   const lowerTitle = title.toLowerCase();
   if (lowerTitle.includes('gmail')) return ChannelPlatform.Gmail;
   if (lowerTitle.includes('ko-fi') || lowerTitle.includes('kofi')) return ChannelPlatform.KoFi;
@@ -192,6 +296,11 @@ export function resolveChannelPlatform(
   if (lowerTitle.includes('contact') || lowerTitle.includes('liên hệ') || lowerTitle.includes('email')) {
     return ChannelPlatform.Email;
   }
+  if (lowerTitle.includes('espresso') || lowerTitle.includes('coffee')) return ChannelPlatform.Coffee;
+  if (lowerTitle.includes('crochet') || lowerTitle.includes('craft')) return ChannelPlatform.Craft;
+  if (lowerTitle.includes('fit') || lowerTitle.includes('workout')) return ChannelPlatform.Fitness;
+  if (lowerTitle.includes('comfort') || lowerTitle.includes('grip')) return ChannelPlatform.Ergonomic;
+  if (lowerTitle.includes('lunch') || lowerTitle.includes('bento')) return ChannelPlatform.Lunch;
   if (lowerTitle.includes('shopee')) return ChannelPlatform.Shopee;
   if (lowerTitle.includes('lazada')) return ChannelPlatform.Lazada;
   if (lowerTitle.includes('zalo')) return ChannelPlatform.Zalo;
