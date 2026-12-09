@@ -1,61 +1,46 @@
 import React from 'react';
+import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { MintifyHubClient } from '@/components/MintifyHubClient';
-import { PROFILE, SOCIAL_LINKS, CURATED_RESOURCES } from '@/lib/mintify-data';
+import { fetchShopDataFromSheet, resolveShopTab } from '@/lib/google-sheets';
+import { buildShopJsonLd, buildShopMetadata } from '@/lib/shop-seo';
 
-export default function HomePage() {
-  const baseUrl = (process.env.APP_URL || PROFILE.fullUrl).replace(/\/$/, '');
-  const normalizedUrl = baseUrl.startsWith('http') ? baseUrl : `https://${baseUrl}`;
+interface HomePageProps {
+  searchParams: Promise<{ shop?: string | string[] }>;
+}
 
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'ProfilePage',
-        '@id': `${normalizedUrl}/#profilepage`,
-        url: normalizedUrl,
-        name: `${PROFILE.name} — Affiliate, MMO & Dropship Hub`,
-        description: PROFILE.bio,
-        mainEntity: {
-          '@id': `${normalizedUrl}/#organization`,
-        },
-      },
-      {
-        '@type': 'Organization',
-        '@id': `${normalizedUrl}/#organization`,
-        name: PROFILE.name,
-        url: PROFILE.fullUrl,
-        logo: PROFILE.avatarUrl,
-        image: PROFILE.avatarUrl,
-        description: PROFILE.bio,
-        email: PROFILE.email,
-        sameAs: SOCIAL_LINKS.map((s) => s.href),
-        contactPoint: {
-          '@type': 'ContactPoint',
-          email: PROFILE.email,
-          contactType: 'customer support',
-        },
-      },
-      {
-        '@type': 'ItemList',
-        name: 'Mintify Store Curated Picks & Guides',
-        itemListElement: CURATED_RESOURCES.map((res, index) => ({
-          '@type': 'ListItem',
-          position: index + 1,
-          name: res.title,
-          description: res.summary,
-          url: res.href,
-        })),
-      },
-    ],
-  };
+async function loadHomeShopData(searchParams: Promise<{ shop?: string | string[] }>) {
+  const resolvedParams = await searchParams;
+  const rawQueryShop = Array.isArray(resolvedParams.shop)
+    ? resolvedParams.shop[0]
+    : resolvedParams.shop;
+  const reqHeaders = await headers();
+  const hostHeader = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
+
+  const tabName = resolveShopTab({
+    queryShop: rawQueryShop,
+    hostHeader,
+  });
+
+  return fetchShopDataFromSheet(tabName);
+}
+
+export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
+  const shopData = await loadHomeShopData(searchParams);
+  return buildShopMetadata(shopData, '/');
+}
+
+export default async function HomePage({ searchParams }: HomePageProps) {
+  const shopData = await loadHomeShopData(searchParams);
+  const safeJsonLd = buildShopJsonLd(shopData);
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd }}
       />
-      <MintifyHubClient />
+      <MintifyHubClient shopData={shopData} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChannelIconType } from '@/lib/mintify-data';
 
 export function YouTubeBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
   return (
@@ -99,4 +100,194 @@ export function ContactMailBrandIcon({ className = 'w-6 h-6' }: { className?: st
       />
     </svg>
   );
+}
+
+export function ShopeeBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M8.5 7V5.8C8.5 3.9 10.1 2.5 12 2.5s3.5 1.4 3.5 3.3V7"
+        stroke="#EE4D2D"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <rect x="4" y="7" width="16" height="14" rx="3" fill="#EE4D2D" />
+      <path
+        d="M14.3 11.4c-.3-.7-1.1-1.1-2.1-1.1-1.2 0-2 .6-2 1.4 0 .9.8 1.2 2.1 1.5 1.5.3 2.5.9 2.5 2.2 0 1.4-1.2 2.3-2.9 2.3-1.4 0-2.5-.5-3.1-1.4"
+        stroke="#FFFFFF"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function TelegramBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="#229ED9" />
+      <path
+        d="M16.9 7.8l-1.9 9.1c-.14.64-.52.8-1.05.5l-2.9-2.14-1.4 1.35c-.15.15-.28.28-.58.28l.21-2.96 5.38-4.86c.23-.21-.05-.33-.36-.12l-6.65 4.19-2.86-.89c-.62-.2-.63-.62.13-.92l11.18-4.31c.52-.19.97.12.8.78z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
+export function ZaloBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="20" rx="5.5" fill="#0068FF" />
+      <path
+        d="M6.8 8.6h5.4l-5.4 6.8h5.6"
+        stroke="#FFFFFF"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <circle cx="16.2" cy="13.5" r="2.1" stroke="#FFFFFF" strokeWidth="1.8" fill="none" />
+    </svg>
+  );
+}
+
+export function XBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        className="fill-[#181D1A] dark:fill-[#DFE4DF]"
+        d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"
+      />
+    </svg>
+  );
+}
+
+export function ThreadsBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        className="stroke-[#181D1A] dark:stroke-[#DFE4DF]"
+        d="M16.5 11.2c-.2-3-1.9-4.7-4.5-4.7-2.4 0-4.2 1.5-4.6 3.7M15.8 12.1c-.4 2.6-2 4.2-4.3 4.2-1.8 0-3-1-3-2.4 0-1.5 1.3-2.5 3.3-2.5 1.4 0 2.7.3 3.7.9 1.6.9 2.6 2.3 2.6 4.1 0 2.9-2.5 5.1-6.2 5.1-4.5 0-7.4-3-7.4-7.5S7.4 3.5 12.2 3.5c4.2 0 7.1 2.2 7.8 5.8"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function StoreBagBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="store-grad" x1="4" y1="6" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10B981" />
+          <stop offset="100%" stopColor="#047857" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M8.5 7.5V6a3.5 3.5 0 0 1 7 0v1.5"
+        stroke="#047857"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <rect x="4" y="7.5" width="16" height="13.5" rx="3.5" fill="url(#store-grad)" />
+      <path d="M9.5 12a2.5 2.5 0 0 0 5 0" stroke="#FFFFFF" strokeWidth="1.9" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function ChannelBrandIcon({
+  icon,
+  variant = 'card',
+}: {
+  icon: ChannelIconType;
+  variant?: 'card' | 'social';
+}) {
+  const sizeClass = variant === 'social' ? 'w-5 h-5' : 'w-6 h-6';
+
+  switch (icon) {
+    case 'website':
+      return <WebsiteGlobeBrandIcon className={sizeClass} />;
+    case 'tiktok':
+      return <TikTokBrandIcon className={sizeClass} />;
+    case 'youtube':
+      return variant === 'social' ? (
+        <YouTubeBrandIcon className={sizeClass} />
+      ) : (
+        <YouTubeCardBrandIcon className={sizeClass} />
+      );
+    case 'facebook':
+      return <FacebookBrandIcon className={sizeClass} />;
+    case 'instagram':
+      return <InstagramBrandIcon className={sizeClass} />;
+    case 'contact':
+      return <ContactMailBrandIcon className={sizeClass} />;
+    case 'shopee':
+      return <ShopeeBrandIcon className={sizeClass} />;
+    case 'telegram':
+      return <TelegramBrandIcon className={sizeClass} />;
+    case 'zalo':
+      return <ZaloBrandIcon className={sizeClass} />;
+    case 'x':
+      return <XBrandIcon className={sizeClass} />;
+    case 'threads':
+      return <ThreadsBrandIcon className={sizeClass} />;
+    case 'store':
+      return <StoreBagBrandIcon className={sizeClass} />;
+  }
+}
+
+/**
+ * Returns subtle, icon-matched colored border & soft glass tint Tailwind classes
+ * for each channel link icon container in both light and dark modes.
+ */
+export function getChannelIconBoxClasses(icon: ChannelIconType): string {
+  switch (icon) {
+    case 'website':
+      return 'bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.15] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#0EA5E9]/60 dark:group-hover:border-[#34D399]/70';
+    case 'tiktok':
+      return 'bg-[#FE2C55]/[0.07] dark:bg-[#25F4EE]/[0.12] border-[#FE2C55]/30 dark:border-[#25F4EE]/35 group-hover:border-[#FE2C55]/55 dark:group-hover:border-[#25F4EE]/65';
+    case 'youtube':
+      return 'bg-[#FF0000]/[0.07] dark:bg-[#FF0000]/[0.14] border-[#FF0000]/30 dark:border-[#FF5C5C]/40 group-hover:border-[#FF0000]/55 dark:group-hover:border-[#FF5C5C]/70';
+    case 'facebook':
+      return 'bg-[#1877F2]/[0.08] dark:bg-[#1877F2]/[0.16] border-[#1877F2]/35 dark:border-[#60A5FA]/40 group-hover:border-[#1877F2]/60 dark:group-hover:border-[#60A5FA]/70';
+    case 'instagram':
+      return 'bg-[#D6249F]/[0.08] dark:bg-[#D6249F]/[0.15] border-[#D6249F]/35 dark:border-[#F472B6]/40 group-hover:border-[#D6249F]/60 dark:group-hover:border-[#F472B6]/70';
+    case 'contact':
+      return 'bg-[#F59E0B]/[0.09] dark:bg-[#F59E0B]/[0.15] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#EF4444]/60 dark:group-hover:border-[#FBBF24]/70';
+    case 'shopee':
+      return 'bg-[#EE4D2D]/[0.08] dark:bg-[#EE4D2D]/[0.15] border-[#EE4D2D]/35 dark:border-[#FB7185]/40 group-hover:border-[#EE4D2D]/60';
+    case 'telegram':
+      return 'bg-[#229ED9]/[0.08] dark:bg-[#229ED9]/[0.15] border-[#229ED9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#229ED9]/65';
+    case 'zalo':
+      return 'bg-[#0068FF]/[0.08] dark:bg-[#0068FF]/[0.15] border-[#0068FF]/35 dark:border-[#60A5FA]/40 group-hover:border-[#0068FF]/65';
+    case 'x':
+    case 'threads':
+      return 'bg-[#181D1A]/[0.05] dark:bg-[#DFE4DF]/[0.10] border-[#181D1A]/20 dark:border-[#DFE4DF]/25 group-hover:border-[#181D1A]/40 dark:group-hover:border-[#DFE4DF]/45';
+    case 'store':
+      return 'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.15] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60';
+  }
+}
+
+/**
+ * Returns subtle colored border accents for the circular social icon pills.
+ */
+export function getSocialPillBorderClasses(icon: ChannelIconType): string {
+  switch (icon) {
+    case 'youtube':
+      return 'border-[#FF0000]/25 dark:border-[#FF5C5C]/30 hover:border-[#FF0000]/50 dark:hover:border-[#FF5C5C]/55';
+    case 'facebook':
+      return 'border-[#1877F2]/25 dark:border-[#60A5FA]/30 hover:border-[#1877F2]/50 dark:hover:border-[#60A5FA]/55';
+    case 'tiktok':
+      return 'border-[#FE2C55]/25 dark:border-[#25F4EE]/30 hover:border-[#FE2C55]/50 dark:hover:border-[#25F4EE]/55';
+    case 'instagram':
+      return 'border-[#D6249F]/25 dark:border-[#F472B6]/30 hover:border-[#D6249F]/50 dark:hover:border-[#F472B6]/55';
+    case 'telegram':
+      return 'border-[#229ED9]/25 dark:border-[#38BDF8]/30 hover:border-[#229ED9]/50';
+    case 'zalo':
+      return 'border-[#0068FF]/25 dark:border-[#60A5FA]/30 hover:border-[#0068FF]/50';
+    default:
+      return 'border-[#10B981]/25 dark:border-[#34D399]/30 hover:border-[#10B981]/50';
+  }
 }

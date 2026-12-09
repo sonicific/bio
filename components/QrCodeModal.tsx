@@ -4,22 +4,31 @@ import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { X, Copy, Check, Download } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PROFILE } from '@/lib/mintify-data';
 
 interface QrCodeModalProps {
   open: boolean;
+  shopName: string;
+  shopDomain: string;
+  shopUrl: string;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
 
-export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
+export function QrCodeModal({
+  open,
+  shopName,
+  shopDomain,
+  shopUrl,
+  onClose,
+  onNotify,
+}: QrCodeModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   const targetUrl =
     typeof window !== 'undefined' && window.location.hostname !== 'localhost'
-      ? window.location.origin
-      : PROFILE.fullUrl;
+      ? window.location.href
+      : shopUrl;
 
   useEffect(() => {
     if (!open) return;
@@ -67,13 +76,14 @@ export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
 
   const handleDownload = () => {
     if (!qrDataUrl) return;
+    const safeSlug = shopDomain.replace(/[^a-z0-9.-]/gi, '-').toLowerCase();
     const link = document.createElement('a');
     link.href = qrDataUrl;
-    link.download = 'mintify-store-qr.png';
+    link.download = `${safeSlug || 'store'}-qr.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    onNotify('QR code downloaded as PNG');
+    onNotify('QR code saved as PNG');
   };
 
   return (
@@ -91,15 +101,21 @@ export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-light-on-surface/50 dark:bg-black/65 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-light-on-surface/50 dark:bg-black/65 backdrop-blur-sm"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="liquid-glass-card w-full max-w-sm rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border border-light-surface-container-lowest dark:border-dark-outline-variant p-6 text-light-on-surface dark:text-dark-on-surface"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="liquid-glass-card w-full sm:max-w-sm rounded-t-3xl sm:rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border-t sm:border border-light-surface-container-lowest dark:border-dark-outline-variant px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 text-light-on-surface dark:text-dark-on-surface"
           >
+            {/* Mobile Bottom Sheet Grab Handle */}
+            <div
+              aria-hidden="true"
+              className="sm:hidden w-10 h-1 rounded-full bg-light-outline-variant/80 dark:bg-dark-outline-variant mx-auto mb-4"
+            />
+
             <header className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <h2
@@ -110,18 +126,18 @@ export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
                 </h2>
                 <p
                   id="qr-modal-desc"
-                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1"
+                  className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5"
                 >
-                  Scan to open {PROFILE.name}
+                  Scan to open {shopName}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary cursor-pointer"
+                className="w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </header>
 
@@ -131,7 +147,7 @@ export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={qrDataUrl}
-                    alt={`Scannable QR code for ${PROFILE.name}`}
+                    alt={`Scannable QR code for ${shopName}`}
                     width={176}
                     height={176}
                     className="w-44 h-44 block rounded-sm"
@@ -143,42 +159,33 @@ export function QrCodeModal({ open, onClose, onNotify }: QrCodeModalProps) {
                 )}
               </div>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center break-all">
-                {PROFILE.domain}
+                {shopDomain}
               </span>
             </div>
 
-            <footer className="flex items-center justify-between gap-2 mt-5">
+            <footer className="grid grid-cols-2 gap-2.5 mt-5">
               <button
                 type="button"
                 onClick={handleDownload}
                 disabled={!qrDataUrl}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-highest transition-colors text-label-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-highest active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-50"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
                 <span>Save PNG</span>
               </button>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-4 py-2.5 min-h-[44px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-highest transition-colors text-label-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCopy}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 min-h-[44px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity text-label-lg whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <Copy className="w-4 h-4" aria-hidden="true" />
-                  )}
-                  <span>{copied ? 'Copied' : 'Copy Link'}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>{copied ? 'Copied' : 'Copy Link'}</span>
+              </button>
             </footer>
           </motion.div>
         </motion.div>

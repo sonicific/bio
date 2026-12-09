@@ -3,10 +3,11 @@
 import React, { useEffect, useState } from 'react';
 import { X, Send, Copy, Check, Mail, CheckCircle2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { PROFILE } from '@/lib/mintify-data';
 
 interface ContactModalProps {
   open: boolean;
+  shopName: string;
+  shopEmail: string;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -18,7 +19,13 @@ const TOPICS = [
   'General Inquiry',
 ] as const;
 
-export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
+export function ContactModal({
+  open,
+  shopName,
+  shopEmail,
+  onClose,
+  onNotify,
+}: ContactModalProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [topic, setTopic] = useState<(typeof TOPICS)[number]>('Brand Partnership');
@@ -44,12 +51,12 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(PROFILE.email);
+      await navigator.clipboard.writeText(shopEmail);
       setCopiedEmail(true);
-      onNotify(`Copied ${PROFILE.email}`);
+      onNotify(`Copied ${shopEmail}`);
       setTimeout(() => setCopiedEmail(false), 1600);
     } catch {
-      onNotify(PROFILE.email);
+      onNotify(shopEmail);
     }
   };
 
@@ -73,12 +80,12 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
       }
 
       setReferenceId(data.referenceId || 'MS-INQUIRY');
-      onNotify('Inquiry submitted — we will reply within 24 hours');
+      onNotify('Inquiry sent — we will reply shortly');
       setName('');
       setEmail('');
       setMessage('');
     } catch {
-      setErrorMsg('Network error. Please email hello@mintifystore.com directly.');
+      setErrorMsg(`Network error. Please email ${shopEmail} directly.`);
     } finally {
       setSubmitting(false);
     }
@@ -98,34 +105,40 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
           onClick={(e) => {
             if (e.target === e.currentTarget) handleResetAndClose();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-light-on-surface/50 dark:bg-black/65 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-light-on-surface/50 dark:bg-black/65 backdrop-blur-sm"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 8 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 8 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className="liquid-glass-card w-full max-w-md rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border border-light-surface-container-lowest dark:border-dark-outline-variant p-6 text-light-on-surface dark:text-dark-on-surface"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="liquid-glass-card w-full sm:max-w-md max-h-[90dvh] overflow-y-auto rounded-t-3xl sm:rounded-xl bg-light-surface-container-lowest/95 dark:bg-dark-surface-container-low/95 border-t sm:border border-light-surface-container-lowest dark:border-dark-outline-variant px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 text-light-on-surface dark:text-dark-on-surface"
           >
+            {/* Mobile Bottom Sheet Grab Handle */}
+            <div
+              aria-hidden="true"
+              className="sm:hidden w-10 h-1 rounded-full bg-light-outline-variant/80 dark:bg-dark-outline-variant mx-auto mb-4"
+            />
+
             <header className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <h2
                   id="contact-modal-title"
                   className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
                 >
-                  Contact Mintify Store
+                  Contact {shopName}
                 </h2>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-                  Partnerships, sponsorships &amp; brand inquiries
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5">
+                  Partnerships &amp; brand inquiries
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleResetAndClose}
                 aria-label="Close contact dialog"
-                className="w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary cursor-pointer"
+                className="w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </header>
 
@@ -142,27 +155,27 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                   <span className="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface">
                     {referenceId}
                   </span>{' '}
-                  is logged for our partnerships team.
+                  is logged.
                 </p>
-                <div className="flex items-center gap-2 mt-2">
+                <div className="grid grid-cols-2 gap-2.5 w-full mt-2">
                   <button
                     type="button"
                     onClick={() => setReferenceId(null)}
-                    className="px-4 py-2.5 min-h-[44px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface text-label-lg cursor-pointer"
+                    className="px-4 py-3 min-h-[48px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface text-label-lg touch-manipulation cursor-pointer"
                   >
                     Send Another
                   </button>
                   <button
                     type="button"
                     onClick={handleResetAndClose}
-                    className="px-5 py-2.5 min-h-[44px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg cursor-pointer"
+                    className="px-5 py-3 min-h-[48px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-label-lg touch-manipulation cursor-pointer"
                   >
                     Done
                   </button>
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5" noValidate>
+              <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label
@@ -178,7 +191,7 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Alex Rivera"
-                      className="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
                     />
                   </div>
                   <div>
@@ -195,7 +208,7 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@brand.com"
-                      className="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
                     />
                   </div>
                 </div>
@@ -211,7 +224,7 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                     id="contact-topic"
                     value={topic}
                     onChange={(e) => setTopic(e.target.value as (typeof TOPICS)[number])}
-                    className="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
+                    className="w-full px-3.5 py-2.5 min-h-[44px] rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
                   >
                     {TOPICS.map((t) => (
                       <option key={t} value={t}>
@@ -234,7 +247,7 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                     required
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Share your product link, campaign timeline, or collaboration details..."
+                    placeholder="Share your product link or collaboration details..."
                     className="w-full px-3.5 py-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-outline dark:placeholder:text-dark-outline focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary resize-none"
                   />
                 </div>
@@ -248,37 +261,39 @@ export function ContactModal({ open, onClose, onNotify }: ContactModalProps) {
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-light-outline-variant/40 dark:border-dark-outline-variant/40">
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={handleCopyEmail}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface text-label-sm whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {copiedEmail ? (
-                        <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      )}
-                      <span>{copiedEmail ? 'Email Copied' : PROFILE.email}</span>
-                    </button>
-                    <a
-                      href={`mailto:${PROFILE.email}`}
-                      aria-label="Open default email app"
-                      className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
-                    >
-                      <Mail className="w-4 h-4" aria-hidden="true" />
-                    </a>
-                  </div>
-
+                <div className="flex flex-col gap-2.5 pt-2">
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 transition-opacity text-label-lg whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[48px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 active:scale-[0.985] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-60"
                   >
                     <Send className="w-4 h-4" aria-hidden="true" />
                     <span>{submitting ? 'Sending…' : 'Send Inquiry'}</span>
                   </button>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyEmail}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[44px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface text-label-sm truncate touch-manipulation cursor-pointer"
+                    >
+                      {copiedEmail ? (
+                        <Check className="w-4 h-4 text-accent shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="truncate">
+                        {copiedEmail ? 'Email Copied' : shopEmail}
+                      </span>
+                    </button>
+                    <a
+                      href={`mailto:${shopEmail}`}
+                      aria-label="Open default email app"
+                      className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface shrink-0 touch-manipulation"
+                    >
+                      <Mail className="w-4 h-4" aria-hidden="true" />
+                    </a>
+                  </div>
                 </div>
               </form>
             )}
