@@ -1,0 +1,6 @@
+{
+  "name": "Mintify Store",
+  "description": "Curated affiliate products, MMO strategies, dropshipping guides, and official social channels for Mintify Store.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
