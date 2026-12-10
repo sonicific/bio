@@ -626,43 +626,92 @@ export function SmoothTrendChart({
             {/* Plot contents */}
             {mode === "trend" && (
               <>
-                <path d={buildAreaPath(visitorPts, baseY)} fill="url(#gradVisitors)" />
-                <path d={buildAreaPath(copyPts, baseY)} fill="url(#gradCopies)" />
-                <path
-                  d={buildSmoothPath(visitPts)}
-                  fill="none"
-                  stroke="#8B5CF6"
-                  strokeWidth={1.75}
-                  strokeDasharray="4 4"
-                  opacity={0.75}
-                />
-                <path
-                  d={buildSmoothPath(visitorPts)}
-                  fill="none"
-                  stroke="#3B82F6"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                />
-                <path
-                  d={buildSmoothPath(copyPts)}
-                  fill="none"
-                  stroke="#10B981"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                />
+                {data.length > 1 && (
+                  <>
+                    <path d={buildAreaPath(visitorPts, baseY)} fill="url(#gradVisitors)" />
+                    <path d={buildAreaPath(copyPts, baseY)} fill="url(#gradCopies)" />
+                    <path
+                      d={buildSmoothPath(visitPts)}
+                      fill="none"
+                      stroke="#8B5CF6"
+                      strokeWidth={1.75}
+                      strokeDasharray="4 4"
+                      opacity={0.75}
+                    />
+                    <path
+                      d={buildSmoothPath(visitorPts)}
+                      fill="none"
+                      stroke="#3B82F6"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                    />
+                    <path
+                      d={buildSmoothPath(copyPts)}
+                      fill="none"
+                      stroke="#10B981"
+                      strokeWidth={2.5}
+                      strokeLinecap="round"
+                    />
+                  </>
+                )}
+                {data.length <= 2 &&
+                  data.map((d, i) => (
+                    <g key={`pt-${d.bucket}`}>
+                      <circle
+                        cx={visitPts[i].x}
+                        cy={visitPts[i].y}
+                        r={5}
+                        fill="#8B5CF6"
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                      <circle
+                        cx={visitorPts[i].x}
+                        cy={visitorPts[i].y}
+                        r={5.5}
+                        fill="#3B82F6"
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                      <circle
+                        cx={copyPts[i].x}
+                        cy={copyPts[i].y}
+                        r={5.5}
+                        fill="#10B981"
+                        stroke="#ffffff"
+                        strokeWidth={2}
+                      />
+                    </g>
+                  ))}
               </>
             )}
 
             {mode === "conversion" && (
               <>
-                <path d={buildAreaPath(ratePts, baseY)} fill="url(#gradRate)" />
-                <path
-                  d={buildSmoothPath(ratePts)}
-                  fill="none"
-                  stroke="#10B981"
-                  strokeWidth={2.75}
-                  strokeLinecap="round"
-                />
+                {data.length > 1 && (
+                  <>
+                    <path d={buildAreaPath(ratePts, baseY)} fill="url(#gradRate)" />
+                    <path
+                      d={buildSmoothPath(ratePts)}
+                      fill="none"
+                      stroke="#10B981"
+                      strokeWidth={2.75}
+                      strokeLinecap="round"
+                    />
+                  </>
+                )}
+                {data.length <= 2 &&
+                  data.map((d, i) => (
+                    <circle
+                      key={`rpt-${d.bucket}`}
+                      cx={ratePts[i].x}
+                      cy={ratePts[i].y}
+                      r={5.5}
+                      fill="#10B981"
+                      stroke="#ffffff"
+                      strokeWidth={2}
+                    />
+                  ))}
               </>
             )}
 

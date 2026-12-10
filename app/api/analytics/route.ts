@@ -24,7 +24,7 @@ const VALID_PRESETS = new Set<AnalyticsDatePreset>([
   "custom",
 ]);
 
-const CACHE_TTL_MS = 60_000;
+const CACHE_TTL_MS = 30_000;
 const MAX_CACHE_ENTRIES = 40;
 const responseCache = new Map<
   string,

@@ -36,7 +36,6 @@ import {
   Download,
   ExternalLink,
   Eye,
-  Filter,
   Globe,
   KeyRound,
   Layers,
@@ -271,7 +270,6 @@ export function AnalyticsDashboardClient() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [selectedShop, setSelectedShop] = useState<string>("all");
-  const [excludeDev, setExcludeDev] = useState<boolean>(true);
 
   const [linkSearch, setLinkSearch] = useState("");
   const [shopSortKey, setShopSortKey] = useState<ShopSortKey>("linkCopies");
@@ -329,7 +327,7 @@ export function AnalyticsDashboardClient() {
       if (selectedShop && selectedShop !== "all") {
         params.set("shop", selectedShop);
       }
-      params.set("excludeDev", excludeDev ? "1" : "0");
+      params.set("excludeDev", "1");
       if (forceFresh) {
         params.set("fresh", "1");
       }
@@ -384,7 +382,6 @@ export function AnalyticsDashboardClient() {
     customFrom,
     customTo,
     selectedShop,
-    excludeDev,
     submittedKey,
     refreshTick,
     forceFresh,
@@ -665,85 +662,51 @@ export function AnalyticsDashboardClient() {
           </section>
         ) : (
           <>
-            {/* Filter Toolbar (Custom Glass Controls — zero native <select>) */}
-            <section className="relative z-30 liquid-glass-card rounded-2xl p-3.5 sm:p-4 bg-light-surface-container-lowest/78 dark:bg-[#111B17]/74 border border-light-surface-container-lowest/88 dark:border-white/[0.11] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                {/* Date Presets + Custom Date Range */}
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-light-on-surface-variant dark:text-[#9EB5AA] pr-1">
-                    <CalendarRange className="w-3.5 h-3.5 text-[#10B981]" />
-                    <span>Khoảng thời gian:</span>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
-                    {PRESET_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => handleSelectPreset(opt.value)}
-                        className={`px-2.5 sm:px-3 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
-                          preset === opt.value
-                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
-                            : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-
-                    <GlassCustomDatePopover
-                      active={preset === "custom"}
-                      fromDate={customFrom || data?.dateRange.startDate || ""}
-                      toDate={customTo || data?.dateRange.endDate || ""}
-                      onApply={(from, to) => {
-                        setLoading(true);
-                        setForceFresh(false);
-                        setCustomFrom(from);
-                        setCustomTo(to);
-                        setPreset("custom");
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Second Row: Custom Glass Shop Selector + Exclude Dev Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-light-outline-variant/25 dark:border-white/[0.07]">
-                <GlassShopDropdown
-                  shops={data?.availableShops ?? []}
-                  selectedShop={selectedShop}
-                  onChange={(next) => {
-                    setLoading(true);
-                    setForceFresh(false);
-                    setShopPage(1);
-                    setLinkPage(1);
-                    setSelectedShop(next);
-                  }}
-                />
-
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={excludeDev}
-                  onClick={() => {
-                    setLoading(true);
-                    setForceFresh(false);
-                    setExcludeDev((v) => !v);
-                  }}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-light-surface-container/75 dark:bg-white/[0.06] text-xs font-medium text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
-                >
-                  <Filter className="w-3.5 h-3.5 text-[#10B981]" />
-                  <span>Loại bỏ traffic localhost/dev</span>
-                  <span
-                    className={`w-8 h-4.5 rounded-full p-0.5 transition-colors flex items-center ${
-                      excludeDev
-                        ? "bg-[#10B981] justify-end"
-                        : "bg-light-outline-variant/70 dark:bg-white/[0.18] justify-start"
+            {/* Compact Single-Row Filter Toolbar (Time Range + Custom Glass Shop Dropdown) */}
+            <section className="relative z-30 liquid-glass-card rounded-2xl p-3 sm:px-4 sm:py-3 bg-light-surface-container-lowest/78 dark:bg-[#111B17]/74 border border-light-surface-container-lowest/88 dark:border-white/[0.11] flex flex-wrap items-center justify-between gap-2.5">
+              {/* Date Presets + Custom Date Range */}
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
+                {PRESET_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => handleSelectPreset(opt.value)}
+                    className={`px-2.5 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
+                      preset === opt.value
+                        ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
+                        : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
                     }`}
                   >
-                    <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
-                  </span>
-                </button>
+                    {opt.label}
+                  </button>
+                ))}
+
+                <GlassCustomDatePopover
+                  active={preset === "custom"}
+                  fromDate={customFrom || data?.dateRange.startDate || ""}
+                  toDate={customTo || data?.dateRange.endDate || ""}
+                  onApply={(from, to) => {
+                    setLoading(true);
+                    setForceFresh(false);
+                    setCustomFrom(from);
+                    setCustomTo(to);
+                    setPreset("custom");
+                  }}
+                />
               </div>
+
+              {/* Custom Glass Shop Selector */}
+              <GlassShopDropdown
+                shops={data?.availableShops ?? []}
+                selectedShop={selectedShop}
+                onChange={(next) => {
+                  setLoading(true);
+                  setForceFresh(false);
+                  setShopPage(1);
+                  setLinkPage(1);
+                  setSelectedShop(next);
+                }}
+              />
             </section>
 
             {/* Setup Notice when Personal API Key or Project ID is missing */}

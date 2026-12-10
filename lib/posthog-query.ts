@@ -333,6 +333,7 @@ async function runHogQL(
         query,
         ...(values && Object.keys(values).length > 0 ? { values } : {}),
       },
+      refresh: "force_blocking",
     }),
     cache: "no-store",
   });
@@ -707,11 +708,22 @@ export async function fetchAnalyticsDashboard({
 
   const referrersSql = `
     SELECT
-      coalesce(
-        nullIf(toString(properties.utm_source), ''),
-        nullIf(toString(properties.referrer_domain), ''),
-        nullIf(toString(properties.$referring_domain), ''),
-        'direct'
+      if(
+        lower(
+          coalesce(
+            nullIf(toString(properties.utm_source), ''),
+            nullIf(toString(properties.referrer_domain), ''),
+            nullIf(toString(properties.$referring_domain), ''),
+            'direct'
+          )
+        ) IN ('$direct', 'direct', ''),
+        'direct',
+        coalesce(
+          nullIf(toString(properties.utm_source), ''),
+          nullIf(toString(properties.referrer_domain), ''),
+          nullIf(toString(properties.$referring_domain), ''),
+          'direct'
+        )
       ) AS source,
       countIf(event = 'shop_viewed') AS shop_views,
       countIf(event = '$pageview') AS web_views,
