@@ -1,34 +1,93 @@
-'use client';
+"use client";
 
-import React, { useRef, useState, useSyncExternalStore } from 'react';
-import Image from 'next/image';
-import { MotionConfig, motion } from 'motion/react';
-import { Copy, Check } from 'lucide-react';
-import { ChannelLinkItem, ShopData } from '@/lib/mintify-data';
-import {
-  ChannelBrandIcon,
-  getChannelIconBoxClasses,
-} from '@/components/BrandIcons';
-import { LiquidGlassHeader } from '@/components/LiquidGlassHeader';
-import { ShoppingGuideCard } from '@/components/ShoppingGuideCard';
-import { QrCodeModal } from '@/components/QrCodeModal';
-import { ContactModal } from '@/components/ContactModal';
+import { ContactModal } from "@/components/ContactModal";
+import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
+import { QrCodeModal } from "@/components/QrCodeModal";
+import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
+import { ChannelLinkItem, ShopData } from "@/lib/mintify-data";
+import { Check, Copy } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import Image from "next/image";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 function subscribeTheme(callback: () => void) {
   const observer = new MutationObserver(callback);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ['class'],
+    attributeFilter: ["class"],
   });
   return () => observer.disconnect();
 }
 
 function getThemeSnapshot() {
-  return document.documentElement.classList.contains('dark');
+  return document.documentElement.classList.contains("dark");
 }
 
 function getThemeServerSnapshot() {
   return false;
+}
+
+const ORDINAL_BADGE_THEMES = [
+  {
+    box: "bg-[#10B981]/[0.10] dark:bg-[#10B981]/[0.18] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#059669]/65 dark:group-hover:border-[#34D399]/70",
+    text: "text-[#047857] dark:text-[#6EE7B7]",
+  },
+  {
+    box: "bg-[#0EA5E9]/[0.10] dark:bg-[#0EA5E9]/[0.18] border-[#0EA5E9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#0284C7]/65 dark:group-hover:border-[#38BDF8]/70",
+    text: "text-[#0369A1] dark:text-[#7DD3FC]",
+  },
+  {
+    box: "bg-[#F43F5E]/[0.10] dark:bg-[#F43F5E]/[0.18] border-[#F43F5E]/35 dark:border-[#FB7185]/40 group-hover:border-[#E11D48]/65 dark:group-hover:border-[#FB7185]/70",
+    text: "text-[#BE123C] dark:text-[#FDA4AF]",
+  },
+  {
+    box: "bg-[#F59E0B]/[0.11] dark:bg-[#F59E0B]/[0.18] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#D97706]/70 dark:group-hover:border-[#FBBF24]/70",
+    text: "text-[#B45309] dark:text-[#FCD34D]",
+  },
+  {
+    box: "bg-[#8B5CF6]/[0.10] dark:bg-[#8B5CF6]/[0.18] border-[#8B5CF6]/35 dark:border-[#A78BFA]/40 group-hover:border-[#7C3AED]/65 dark:group-hover:border-[#A78BFA]/70",
+    text: "text-[#6D28D9] dark:text-[#C4B5FD]",
+  },
+  {
+    box: "bg-[#EC4899]/[0.10] dark:bg-[#EC4899]/[0.18] border-[#EC4899]/35 dark:border-[#F472B6]/40 group-hover:border-[#DB2777]/65 dark:group-hover:border-[#F472B6]/70",
+    text: "text-[#BE185D] dark:text-[#F9A8D4]",
+  },
+  {
+    box: "bg-[#06B6D4]/[0.10] dark:bg-[#06B6D4]/[0.18] border-[#06B6D4]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0891B2]/65 dark:group-hover:border-[#22D3EE]/70",
+    text: "text-[#0E7490] dark:text-[#67E8F9]",
+  },
+  {
+    box: "bg-[#EA580C]/[0.10] dark:bg-[#F97316]/[0.18] border-[#EA580C]/35 dark:border-[#FB923C]/40 group-hover:border-[#C2410C]/65 dark:group-hover:border-[#FB923C]/70",
+    text: "text-[#C2410C] dark:text-[#FDBA74]",
+  },
+  {
+    box: "bg-[#4F46E5]/[0.10] dark:bg-[#6366F1]/[0.18] border-[#6366F1]/35 dark:border-[#818CF8]/40 group-hover:border-[#4338CA]/65 dark:group-hover:border-[#818CF8]/70",
+    text: "text-[#4338CA] dark:text-[#A5B4FC]",
+  },
+  {
+    box: "bg-[#14B8A6]/[0.10] dark:bg-[#14B8A6]/[0.18] border-[#14B8A6]/35 dark:border-[#2DD4BF]/40 group-hover:border-[#0D9488]/65 dark:group-hover:border-[#2DD4BF]/70",
+    text: "text-[#0F766E] dark:text-[#5EEAD4]",
+  },
+  {
+    box: "bg-[#D946EF]/[0.10] dark:bg-[#D946EF]/[0.18] border-[#D946EF]/35 dark:border-[#E879F9]/40 group-hover:border-[#C026D3]/65 dark:group-hover:border-[#E879F9]/70",
+    text: "text-[#A21CAF] dark:text-[#F0ABFC]",
+  },
+  {
+    box: "bg-[#65A30D]/[0.10] dark:bg-[#84CC16]/[0.18] border-[#65A30D]/35 dark:border-[#A3E635]/40 group-hover:border-[#4D7C0F]/65 dark:group-hover:border-[#A3E635]/70",
+    text: "text-[#4D7C0F] dark:text-[#BEF264]",
+  },
+] as const;
+
+function getOrdinalBadgeTheme(seed: string, index: number) {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  // Use a coprime step (5) with palette length (12) so consecutive items always get distinct colors
+  const paletteIndex =
+    (Math.abs(hash) + index * 5) % ORDINAL_BADGE_THEMES.length;
+  return ORDINAL_BADGE_THEMES[paletteIndex];
 }
 
 interface MintifyHubClientProps {
@@ -41,7 +100,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const isDark = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
-    getThemeServerSnapshot
+    getThemeServerSnapshot,
   );
   const [qrOpen, setQrOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
@@ -64,9 +123,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
 
   const handleToggleTheme = () => {
     const nextDark = !isDark;
-    document.documentElement.classList.toggle('dark', nextDark);
+    document.documentElement.classList.toggle("dark", nextDark);
     try {
-      localStorage.setItem('yourlink-theme', nextDark ? 'dark' : 'light');
+      localStorage.setItem("yourlink-theme", nextDark ? "dark" : "light");
     } catch {
       // Ignore storage errors in restricted contexts
     }
@@ -74,11 +133,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
 
   const handleShare = async () => {
     const shareUrl =
-      typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+      typeof window !== "undefined" && window.location.hostname !== "localhost"
         ? window.location.href
         : profile.fullUrl;
 
-    if (typeof navigator !== 'undefined' && navigator.share) {
+    if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
           title: profile.name,
@@ -96,7 +155,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     try {
       await navigator.clipboard.writeText(shareUrl);
       setJustShared(true);
-      showToast('Profile link copied to clipboard');
+      showToast("Profile link copied to clipboard");
       setTimeout(() => setJustShared(false), 1600);
     } catch {
       showToast(`Share URL: ${profile.fullUrl}`);
@@ -113,7 +172,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   };
 
   const handleCopyChannelUrl = async (channel: ChannelLinkItem) => {
-    const textToCopy = channel.href.startsWith('mailto:')
+    const textToCopy = channel.href.startsWith("mailto:")
       ? channel.href.slice(7)
       : channel.href;
     const label = channel.displayDomain || channel.title;
@@ -131,8 +190,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const initials = profile.name
     .split(/\s+/)
     .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || '')
-    .join('');
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("");
 
   return (
     <MotionConfig reducedMotion="user">
@@ -183,18 +242,22 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             {/* Profile Identity Card */}
             <section aria-labelledby="profile-heading">
               <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0, y: 10, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
                 className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.11] flex items-center gap-4"
               >
-                <div className="liquid-glass-pill shrink-0 w-[72px] h-[72px] sm:w-20 sm:h-20 rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden">
+                <motion.div
+                  whileHover={{ scale: 1.04 }}
+                  transition={{ type: "spring", stiffness: 360, damping: 24 }}
+                  className="liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden"
+                >
                   {!avatarError ? (
                     <Image
                       src={profile.avatarUrl}
                       alt={`${profile.name} official logo`}
-                      width={80}
-                      height={80}
+                      width={75}
+                      height={75}
                       priority
                       unoptimized
                       referrerPolicy="no-referrer"
@@ -203,10 +266,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                     />
                   ) : (
                     <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">
-                      {initials || 'MS'}
+                      {initials || "MS"}
                     </span>
                   )}
-                </div>
+                </motion.div>
 
                 <div className="min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
                   <a
@@ -238,24 +301,40 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                 {profile.name} Official Store Links
               </h2>
               <ul className="flex flex-col gap-3">
-                {channels.map((channel) => {
+                {channels.map((channel, index) => {
                   const isCopied = copiedId === channel.id;
+                  const badgeTheme = getOrdinalBadgeTheme(
+                    profile.domain || profile.name,
+                    index,
+                  );
 
                   return (
-                    <li key={channel.id}>
-                      <article className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] transition-all duration-150 ease-out flex items-start gap-2 pr-2.5">
-                        {channel.actionType === 'contact' ? (
+                    <motion.li
+                      key={channel.id}
+                      initial={{ opacity: 0, y: 12 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        duration: 0.3,
+                        delay: 0.13 + Math.min(index, 8) * 0.045,
+                        ease: [0.16, 1, 0.3, 1],
+                      }}
+                    >
+                      <article className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex items-start gap-2 pr-2.5">
+                        {channel.actionType === "contact" ? (
                           <button
                             type="button"
                             onClick={() => setContactOpen(true)}
-                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
+                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-start gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
                           >
                             <div
-                              className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
-                                channel.icon
-                              )}`}
+                              aria-hidden="true"
+                              className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
                             >
-                              <ChannelBrandIcon icon={channel.icon} variant="card" />
+                              <span
+                                className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
+                              >
+                                {index + 1}
+                              </span>
                             </div>
                             <div className="min-w-0 flex-1">
                               <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
@@ -271,21 +350,24 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                             href={channel.href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
+                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-start gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
                           >
                             <div
-                              className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
-                                channel.icon
-                              )}`}
+                              aria-hidden="true"
+                              className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
                             >
-                              <ChannelBrandIcon icon={channel.icon} variant="card" />
+                              <span
+                                className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
+                              >
+                                {index + 1}
+                              </span>
                             </div>
                             <div className="min-w-0 flex-1">
                               <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
                                 {channel.title}
                               </h3>
                               {channel.displayDomain && (
-                                <p className="font-mono text-[11px] leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
+                                <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
                                   {channel.displayDomain}
                                 </p>
                               )}
@@ -304,24 +386,30 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           title={`Copy ${channel.displayDomain || channel.href}`}
                           className={`self-start mt-3 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[34px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
                             isCopied
-                              ? 'bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]'
-                              : 'bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]'
+                              ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
+                              : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
                           }`}
                         >
                           {isCopied ? (
                             <>
-                              <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                              <Check
+                                className="w-3.5 h-3.5 text-accent"
+                                aria-hidden="true"
+                              />
                               <span>Copied</span>
                             </>
                           ) : (
                             <>
-                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                              <span>Copy</span>
+                              <Copy
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Copy Link</span>
                             </>
                           )}
                         </button>
                       </article>
-                    </li>
+                    </motion.li>
                   );
                 })}
               </ul>
@@ -335,11 +423,20 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           aria-live="polite"
           className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4"
         >
-          {toastMessage && (
-            <div className="liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap">
-              {toastMessage}
-            </div>
-          )}
+          <AnimatePresence>
+            {toastMessage && (
+              <motion.div
+                key={toastMessage}
+                initial={{ opacity: 0, y: 10, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap"
+              >
+                {toastMessage}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Mobile-First Bottom Sheet Modals */}

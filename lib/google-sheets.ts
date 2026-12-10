@@ -3,7 +3,6 @@ import path from 'node:path';
 import {
   ChannelPlatform,
   enrichDomainEntry,
-  resolveChannelPlatform,
 } from '@/lib/channel-platforms';
 import {
   ChannelLinkItem,
@@ -184,13 +183,55 @@ function formatShopNameFromTab(tabName: string): string {
   return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopProfile {
+function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || /\s/.test(trimmed)) return undefined;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : URL_OR_DOMAIN_REGEX.test(trimmed)
+      ? `https://${trimmed}`
+      : '';
+  if (!withProtocol) return undefined;
+
+  try {
+    const parsed = new URL(withProtocol);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      return undefined;
+    }
+
+    // Convenience: convert Google Drive share links into direct image URLs
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'drive.google.com') {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const idParam = parsed.searchParams.get('id');
+      const fileId = fileMatch?.[1] || (idParam && /^[a-zA-Z0-9_-]+$/.test(idParam) ? idParam : null);
+      if (fileId) {
+        return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
+      }
+    }
+
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function buildProfileFromTab(
+  tabName: string | null,
+  shopDesc?: string,
+  shopAvatarUrl?: string
+): ShopProfile {
   const cleanTab = tabName?.trim();
+  const avatarUrl = shopAvatarUrl || DEFAULT_AVATAR_URL;
+
   if (!cleanTab) {
     return {
       ...PROFILE,
       tagline: shopDesc || PROFILE.tagline,
       bio: shopDesc || PROFILE.bio,
+      avatarUrl,
     };
   }
 
@@ -208,23 +249,12 @@ function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopPro
     tagline: shopDesc || PROFILE.tagline,
     bio: shopDesc || PROFILE.bio,
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
-    avatarUrl: DEFAULT_AVATAR_URL,
+    avatarUrl,
   };
 }
 
 const URL_HEADER_KEYS = ['url', 'link', 'domain', 'website', 'href'];
 const DESC_HEADER_KEYS = ['desc', 'description', 'subtitle', 'mo ta', 'mô tả'];
-const CATEGORY_HEADER_KEYS = [
-  'categories',
-  'category',
-  'niche',
-  'icon',
-  'type',
-  'linh vuc',
-  'lĩnh vực',
-  'nganh',
-  'ngành',
-];
 const TITLE_HEADER_KEYS = ['title', 'name', 'ten', 'tên'];
 
 function isSimpleHeaderRow(row: string[]): boolean {
@@ -235,51 +265,15 @@ function isSimpleHeaderRow(row: string[]): boolean {
   if (otherCells.length === 0) return true;
 
   return otherCells.every(
-    (cell) =>
-      DESC_HEADER_KEYS.includes(cell) ||
-      CATEGORY_HEADER_KEYS.includes(cell) ||
-      TITLE_HEADER_KEYS.includes(cell)
+    (cell) => DESC_HEADER_KEYS.includes(cell) || TITLE_HEADER_KEYS.includes(cell)
   );
-}
-
-interface DetectedColumns {
-  descIndex: number;
-  categoryIndex: number;
-  titleIndex: number;
-  hasExplicitCategoriesColumn: boolean;
-}
-
-function detectColumnsFromHeader(headerRow: string[]): DetectedColumns {
-  const normalized = headerRow.map((cell) =>
-    (cell || '').replace(/^\ufeff/, '').trim().toLowerCase()
-  );
-
-  const categoryIndex = normalized.findIndex((cell) => CATEGORY_HEADER_KEYS.includes(cell));
-  const titleIndex = normalized.findIndex((cell) => TITLE_HEADER_KEYS.includes(cell));
-  let descIndex = normalized.findIndex((cell) => DESC_HEADER_KEYS.includes(cell));
-
-  if (descIndex === -1 && categoryIndex !== 1 && titleIndex !== 1) {
-    descIndex = 1;
-  }
-
-  return {
-    descIndex,
-    categoryIndex,
-    titleIndex,
-    hasExplicitCategoriesColumn: categoryIndex >= 0,
-  };
 }
 
 /**
- * Parses a shop tab using the user format:
+ * Parses a shop tab using the exact user format:
  * - Tab name = shop displayed domain (and derived shop display name)
- * - Line 1 (Row 1) = Shop description (unless Row 1 is blank, a header row, or already a link URL)
- * - Subsequent rows:
- *     Col 1 = URL
- *     Col 2 = Link description
- *     Col 3 (or header-detected `categories` column) = Category / Niche / Icon enum
- *   If the `categories` column does not exist or a link has no category value,
- *   a non-repeating random niche category icon is assigned automatically.
+ * - Row 1 = Col 1: Shop description | Col 2: Shop avatar URL (optional)
+ * - Row 2+ = Col 1: URL | Col 2: Description
  */
 function parseShopTabMatrix(
   matrix: string[][],
@@ -289,62 +283,43 @@ function parseShopTabMatrix(
   if (!matrix || matrix.length === 0) return null;
 
   let shopDescription: string | undefined;
+  let shopAvatarUrl: string | undefined;
   let linkStartIndex = 0;
 
-  // Default column positions when no header row is provided
-  let columns: DetectedColumns = {
-    descIndex: 1,
-    categoryIndex: 2,
-    titleIndex: 3,
-    hasExplicitCategoriesColumn: false,
-  };
-
-  // Check Line 1 (index 0) for Shop Description or Header Row
+  // Check Row 1 (index 0): Col 1 = Shop description, Col 2 = Shop avatar URL
   const line1 = matrix[0] || [];
   const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
+  const line1Col1 = (line1[1] || '').trim();
 
   if (isSimpleHeaderRow(line1)) {
-    columns = detectColumnsFromHeader(line1);
     linkStartIndex = 1;
-  } else if (line1Col0 && !isUrlOrEmailCell(line1Col0)) {
-    shopDescription = line1Col0;
+  } else if (
+    (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
+    (!line1Col0 && Boolean(sanitizeAvatarUrl(line1Col1)))
+  ) {
+    shopDescription = line1Col0 || undefined;
+    shopAvatarUrl = sanitizeAvatarUrl(line1Col1);
     linkStartIndex = 1;
-    // Check if Line 2 (index 1) is a header row right below the shop description
+    // Skip optional header row on Line 2 right below the shop info row
     const line2 = matrix[1];
     if (line2 && isSimpleHeaderRow(line2)) {
-      columns = detectColumnsFromHeader(line2);
       linkStartIndex = 2;
     }
   }
 
-  // Verify if the sheet actually has a `categories` column (either declared in header or populated in Col 3)
-  const hasCategoriesFieldInSheet =
-    columns.hasExplicitCategoriesColumn ||
-    (columns.categoryIndex >= 0 &&
-      matrix
-        .slice(linkStartIndex)
-        .some((row) => Boolean(row && (row[columns.categoryIndex] || '').trim())));
-
-  const profile = buildProfileFromTab(resolvedTabName, shopDescription);
+  const profile = buildProfileFromTab(resolvedTabName, shopDescription, shopAvatarUrl);
   const channels: ChannelLinkItem[] = [];
-  const usedRandomIcons = new Set<ChannelPlatform>();
 
   for (let i = linkStartIndex; i < matrix.length; i++) {
     const row = matrix[i];
     if (!row) continue;
 
     if (isSimpleHeaderRow(row)) {
-      columns = detectColumnsFromHeader(row);
       continue;
     }
 
     const col0 = (row[0] || '').replace(/^\ufeff/, '').trim();
-    const descVal = columns.descIndex >= 0 ? (row[columns.descIndex] || '').trim() : '';
-    const categoryVal =
-      hasCategoriesFieldInSheet && columns.categoryIndex >= 0
-        ? (row[columns.categoryIndex] || '').trim()
-        : '';
-    const titleVal = columns.titleIndex >= 0 ? (row[columns.titleIndex] || '').trim() : '';
+    const descVal = (row[1] || '').trim();
 
     if (!col0) continue;
 
@@ -354,11 +329,10 @@ function parseShopTabMatrix(
     if (safeUrl.startsWith('mailto:')) {
       const emailAddr = safeUrl.slice(7);
       profile.email = emailAddr;
-      const platform = resolveChannelPlatform(categoryVal || undefined, safeUrl, descVal || 'Email');
       channels.push({
         id: `${source}-link-${i}`,
-        icon: platform,
-        title: titleVal || (platform === ChannelPlatform.Gmail ? 'Gmail' : 'Contact Me'),
+        icon: ChannelPlatform.Email,
+        title: 'Contact Me',
         displayDomain: emailAddr,
         subtitle: descVal || 'Partnerships & inquiries',
         href: safeUrl,
@@ -368,23 +342,12 @@ function parseShopTabMatrix(
     }
 
     const enriched = enrichDomainEntry(col0);
-    const title = titleVal || enriched.title;
+    const title = enriched.title;
     const desc = descVal || enriched.subtitle;
-
-    // Check categories column/field: if missing or empty on this link, allow random niche fallback
-    const resolvedIcon = resolveChannelPlatform(
-      categoryVal || undefined,
-      enriched.href,
-      `${title} ${desc}`,
-      {
-        randomFallback: true,
-        usedIcons: usedRandomIcons,
-      }
-    );
 
     channels.push({
       id: `${source}-link-${i}`,
-      icon: resolvedIcon,
+      icon: ChannelPlatform.Website,
       title,
       displayDomain: enriched.displayDomain,
       subtitle: desc,

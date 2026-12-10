@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="bannerTitle bannerDesc">
+  <title id="bannerTitle">Mintify Store — Curated Store Hub</title>
+  <desc id="bannerDesc">Mintify Store banner: a Liquid Glass link-in-bio hub powered by Google Sheets, built with Next.js and Tailwind CSS.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07130F"/>
+      <stop offset="0.55" stop-color="#081712"/>
+      <stop offset="1" stop-color="#04100C"/>
+    </linearGradient>
+
+    <radialGradient id="glowA" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#10B981" stop-opacity="0.40"/>
+      <stop offset="1" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#047857" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#047857" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowC" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#0EA5E9" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#0EA5E9" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C8FFE9"/>
+      <stop offset="0.45" stop-color="#4ADE9F"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+
+    <linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F2FFF9"/>
+      <stop offset="0.55" stop-color="#9BF0CB"/>
+      <stop offset="1" stop-color="#34D399"/>
+    </linearGradient>
+
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F241C"/>
+      <stop offset="1" stop-color="#08120E"/>
+    </linearGradient>
+
+    <linearGradient id="cta" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#34D399"/>
+      <stop offset="0.6" stop-color="#10B981"/>
+      <stop offset="1" stop-color="#059669"/>
+    </linearGradient>
+
+    <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="55"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="400" fill="url(#bg)"/>
+  <rect width="1280" height="400" fill="url(#grid)"/>
+  <ellipse cx="140" cy="10" rx="560" ry="330" fill="url(#glowA)" filter="url(#blur)"/>
+  <ellipse cx="1050" cy="400" rx="500" ry="340" fill="url(#glowB)" filter="url(#blur)"/>
+  <ellipse cx="960" cy="40" rx="320" ry="220" fill="url(#glowC)" filter="url(#blur)"/>
+  <rect x="0.75" y="0.75" width="1278.5" height="398.5" rx="0" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+
+  <!-- Brand lockup -->
+  <g>
+    <rect x="80" y="86" width="76" height="76" rx="22" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+    <rect x="80" y="86" width="76" height="38" rx="22" fill="url(#shine)"/>
+    <g transform="translate(80 88) scale(0.76)">
+      <path d="M50 12 C69 23 81 43 73 62 C67 76 57 85 50 89 C43 85 33 76 27 62 C19 43 31 23 50 12 Z" fill="url(#leaf)"/>
+      <path d="M50 89 V34 M50 57 L64 43 M50 66 L36 52" fill="none" stroke="#042F23" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <text x="178" y="118" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="700" letter-spacing="4.5" fill="#6EE7B7">CURATED STORE HUB</text>
+  </g>
+
+  <!-- Headline -->
+  <text x="80" y="212" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5" fill="url(#title)">Mintify Store</text>
+  <text x="80" y="252" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="400" fill="#A9C4B7">Curated store links, wrapped in a Liquid Glass bio hub.</text>
+
+  <!-- Pill badges -->
+  <g font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="14" font-weight="600" fill="#D7F5E8">
+    <rect x="80" y="294" width="136" height="42" rx="21" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <circle cx="102" cy="315" r="4" fill="#34D399"/>
+    <text x="116" y="320">Next.js 15</text>
+
+    <rect x="228" y="294" width="208" height="42" rx="21" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <circle cx="250" cy="315" r="4" fill="#34D399"/>
+    <text x="264" y="320">Google Sheets CMS</text>
+
+    <rect x="448" y="294" width="140" height="42" rx="21" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.14"/>
+    <circle cx="470" cy="315" r="4" fill="#34D399"/>
+    <text x="484" y="320">SEO-first</text>
+  </g>
+
+  <!-- Domain -->
+  <circle cx="87" cy="369" r="4" fill="#10B981"/>
+  <text x="100" y="374" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" font-weight="500" letter-spacing="1.5" fill="#7FA294">mintifystore.com</text>
+
+  <!-- Phone mockup -->
+  <g>
+    <ellipse cx="1042" cy="381" rx="150" ry="20" fill="#10B981" fill-opacity="0.20" filter="url(#blur)"/>
+    <rect x="918" y="40" width="248" height="352" rx="34" fill="#0A1510" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="1.5"/>
+    <rect x="925" y="47" width="234" height="338" rx="28" fill="url(#screen)" stroke="#FFFFFF" stroke-opacity="0.06"/>
+    <rect x="995" y="56" width="94" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.12"/>
+
+    <!-- Profile row -->
+    <circle cx="963" cy="99" r="18" fill="url(#leaf)"/>
+    <text x="963" y="105" text-anchor="middle" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="16" font-weight="800" fill="#04251B">M</text>
+    <rect x="991" y="88" width="104" height="10" rx="5" fill="#FFFFFF" fill-opacity="0.75"/>
+    <rect x="991" y="104" width="68" height="7" rx="3.5" fill="#FFFFFF" fill-opacity="0.30"/>
+
+    <!-- Link cards -->
+    <g>
+      <rect x="942" y="132" width="200" height="42" rx="12" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.10"/>
+      <circle cx="961" cy="153" r="10.5" fill="#34D399" fill-opacity="0.16"/>
+      <circle cx="961" cy="153" r="4" fill="#34D399"/>
+      <rect x="980" y="144" width="106" height="7" rx="3.5" fill="#E7FFF5" fill-opacity="0.68"/>
+      <rect x="980" y="156" width="66" height="5" rx="2.5" fill="#9FD8C2" fill-opacity="0.40"/>
+      <path d="M1118 149 L1123 153.5 L1118 158" fill="none" stroke="#86EFAC" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <rect x="942" y="184" width="200" height="42" rx="12" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.10"/>
+      <circle cx="961" cy="205" r="10.5" fill="#38BDF8" fill-opacity="0.16"/>
+      <circle cx="961" cy="205" r="4" fill="#38BDF8"/>
+      <rect x="980" y="196" width="92" height="7" rx="3.5" fill="#E7FFF5" fill-opacity="0.68"/>
+      <rect x="980" y="208" width="58" height="5" rx="2.5" fill="#9FD8C2" fill-opacity="0.40"/>
+      <path d="M1118 201 L1123 205.5 L1118 210" fill="none" stroke="#86EFAC" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <rect x="942" y="236" width="200" height="42" rx="12" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.10"/>
+      <circle cx="961" cy="257" r="10.5" fill="#FBBF24" fill-opacity="0.16"/>
+      <circle cx="961" cy="257" r="4" fill="#FBBF24"/>
+      <rect x="980" y="248" width="100" height="7" rx="3.5" fill="#E7FFF5" fill-opacity="0.68"/>
+      <rect x="980" y="260" width="72" height="5" rx="2.5" fill="#9FD8C2" fill-opacity="0.40"/>
+      <path d="M1118 253 L1123 257.5 L1118 262" fill="none" stroke="#86EFAC" stroke-opacity="0.5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+
+    <!-- CTA card -->
+    <rect x="942" y="290" width="200" height="58" rx="15" fill="url(#cta)"/>
+    <rect x="942" y="290" width="200" height="29" rx="15" fill="#FFFFFF" fill-opacity="0.12"/>
+    <rect x="958" y="306" width="26" height="26" rx="6" fill="#FFFFFF" fill-opacity="0.95"/>
+    <g fill="#064E3B">
+      <rect x="962" y="310" width="6" height="6" rx="1"/>
+      <rect x="974" y="310" width="6" height="6" rx="1"/>
+      <rect x="962" y="322" width="6" height="6" rx="1"/>
+      <rect x="971" y="321" width="3" height="3"/>
+      <rect x="976" y="325" width="3" height="3"/>
+    </g>
+    <text x="996" y="314" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="800" fill="#04251B">Open store</text>
+    <text x="996" y="331" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9" font-weight="600" letter-spacing="0.6" fill="#064E3B" fill-opacity="0.85">QR · SHARE · COPY</text>
+  </g>
+
+  <!-- Floating glass chips -->
+  <g transform="rotate(-7 938 140)">
+    <rect x="864" y="118" width="148" height="44" rx="14" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.18"/>
+    <circle cx="884" cy="140" r="5" fill="#34D399"/>
+    <text x="898" y="145" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#D9FBEC">Liquid Glass</text>
+  </g>
+  <g transform="rotate(7 1178 106)">
+    <rect x="1120" y="84" width="116" height="44" rx="14" fill="url(#glass)" stroke="#FFFFFF" stroke-opacity="0.18"/>
+    <circle cx="1140" cy="106" r="5" fill="#38BDF8"/>
+    <text x="1154" y="111" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13" font-weight="600" fill="#D9FBEC">QR ready</text>
+  </g>
+
+  <!-- Accent sparkles -->
+  <circle cx="858" cy="236" r="3" fill="#34D399" fill-opacity="0.7"/>
+  <circle cx="1200" cy="132" r="2.5" fill="#7DD3FC" fill-opacity="0.6"/>
+  <circle cx="1230" cy="252" r="2" fill="#34D399" fill-opacity="0.5"/>
+</svg>

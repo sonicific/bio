@@ -1,13 +1,16 @@
-import type { Metadata } from 'next';
-import { ShopData } from '@/lib/mintify-data';
+import { ShopData } from "@/lib/mintify-data";
+import type { Metadata } from "next";
 
 function trimAtWordBoundary(text: string, maxLength: number): string {
-  const normalized = text.replace(/\s+/g, ' ').trim();
+  const normalized = text.replace(/\s+/g, " ").trim();
   if (normalized.length <= maxLength) return normalized;
   const sliced = normalized.slice(0, maxLength - 1);
-  const lastSpace = sliced.lastIndexOf(' ');
-  const cut = lastSpace > Math.floor(maxLength * 0.6) ? sliced.slice(0, lastSpace) : sliced;
-  return `${cut.replace(/[,.;:–—-]+$/, '')}…`;
+  const lastSpace = sliced.lastIndexOf(" ");
+  const cut =
+    lastSpace > Math.floor(maxLength * 0.6)
+      ? sliced.slice(0, lastSpace)
+      : sliced;
+  return `${cut.replace(/[,.;:–—-]+$/, "")}…`;
 }
 
 function buildSeoTitle(shopData: ShopData): string {
@@ -17,7 +20,10 @@ function buildSeoTitle(shopData: ShopData): string {
     : `${profile.name} – Official Store Links & Curated Deals`;
 
   if (baseTitle.length < 30) {
-    return trimAtWordBoundary(`${profile.name} – Official Store Links & Curated Picks`, 60);
+    return trimAtWordBoundary(
+      `${profile.name} – Official Store Links & Curated Picks`,
+      60,
+    );
   }
   return trimAtWordBoundary(baseTitle, 60);
 }
@@ -29,10 +35,10 @@ function buildSeoDescription(shopData: ShopData): string {
     .map((c) => c.title)
     .filter(Boolean);
 
-  const rawSummary = (profile.bio || profile.tagline || '').trim();
+  const rawSummary = (profile.bio || profile.tagline || "").trim();
   const storePreview =
     topStoreNames.length > 0
-      ? `Discover ${topStoreNames.join(', ')}${channels.length > 3 ? ' & more' : ''} official links`
+      ? `Discover ${topStoreNames.join(", ")}${channels.length > 3 ? " & more" : ""} official links`
       : `Explore curated official store links`;
 
   if (rawSummary.length >= 110 && rawSummary.length <= 160) {
@@ -40,7 +46,7 @@ function buildSeoDescription(shopData: ShopData): string {
   }
 
   const combined = rawSummary
-    ? `${rawSummary.replace(/\.+$/, '')}. ${storePreview} on ${profile.name} (${profile.domain}) for a fast, safe shopping experience.`
+    ? `${rawSummary.replace(/\.+$/, "")}. ${storePreview} on ${profile.name} (${profile.domain}) for a fast, safe shopping experience.`
     : `${storePreview} on ${profile.name} (${profile.domain}). Copy and open your favorite store in Chrome or Safari for a smoother shopping experience.`;
 
   return trimAtWordBoundary(combined, 158);
@@ -52,10 +58,9 @@ function buildSeoKeywords(shopData: ShopData): string[] {
     profile.name,
     profile.domain,
     `${profile.name} official links`,
-    'curated store links',
-    'official online stores',
+    "curated store links",
+    "official online stores",
     ...channels.slice(0, 10).map((c) => c.title),
-    ...channels.slice(0, 10).map((c) => c.icon),
   ];
 
   const seen = new Set<string>();
@@ -71,18 +76,26 @@ function buildSeoKeywords(shopData: ShopData): string[] {
   return result.slice(0, 18);
 }
 
-function resolveAbsolutePageUrl(shopData: ShopData, pathname = '/'): {
+function resolveAbsolutePageUrl(
+  shopData: ShopData,
+  pathname = "/",
+): {
   originUrl: string;
   pageUrl: string;
 } {
-  const envBase = (process.env.APP_URL || shopData.profile.fullUrl).trim().replace(/\/$/, '');
-  const originUrl = envBase.startsWith('http') ? envBase : `https://${envBase}`;
-  const cleanPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
-  const pageUrl = cleanPath === '/' ? originUrl : `${originUrl}${cleanPath}`;
+  const envBase = (process.env.APP_URL || shopData.profile.fullUrl)
+    .trim()
+    .replace(/\/$/, "");
+  const originUrl = envBase.startsWith("http") ? envBase : `https://${envBase}`;
+  const cleanPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
+  const pageUrl = cleanPath === "/" ? originUrl : `${originUrl}${cleanPath}`;
   return { originUrl, pageUrl };
 }
 
-export function buildShopMetadata(shopData: ShopData, pathname = '/'): Metadata {
+export function buildShopMetadata(
+  shopData: ShopData,
+  pathname = "/",
+): Metadata {
   const { profile } = shopData;
   const title = buildSeoTitle(shopData);
   const description = buildSeoDescription(shopData);
@@ -97,8 +110,8 @@ export function buildShopMetadata(shopData: ShopData, pathname = '/'): Metadata 
     authors: [{ name: profile.name, url: profile.fullUrl }],
     creator: profile.name,
     publisher: profile.name,
-    category: 'shopping',
-    referrer: 'origin-when-cross-origin',
+    category: "shopping",
+    referrer: "origin-when-cross-origin",
     formatDetection: {
       telephone: false,
       email: false,
@@ -113,18 +126,18 @@ export function buildShopMetadata(shopData: ShopData, pathname = '/'): Metadata 
       googleBot: {
         index: true,
         follow: true,
-        'max-snippet': -1,
-        'max-image-preview': 'large',
-        'max-video-preview': -1,
+        "max-snippet": -1,
+        "max-image-preview": "large",
+        "max-video-preview": -1,
       },
     },
     openGraph: {
       title,
       description,
-      type: 'website',
+      type: "website",
       url: pageUrl,
       siteName: profile.name,
-      locale: 'en_US',
+      locale: "en_US",
       images: [
         {
           url: profile.avatarUrl,
@@ -135,7 +148,7 @@ export function buildShopMetadata(shopData: ShopData, pathname = '/'): Metadata 
       ],
     },
     twitter: {
-      card: 'summary_large_image',
+      card: "summary_large_image",
       title,
       description,
       images: [profile.avatarUrl],
@@ -143,7 +156,7 @@ export function buildShopMetadata(shopData: ShopData, pathname = '/'): Metadata 
   };
 }
 
-export function buildShopJsonLd(shopData: ShopData, pathname = '/'): string {
+export function buildShopJsonLd(shopData: ShopData, pathname = "/"): string {
   const { profile, socials, channels } = shopData;
   const { originUrl, pageUrl } = resolveAbsolutePageUrl(shopData, pathname);
   const seoTitle = buildSeoTitle(shopData);
@@ -152,21 +165,21 @@ export function buildShopJsonLd(shopData: ShopData, pathname = '/'): string {
   const sameAsLinks = Array.from(
     new Set([
       ...socials.map((s) => s.href),
-      ...channels.filter((c) => c.href.startsWith('http')).map((c) => c.href),
-    ])
+      ...channels.filter((c) => c.href.startsWith("http")).map((c) => c.href),
+    ]),
   );
 
   const breadcrumbItems = [
     {
-      '@type': 'ListItem',
+      "@type": "ListItem",
       position: 1,
-      name: 'Home',
+      name: "Home",
       item: originUrl,
     },
-    ...(pathname !== '/'
+    ...(pathname !== "/"
       ? [
           {
-            '@type': 'ListItem',
+            "@type": "ListItem",
             position: 2,
             name: profile.name,
             item: pageUrl,
@@ -176,32 +189,32 @@ export function buildShopJsonLd(shopData: ShopData, pathname = '/'): string {
   ];
 
   const graph = {
-    '@context': 'https://schema.org',
-    '@graph': [
+    "@context": "https://schema.org",
+    "@graph": [
       {
-        '@type': 'WebSite',
-        '@id': `${originUrl}/#website`,
+        "@type": "WebSite",
+        "@id": `${originUrl}/#website`,
         url: originUrl,
         name: profile.name,
         description: seoDescription,
-        inLanguage: 'en',
+        inLanguage: "en",
       },
       {
-        '@type': 'ProfilePage',
-        '@id': `${pageUrl}#profilepage`,
+        "@type": "ProfilePage",
+        "@id": `${pageUrl}#profilepage`,
         url: pageUrl,
         name: seoTitle,
         description: seoDescription,
         isPartOf: {
-          '@id': `${originUrl}/#website`,
+          "@id": `${originUrl}/#website`,
         },
         mainEntity: {
-          '@id': `${pageUrl}#organization`,
+          "@id": `${pageUrl}#organization`,
         },
       },
       {
-        '@type': 'Organization',
-        '@id': `${pageUrl}#organization`,
+        "@type": "Organization",
+        "@id": `${pageUrl}#organization`,
         name: profile.name,
         url: profile.fullUrl,
         logo: profile.avatarUrl,
@@ -211,12 +224,12 @@ export function buildShopJsonLd(shopData: ShopData, pathname = '/'): string {
         sameAs: sameAsLinks,
       },
       {
-        '@type': 'ItemList',
-        '@id': `${pageUrl}#store-links`,
+        "@type": "ItemList",
+        "@id": `${pageUrl}#store-links`,
         name: `${profile.name} Official Store Links`,
         numberOfItems: channels.length,
         itemListElement: channels.map((channel, index) => ({
-          '@type': 'ListItem',
+          "@type": "ListItem",
           position: index + 1,
           name: channel.title,
           description: channel.subtitle,
@@ -224,40 +237,40 @@ export function buildShopJsonLd(shopData: ShopData, pathname = '/'): string {
         })),
       },
       {
-        '@type': 'HowTo',
-        '@id': `${pageUrl}#shopping-guide`,
-        name: 'How to Enjoy a Better Shopping Experience',
+        "@type": "HowTo",
+        "@id": `${pageUrl}#shopping-guide`,
+        name: "How to Enjoy a Better Shopping Experience",
         description:
-          'Visiting from TikTok? Open your favorite store in Chrome, Safari, Edge, or Samsung Internet for a smoother shopping experience.',
+          "Coming from TikTok? Open your favorite store in your browser for a smoother shopping experience.",
         step: [
           {
-            '@type': 'HowToStep',
+            "@type": "HowToStep",
             position: 1,
-            name: 'Copy your favorite store link',
-            text: 'Tap the Copy button on your favorite store card.',
+            name: "Tap Copy Link on your favorite store.",
+            text: "Tap the Copy button on your favorite store card.",
           },
           {
-            '@type': 'HowToStep',
+            "@type": "HowToStep",
             position: 2,
-            name: 'Paste into your browser',
-            text: 'Paste the copied link into Chrome, Safari, Edge, or Samsung Internet.',
+            name: "Paste it into your preferred browser.",
+            text: "Paste the copied link into your preferred browser.",
           },
           {
-            '@type': 'HowToStep',
+            "@type": "HowToStep",
             position: 3,
-            name: 'Explore, shop, and enjoy',
-            text: 'Browse products and check out smoothly in your browser.',
+            name: "Explore, shop, and enjoy",
+            text: "Browse products and check out smoothly in your browser.",
           },
         ],
       },
       {
-        '@type': 'BreadcrumbList',
-        '@id': `${pageUrl}#breadcrumb`,
+        "@type": "BreadcrumbList",
+        "@id": `${pageUrl}#breadcrumb`,
         itemListElement: breadcrumbItems,
       },
     ],
   };
 
   // Escape "<" so untrusted sheet text can never close the script tag
-  return JSON.stringify(graph).replace(/</g, '\\u003c');
+  return JSON.stringify(graph).replace(/</g, "\\u003c");
 }

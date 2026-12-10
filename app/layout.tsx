@@ -1,26 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { Outfit, Hanken_Grotesk, Red_Hat_Mono } from 'next/font/google';
+import { Roboto } from 'next/font/google';
 import './globals.css';
 import { PROFILE } from '@/lib/mintify-data';
 
-const outfit = Outfit({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-outfit',
-  display: 'swap',
-});
-
-const hankenGrotesk = Hanken_Grotesk({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-hanken',
-  display: 'swap',
-});
-
-const redHatMono = Red_Hat_Mono({
-  subsets: ['latin'],
-  weight: ['500'],
-  variable: '--font-red-hat-mono',
+const roboto = Roboto({
+  subsets: ['latin', 'vietnamese'],
+  style: ['normal', 'italic'],
+  variable: '--font-roboto',
   display: 'swap',
 });
 
@@ -119,7 +105,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${outfit.variable} ${hankenGrotesk.variable} ${redHatMono.variable}`}
+      className={roboto.variable}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

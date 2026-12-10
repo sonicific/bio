@@ -53,12 +53,12 @@
   --color-dark-outline: #88938C;
   --color-dark-outline-variant: #3E4943;
 
-  --font-display: var(--font-outfit), sans-serif;
-  --font-headline: var(--font-outfit), sans-serif;
-  --font-title: var(--font-hanken), sans-serif;
-  --font-body: var(--font-hanken), sans-serif;
-  --font-label: var(--font-hanken), sans-serif;
-  --font-mono: var(--font-red-hat-mono), monospace;
+  --font-display: var(--font-roboto), 'Roboto', sans-serif;
+  --font-headline: var(--font-roboto), 'Roboto', sans-serif;
+  --font-title: var(--font-roboto), 'Roboto', sans-serif;
+  --font-body: var(--font-roboto), 'Roboto', sans-serif;
+  --font-label: var(--font-roboto), 'Roboto', sans-serif;
+  --font-mono: var(--font-roboto), 'Roboto', sans-serif;
 
   --spacing-gutter-xs: 4px;
   --spacing-gutter-sm: 8px;
