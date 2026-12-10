@@ -11,7 +11,7 @@ export function ShoppingGuideCard() {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
       aria-labelledby="shopping-guide-heading"
-      className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/80 dark:bg-[#111B17]/72 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3"
+      className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/80 dark:bg-[#111B17]/72 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-2"
     >
       <div className="flex items-center gap-2">
         <Globe
@@ -26,34 +26,29 @@ export function ShoppingGuideCard() {
         </h2>
       </div>
 
-      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE] leading-relaxed">
-        Coming from TikTok? Found something you love? Shop directly in Chrome or
-        Safari.
+      <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE]">
+        For the best shopping experience:
       </p>
 
-      <div
-        className="flex items-center justify-center gap-5 py-1"
-        aria-hidden="true"
-      >
-        <span
-          title="Chrome"
-          className="inline-flex items-center justify-center rounded-full shadow-sm transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:scale-105"
-        >
-          <ChromeBrowserIcon className="w-8 h-8" />
-        </span>
-        <span
-          title="Safari"
-          className="inline-flex items-center justify-center rounded-full shadow-sm transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:scale-105"
-        >
-          <SafariBrowserIcon className="w-8 h-8" />
-        </span>
+      <div className="flex items-center gap-2.5 pt-0.5">
+        <div className="flex items-center gap-1.5 shrink-0" aria-hidden="true">
+          <span
+            title="Chrome"
+            className="inline-flex items-center justify-center rounded-full shadow-sm transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:scale-105"
+          >
+            <ChromeBrowserIcon className="w-6 h-6" />
+          </span>
+          <span
+            title="Safari"
+            className="inline-flex items-center justify-center rounded-full shadow-sm transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:scale-105"
+          >
+            <SafariBrowserIcon className="w-6 h-6" />
+          </span>
+        </div>
+        <p className="font-body text-[13px] leading-[18px] font-medium text-light-on-surface dark:text-[#E5F2EC] text-pretty">
+          Copy Link → Open Chrome or Safari → Paste &amp; Shop!
+        </p>
       </div>
-
-      <ol className="rounded-md px-3.5 py-3 bg-[#047857]/[0.07] dark:bg-[#10B981]/[0.10] border border-[#047857]/12 dark:border-[#34D399]/18 flex flex-col gap-1.5 font-body text-body-sm text-light-on-surface dark:text-[#E5F2EC]">
-        <li>1. Tap Copy Link.</li>
-        <li>2. Paste into Chrome or Safari.</li>
-        <li>3. Start shopping!</li>
-      </ol>
     </motion.section>
   );
 }

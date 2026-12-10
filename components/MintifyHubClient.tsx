@@ -305,7 +305,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                   id="store-links-heading"
                   className="inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
                 >
-                  <strong className="sr-only">Explore Our Stores</strong>
+                  <span className="sr-only">Explore Our Stores</span>
                   <motion.span
                     aria-hidden="true"
                     animate={{
@@ -380,95 +380,84 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                         ease: [0.16, 1, 0.3, 1],
                       }}
                     >
-                      <article className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex items-start gap-2 pr-2.5">
-                        {channel.actionType === "contact" ? (
+                      <article className="relative liquid-glass-card group w-full p-3.5 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation">
+                        {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
+                        <div className="flex items-start gap-3">
+                          <div
+                            aria-hidden="true"
+                            className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
+                          >
+                            <span
+                              className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
+                            >
+                              {index + 1}
+                            </span>
+                          </div>
+
+                          <div className="min-w-0 flex-1 text-left">
+                            <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
+                              {channel.actionType === "contact" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setContactOpen(true)}
+                                  className="text-left max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm cursor-pointer"
+                                >
+                                  {channel.title}
+                                </button>
+                              ) : (
+                                <a
+                                  href={channel.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                                >
+                                  {channel.title}
+                                </a>
+                              )}
+                            </h3>
+                            {channel.displayDomain && (
+                              <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
+                                {channel.displayDomain}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Top-Aligned Copy link Button */}
                           <button
                             type="button"
-                            onClick={() => setContactOpen(true)}
-                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-start gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
+                            onClick={() => handleCopyChannelUrl(channel)}
+                            aria-label={`Copy link for ${channel.title}`}
+                            title={`Copy ${channel.displayDomain || channel.href}`}
+                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                              isCopied
+                                ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
+                                : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
+                            }`}
                           >
-                            <div
-                              aria-hidden="true"
-                              className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
-                            >
-                              <span
-                                className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
-                              >
-                                {index + 1}
-                              </span>
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
-                                {channel.title}
-                              </h3>
-                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty mt-1">
-                                {channel.subtitle}
-                              </p>
-                            </div>
+                            {isCopied ? (
+                              <>
+                                <Check
+                                  className="w-3.5 h-3.5 text-accent"
+                                  aria-hidden="true"
+                                />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Copy link</span>
+                              </>
+                            )}
                           </button>
-                        ) : (
-                          <a
-                            href={channel.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-start gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
-                          >
-                            <div
-                              aria-hidden="true"
-                              className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
-                            >
-                              <span
-                                className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
-                              >
-                                {index + 1}
-                              </span>
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
-                                {channel.title}
-                              </h3>
-                              {channel.displayDomain && (
-                                <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
-                                  {channel.displayDomain}
-                                </p>
-                              )}
-                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty mt-1">
-                                {channel.subtitle}
-                              </p>
-                            </div>
-                          </a>
-                        )}
+                        </div>
 
-                        {/* Top-Aligned Quick Copy Store Link Button */}
-                        <button
-                          type="button"
-                          onClick={() => handleCopyChannelUrl(channel)}
-                          aria-label={`Copy link for ${channel.title}`}
-                          title={`Copy ${channel.displayDomain || channel.href}`}
-                          className={`self-start mt-3 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[34px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
-                            isCopied
-                              ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
-                              : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
-                          }`}
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check
-                                className="w-3.5 h-3.5 text-accent"
-                                aria-hidden="true"
-                              />
-                              <span>Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Copy Link</span>
-                            </>
-                          )}
-                        </button>
+                        {/* Full-Width Link Description */}
+                        <p className="w-full font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty leading-relaxed text-left">
+                          {channel.subtitle}
+                        </p>
                       </article>
                     </motion.li>
                   );
