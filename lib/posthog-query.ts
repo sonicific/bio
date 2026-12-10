@@ -1,5 +1,13 @@
 export type AnalyticsGranularity = "day" | "week" | "month";
-export type AnalyticsRangeDays = 7 | 30 | 90 | 365;
+
+export type AnalyticsDatePreset =
+  | "today"
+  | "yesterday"
+  | "7d"
+  | "30d"
+  | "this_week"
+  | "this_month"
+  | "custom";
 
 export interface AnalyticsOverview {
   totalWebPageviews: number;
@@ -8,6 +16,7 @@ export interface AnalyticsOverview {
   uniqueShopVisitors: number;
   effectiveVisits: number;
   effectiveUniqueVisitors: number;
+  totalSessions: number;
   totalLinkCopies: number;
   uniqueLinkCopiers: number;
   totalLinkClicks: number;
@@ -27,12 +36,23 @@ export interface AnalyticsOverview {
   avgScrollDepthPct: number;
 }
 
+export interface AnalyticsGrowthDeltas {
+  uniqueVisitorsPct: number | null;
+  pageviewsPct: number | null;
+  sessionsPct: number | null;
+  linkCopiesPct: number | null;
+  uniqueCopiersPct: number | null;
+  conversionRateDiffPts: number | null;
+  linkClicksPct: number | null;
+}
+
 export interface TimeSeriesPoint {
   bucket: string;
   webViews: number;
   shopViews: number;
   visits: number;
   uniqueVisitors: number;
+  sessions: number;
   linkCopies: number;
   uniqueCopiers: number;
   linkClicks: number;
@@ -45,6 +65,7 @@ export interface ShopStatRow {
   shopTab: string;
   visits: number;
   uniqueVisitors: number;
+  sessions: number;
   linkCopies: number;
   uniqueCopiers: number;
   linkClicks: number;
@@ -59,6 +80,7 @@ export interface LinkStatRow {
   linkTitle: string;
   linkDomain: string;
   linkUrl: string;
+  category: string;
   position: number;
   copyCount: number;
   uniqueCopiers: number;
@@ -86,21 +108,161 @@ export interface ReferrerStatRow {
   copyRatePct: number;
 }
 
+export interface DeviceStatRow {
+  deviceType: string;
+  visits: number;
+  uniqueVisitors: number;
+  linkCopies: number;
+  copyRatePct: number;
+}
+
+export interface CountryStatRow {
+  countryName: string;
+  countryCode: string;
+  visits: number;
+  uniqueVisitors: number;
+  linkCopies: number;
+  copyRatePct: number;
+}
+
 export interface AnalyticsDashboardResponse {
   configured: boolean;
   missingEnvVars?: string[];
   posthogAppUrl: string;
+  timezone: "Asia/Ho_Chi_Minh";
+  preset: AnalyticsDatePreset;
   granularity: AnalyticsGranularity;
-  rangeDays: AnalyticsRangeDays;
+  bucketUnit: "hour" | "day" | "week" | "month";
+  dateRange: {
+    startDate: string;
+    endDate: string;
+    prevStartDate: string;
+    prevEndDate: string;
+  };
+  excludeDev: boolean;
   selectedShop: string | null;
   availableShops: Array<{ shopDomain: string; shopName: string }>;
   generatedAt: string;
+  cached?: boolean;
   overview: AnalyticsOverview;
+  previousOverview: AnalyticsOverview;
+  deltas: AnalyticsGrowthDeltas;
   timeseries: TimeSeriesPoint[];
   shops: ShopStatRow[];
   links: LinkStatRow[];
   browsers: BrowserStatRow[];
   referrers: ReferrerStatRow[];
+  devices: DeviceStatRow[];
+  countries: CountryStatRow[];
+}
+
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const DATE_YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function formatVnYmd(utcMs: number): string {
+  const vn = new Date(utcMs + VN_OFFSET_MS);
+  const y = vn.getUTCFullYear();
+  const m = String(vn.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(vn.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function vnMidnightUtcMs(year: number, monthIndex: number, day: number): number {
+  return Date.UTC(year, monthIndex, day, 0, 0, 0, 0) - VN_OFFSET_MS;
+}
+
+function parseVnYmdToStartUtcMs(ymd: string): number | null {
+  if (!DATE_YMD_REGEX.test(ymd)) return null;
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return vnMidnightUtcMs(y, m - 1, d);
+}
+
+export interface ResolvedDateWindow {
+  startMs: number;
+  endMs: number;
+  prevStartMs: number;
+  prevEndMs: number;
+  startDate: string;
+  endDate: string;
+  prevStartDate: string;
+  prevEndDate: string;
+  isSingleDay: boolean;
+}
+
+/**
+ * Resolves the requested preset or custom range strictly in Asia/Ho_Chi_Minh (GMT+7).
+ */
+export function resolveVnDateWindow({
+  preset,
+  from,
+  to,
+}: {
+  preset: AnalyticsDatePreset;
+  from?: string | null;
+  to?: string | null;
+}): ResolvedDateWindow {
+  const nowMs = Date.now();
+  const vnNow = new Date(nowMs + VN_OFFSET_MS);
+  const y = vnNow.getUTCFullYear();
+  const m = vnNow.getUTCMonth();
+  const d = vnNow.getUTCDate();
+  const todayStartMs = vnMidnightUtcMs(y, m, d);
+  const tomorrowStartMs = todayStartMs + DAY_MS;
+
+  let startMs = todayStartMs - 29 * DAY_MS;
+  let endMs = tomorrowStartMs;
+
+  if (preset === "today") {
+    startMs = todayStartMs;
+    endMs = tomorrowStartMs;
+  } else if (preset === "yesterday") {
+    startMs = todayStartMs - DAY_MS;
+    endMs = todayStartMs;
+  } else if (preset === "7d") {
+    startMs = todayStartMs - 6 * DAY_MS;
+    endMs = tomorrowStartMs;
+  } else if (preset === "30d") {
+    startMs = todayStartMs - 29 * DAY_MS;
+    endMs = tomorrowStartMs;
+  } else if (preset === "this_week") {
+    // ISO week starts Monday (getUTCDay: 0=Sun, 1=Mon, ..., 6=Sat)
+    const dow = vnNow.getUTCDay();
+    const diffFromMonday = dow === 0 ? 6 : dow - 1;
+    startMs = todayStartMs - diffFromMonday * DAY_MS;
+    endMs = tomorrowStartMs;
+  } else if (preset === "this_month") {
+    startMs = vnMidnightUtcMs(y, m, 1);
+    endMs = tomorrowStartMs;
+  } else if (preset === "custom") {
+    const parsedFrom = from ? parseVnYmdToStartUtcMs(from) : null;
+    const parsedTo = to ? parseVnYmdToStartUtcMs(to) : null;
+    if (parsedFrom !== null && parsedTo !== null) {
+      const minStart = Math.min(parsedFrom, parsedTo);
+      const maxStart = Math.max(parsedFrom, parsedTo);
+      // Clamp custom window to max 366 days to protect PostHog query budgets
+      const clampedStart = Math.max(minStart, maxStart - 365 * DAY_MS);
+      startMs = clampedStart;
+      endMs = maxStart + DAY_MS;
+    }
+  }
+
+  const durationMs = Math.max(DAY_MS, endMs - startMs);
+  const prevEndMs = startMs;
+  const prevStartMs = startMs - durationMs;
+
+  return {
+    startMs,
+    endMs,
+    prevStartMs,
+    prevEndMs,
+    startDate: formatVnYmd(startMs),
+    endDate: formatVnYmd(endMs - 1),
+    prevStartDate: formatVnYmd(prevStartMs),
+    prevEndDate: formatVnYmd(prevEndMs - 1),
+    isSingleDay: durationMs <= DAY_MS,
+  };
 }
 
 export function resolvePostHogAppHost(): string {
@@ -194,36 +356,22 @@ function calcRate(numerator: number, denominator: number): number {
   return Math.round((numerator / denominator) * 1000) / 10;
 }
 
-const SHOP_DOMAIN_EXPR = `lower(coalesce(nullIf(toString(properties.shop_domain), ''), nullIf(toString(properties.shop_tab), ''), nullIf(toString(properties.shop_id), ''), ''))`;
-const SHOP_NAME_EXPR = `coalesce(nullIf(toString(properties.shop_name), ''), nullIf(toString(properties.shop_domain), ''), nullIf(toString(properties.shop_tab), ''), 'Unknown Shop')`;
-const SHOP_TAB_EXPR = `coalesce(nullIf(toString(properties.shop_tab), ''), nullIf(toString(properties.shop_domain), ''), '')`;
+function calcGrowthPct(current: number, previous: number): number | null {
+  if (previous <= 0) {
+    return current > 0 ? 100 : null;
+  }
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
 
-const LINK_TITLE_EXPR = `coalesce(nullIf(toString(properties.link_title), ''), nullIf(toString(properties.channel_title), ''), 'Untitled Link')`;
-const LINK_DOMAIN_EXPR = `coalesce(nullIf(toString(properties.link_domain), ''), nullIf(toString(properties.channel_domain), ''), '')`;
-const LINK_URL_EXPR = `coalesce(nullIf(toString(properties.link_url), ''), nullIf(toString(properties.destination_url), ''), '')`;
-const LINK_POS_EXPR = `coalesce(toInt64OrNull(toString(properties.link_position)), toInt64OrNull(toString(properties.position)), 0)`;
-
-export async function fetchAnalyticsDashboard({
-  granularity,
-  rangeDays,
-  selectedShop,
-}: {
-  granularity: AnalyticsGranularity;
-  rangeDays: AnalyticsRangeDays;
-  selectedShop: string | null;
-}): Promise<AnalyticsDashboardResponse> {
-  const cfg = getPostHogQueryConfig();
-  const posthogAppUrl = cfg.projectId
-    ? `${cfg.appHost}/project/${cfg.projectId}`
-    : cfg.appHost;
-
-  const emptyOverview: AnalyticsOverview = {
+function emptyOverview(): AnalyticsOverview {
+  return {
     totalWebPageviews: 0,
     uniqueWebVisitors: 0,
     totalShopViews: 0,
     uniqueShopVisitors: 0,
     effectiveVisits: 0,
     effectiveUniqueVisitors: 0,
+    totalSessions: 0,
     totalLinkCopies: 0,
     uniqueLinkCopiers: 0,
     totalLinkClicks: 0,
@@ -242,43 +390,175 @@ export async function fetchAnalyticsDashboard({
     avgTimeSpentSec: 0,
     avgScrollDepthPct: 0,
   };
+}
+
+function parseOverviewRow(row: unknown[]): AnalyticsOverview {
+  const totalWebPageviews = toNum(row[0]);
+  const uniqueWebVisitors = toNum(row[1]);
+  const totalShopViews = toNum(row[2]);
+  const uniqueShopVisitors = toNum(row[3]);
+  const rawSessions = toNum(row[4]);
+  const totalLinkCopies = toNum(row[5]);
+  const uniqueLinkCopiers = toNum(row[6]);
+  const totalLinkClicks = toNum(row[7]);
+  const uniqueLinkClickers = toNum(row[8]);
+  const uniqueAnyLinkActors = toNum(row[9]);
+
+  const effectiveVisits =
+    totalShopViews > 0 ? totalShopViews : totalWebPageviews;
+  const effectiveUniqueVisitors =
+    uniqueShopVisitors > 0 ? uniqueShopVisitors : uniqueWebVisitors;
+  const totalSessions =
+    rawSessions > 0 ? rawSessions : effectiveUniqueVisitors;
+
+  return {
+    totalWebPageviews,
+    uniqueWebVisitors,
+    totalShopViews,
+    uniqueShopVisitors,
+    effectiveVisits,
+    effectiveUniqueVisitors,
+    totalSessions,
+    totalLinkCopies,
+    uniqueLinkCopiers,
+    totalLinkClicks,
+    uniqueLinkClickers,
+    uniqueAnyLinkActors,
+    copyLinkVisitorRate: calcRate(uniqueLinkCopiers, effectiveUniqueVisitors),
+    clickLinkVisitorRate: calcRate(uniqueLinkClickers, effectiveUniqueVisitors),
+    anyLinkActionRate: calcRate(uniqueAnyLinkActors, effectiveUniqueVisitors),
+    copiesPerVisitRate: calcRate(totalLinkCopies, effectiveVisits),
+    totalShares: toNum(row[10]),
+    totalQrOpens: toNum(row[11]),
+    totalQrDownloads: toNum(row[12]),
+    totalDomainCopies: toNum(row[13]),
+    totalContactSubmits: toNum(row[14]),
+    totalCopyFailures: toNum(row[15]),
+    avgTimeSpentSec: toNum(row[16]),
+    avgScrollDepthPct: toNum(row[17]),
+  };
+}
+
+const SHOP_DOMAIN_EXPR = `lower(coalesce(nullIf(toString(properties.shop_domain), ''), nullIf(toString(properties.shop_tab), ''), nullIf(toString(properties.shop_id), ''), ''))`;
+const SHOP_NAME_EXPR = `coalesce(nullIf(toString(properties.shop_name), ''), nullIf(toString(properties.shop_domain), ''), nullIf(toString(properties.shop_tab), ''), 'Unknown Shop')`;
+const SHOP_TAB_EXPR = `coalesce(nullIf(toString(properties.shop_tab), ''), nullIf(toString(properties.shop_domain), ''), '')`;
+
+const LINK_TITLE_EXPR = `coalesce(nullIf(toString(properties.link_title), ''), nullIf(toString(properties.channel_title), ''), 'Untitled Link')`;
+const LINK_DOMAIN_EXPR = `coalesce(nullIf(toString(properties.link_domain), ''), nullIf(toString(properties.channel_domain), ''), '')`;
+const LINK_URL_EXPR = `coalesce(nullIf(toString(properties.link_url), ''), nullIf(toString(properties.destination_url), ''), '')`;
+const LINK_CATEGORY_EXPR = `coalesce(nullIf(toString(properties.category), ''), 'website')`;
+const LINK_POS_EXPR = `coalesce(toInt64OrNull(toString(properties.link_position)), toInt64OrNull(toString(properties.position)), 0)`;
+
+const ADMIN_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString(properties.$pathname), ''), '/analytics')`;
+const DEV_EXCLUDE_CLAUSE = `lower(coalesce(toString(properties.$host), '')) NOT LIKE 'localhost%' AND lower(coalesce(toString(properties.$host), '')) NOT LIKE '127.0.0.1%' AND coalesce(toString(properties.app_environment), 'production') != 'development'`;
+
+export async function fetchAnalyticsDashboard({
+  preset,
+  granularity,
+  from,
+  to,
+  selectedShop,
+  excludeDev,
+}: {
+  preset: AnalyticsDatePreset;
+  granularity: AnalyticsGranularity;
+  from?: string | null;
+  to?: string | null;
+  selectedShop: string | null;
+  excludeDev: boolean;
+}): Promise<AnalyticsDashboardResponse> {
+  const cfg = getPostHogQueryConfig();
+  const posthogAppUrl = cfg.projectId
+    ? `${cfg.appHost}/project/${cfg.projectId}`
+    : cfg.appHost;
+
+  const win = resolveVnDateWindow({ preset, from, to });
+  const bucketUnit: "hour" | "day" | "week" | "month" =
+    win.isSingleDay && granularity === "day" ? "hour" : granularity;
 
   if (!cfg.configured) {
     return {
       configured: false,
       missingEnvVars: cfg.missingEnvVars,
       posthogAppUrl,
+      timezone: "Asia/Ho_Chi_Minh",
+      preset,
       granularity,
-      rangeDays,
+      bucketUnit,
+      dateRange: {
+        startDate: win.startDate,
+        endDate: win.endDate,
+        prevStartDate: win.prevStartDate,
+        prevEndDate: win.prevEndDate,
+      },
+      excludeDev,
       selectedShop,
       availableShops: [],
       generatedAt: new Date().toISOString(),
-      overview: emptyOverview,
+      overview: emptyOverview(),
+      previousOverview: emptyOverview(),
+      deltas: {
+        uniqueVisitorsPct: null,
+        pageviewsPct: null,
+        sessionsPct: null,
+        linkCopiesPct: null,
+        uniqueCopiersPct: null,
+        conversionRateDiffPts: null,
+        linkClicksPct: null,
+      },
       timeseries: [],
       shops: [],
       links: [],
       browsers: [],
       referrers: [],
+      devices: [],
+      countries: [],
     };
   }
 
   const normalizedShop = selectedShop?.trim().toLowerCase() || null;
   const shopWhere = normalizedShop ? `AND ${SHOP_DOMAIN_EXPR} = {shop}` : "";
-  const queryValues = normalizedShop ? { shop: normalizedShop } : undefined;
+  const envWhere = excludeDev ? `AND ${DEV_EXCLUDE_CLAUSE}` : "";
 
+  const startIso = new Date(win.startMs).toISOString();
+  const endIso = new Date(win.endMs).toISOString();
+  const prevStartIso = new Date(win.prevStartMs).toISOString();
+  const prevEndIso = new Date(win.prevEndMs).toISOString();
+
+  const currentValues: Record<string, unknown> = {
+    start: startIso,
+    end: endIso,
+    ...(normalizedShop ? { shop: normalizedShop } : {}),
+  };
+
+  const prevValues: Record<string, unknown> = {
+    start: prevStartIso,
+    end: prevEndIso,
+    ...(normalizedShop ? { shop: normalizedShop } : {}),
+  };
+
+  const allShopsValues: Record<string, unknown> = {
+    start: startIso,
+    end: endIso,
+  };
+
+  const localTs = `toTimeZone(timestamp, 'Asia/Ho_Chi_Minh')`;
   const bucketExpr =
-    granularity === "month"
-      ? "formatDateTime(toStartOfMonth(timestamp), '%Y-%m')"
-      : granularity === "week"
-        ? "toString(toStartOfWeek(timestamp, 1))"
-        : "toString(toDate(timestamp))";
+    bucketUnit === "hour"
+      ? `formatDateTime(toStartOfHour(${localTs}), '%H:00')`
+      : bucketUnit === "month"
+        ? `formatDateTime(toStartOfMonth(${localTs}), '%Y-%m')`
+        : bucketUnit === "week"
+          ? `formatDateTime(toStartOfWeek(${localTs}, 1), '%Y-%m-%d')`
+          : `formatDateTime(toDate(${localTs}), '%Y-%m-%d')`;
 
-  const overviewSql = `
+  const buildOverviewSql = () => `
     SELECT
       countIf(event = '$pageview') AS total_web_pageviews,
       uniqExactIf(distinct_id, event = '$pageview') AS unique_web_visitors,
       countIf(event = 'shop_viewed') AS total_shop_views,
       uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
+      uniqExactIf(nullIf(toString(properties.$session_id), ''), event IN ('shop_viewed', '$pageview')) AS total_sessions,
       countIf(event = 'store_channel_link_copied') AS total_link_copies,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_link_copiers,
       countIf(event = 'store_channel_clicked') AS total_link_clicks,
@@ -293,7 +573,11 @@ export async function fetchAnalyticsDashboard({
       round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec,
       round(avgIf(toFloat64OrNull(toString(properties.max_scroll_depth_pct)), event = 'shop_session_summary'), 1) AS avg_scroll_depth_pct
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
       AND event IN (
         '$pageview',
         'shop_viewed',
@@ -307,7 +591,6 @@ export async function fetchAnalyticsDashboard({
         'contact_inquiry_submitted',
         'shop_session_summary'
       )
-      ${shopWhere}
   `;
 
   const timeseriesSql = `
@@ -317,18 +600,21 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'shop_viewed') AS shop_views,
       uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
       uniqExactIf(distinct_id, event = '$pageview') AS unique_web_visitors,
+      uniqExactIf(nullIf(toString(properties.$session_id), ''), event IN ('shop_viewed', '$pageview')) AS sessions,
       countIf(event = 'store_channel_link_copied') AS link_copies,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS link_clicks
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
-      AND event IN ('$pageview', 'shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
       ${shopWhere}
+      AND event IN ('$pageview', 'shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY bucket
     ORDER BY bucket ASC
   `;
 
-  // Always fetch all shops so the shop switcher dropdown stays populated
   const shopsSql = `
     SELECT
       ${SHOP_DOMAIN_EXPR} AS shop_domain,
@@ -338,6 +624,7 @@ export async function fetchAnalyticsDashboard({
       countIf(event = '$pageview') AS web_views,
       uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
       uniqExactIf(distinct_id, event = '$pageview') AS unique_web_visitors,
+      uniqExactIf(nullIf(toString(properties.$session_id), ''), event IN ('shop_viewed', '$pageview')) AS sessions,
       countIf(event = 'store_channel_link_copied') AS link_copies,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS link_clicks,
@@ -345,12 +632,15 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'profile_shared') AS shares,
       countIf(event = 'qr_code_opened') AS qr_opens
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied', 'store_channel_clicked', 'profile_shared', 'qr_code_opened')
       AND ${SHOP_DOMAIN_EXPR} != ''
     GROUP BY shop_domain
-    ORDER BY greatest(shop_views, web_views) DESC, link_copies DESC
-    LIMIT 100
+    ORDER BY link_copies DESC, greatest(shop_views, web_views) DESC
+    LIMIT 150
   `;
 
   const linksSql = `
@@ -359,18 +649,22 @@ export async function fetchAnalyticsDashboard({
       ${LINK_TITLE_EXPR} AS link_title,
       ${LINK_DOMAIN_EXPR} AS link_domain,
       ${LINK_URL_EXPR} AS link_url,
+      any(${LINK_CATEGORY_EXPR}) AS category,
       minIf(${LINK_POS_EXPR}, ${LINK_POS_EXPR} > 0) AS position,
       countIf(event = 'store_channel_link_copied') AS copy_count,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS click_count,
       uniqExactIf(distinct_id, event = 'store_channel_clicked') AS unique_clickers
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
-      AND event IN ('store_channel_link_copied', 'store_channel_clicked')
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
       ${shopWhere}
+      AND event IN ('store_channel_link_copied', 'store_channel_clicked')
     GROUP BY shop_domain, link_title, link_domain, link_url
     ORDER BY copy_count DESC, click_count DESC
-    LIMIT 100
+    LIMIT 200
   `;
 
   const browsersSql = `
@@ -382,9 +676,12 @@ export async function fetchAnalyticsDashboard({
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS link_clicks
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
-      AND event IN ('shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
       ${shopWhere}
+      AND event IN ('shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY in_app_browser
     ORDER BY visits DESC, link_copies DESC
     LIMIT 20
@@ -405,69 +702,123 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'store_channel_link_copied') AS link_copies,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers
     FROM events
-    WHERE timestamp >= now() - INTERVAL ${rangeDays} DAY
-      AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
       ${shopWhere}
+      AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
     GROUP BY source
     ORDER BY greatest(shop_views, web_views) DESC
     LIMIT 15
   `;
 
+  const devicesSql = `
+    SELECT
+      coalesce(
+        nullIf(toString(properties.$device_type), ''),
+        nullIf(toString(properties.device_category), ''),
+        'Unknown'
+      ) AS device_type,
+      countIf(event = 'shop_viewed') AS shop_views,
+      countIf(event = '$pageview') AS web_views,
+      uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
+      uniqExactIf(distinct_id, event = '$pageview') AS unique_web_visitors,
+      countIf(event = 'store_channel_link_copied') AS link_copies,
+      uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers
+    FROM events
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+      AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
+    GROUP BY device_type
+    ORDER BY greatest(shop_views, web_views) DESC
+    LIMIT 10
+  `;
+
+  const countriesSql = `
+    SELECT
+      coalesce(nullIf(toString(properties.$geoip_country_name), ''), 'Unknown') AS country_name,
+      coalesce(nullIf(toString(properties.$geoip_country_code), ''), '--') AS country_code,
+      countIf(event = 'shop_viewed') AS shop_views,
+      countIf(event = '$pageview') AS web_views,
+      uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
+      uniqExactIf(distinct_id, event = '$pageview') AS unique_web_visitors,
+      countIf(event = 'store_channel_link_copied') AS link_copies,
+      uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers
+    FROM events
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+      AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
+    GROUP BY country_name, country_code
+    ORDER BY greatest(shop_views, web_views) DESC
+    LIMIT 12
+  `;
+
   const [
     overviewRows,
+    prevOverviewRows,
     timeseriesRows,
     shopRows,
     linkRows,
     browserRows,
     referrerRows,
+    deviceRows,
+    countryRows,
   ] = await Promise.all([
-    runHogQL(overviewSql, queryValues),
-    runHogQL(timeseriesSql, queryValues),
-    runHogQL(shopsSql),
-    runHogQL(linksSql, queryValues),
-    runHogQL(browsersSql, queryValues),
-    runHogQL(referrersSql, queryValues),
+    runHogQL(buildOverviewSql(), currentValues),
+    runHogQL(buildOverviewSql(), prevValues),
+    runHogQL(timeseriesSql, currentValues),
+    runHogQL(shopsSql, allShopsValues),
+    runHogQL(linksSql, currentValues),
+    runHogQL(browsersSql, currentValues),
+    runHogQL(referrersSql, currentValues),
+    runHogQL(devicesSql, currentValues),
+    runHogQL(countriesSql, currentValues),
   ]);
 
-  const ov = overviewRows[0] || [];
-  const totalWebPageviews = toNum(ov[0]);
-  const uniqueWebVisitors = toNum(ov[1]);
-  const totalShopViews = toNum(ov[2]);
-  const uniqueShopVisitors = toNum(ov[3]);
-  const totalLinkCopies = toNum(ov[4]);
-  const uniqueLinkCopiers = toNum(ov[5]);
-  const totalLinkClicks = toNum(ov[6]);
-  const uniqueLinkClickers = toNum(ov[7]);
-  const uniqueAnyLinkActors = toNum(ov[8]);
+  const overview = parseOverviewRow(overviewRows[0] || []);
+  const previousOverview = parseOverviewRow(prevOverviewRows[0] || []);
 
-  const effectiveVisits = totalShopViews > 0 ? totalShopViews : totalWebPageviews;
-  const effectiveUniqueVisitors =
-    uniqueShopVisitors > 0 ? uniqueShopVisitors : uniqueWebVisitors;
-
-  const overview: AnalyticsOverview = {
-    totalWebPageviews,
-    uniqueWebVisitors,
-    totalShopViews,
-    uniqueShopVisitors,
-    effectiveVisits,
-    effectiveUniqueVisitors,
-    totalLinkCopies,
-    uniqueLinkCopiers,
-    totalLinkClicks,
-    uniqueLinkClickers,
-    uniqueAnyLinkActors,
-    copyLinkVisitorRate: calcRate(uniqueLinkCopiers, effectiveUniqueVisitors),
-    clickLinkVisitorRate: calcRate(uniqueLinkClickers, effectiveUniqueVisitors),
-    anyLinkActionRate: calcRate(uniqueAnyLinkActors, effectiveUniqueVisitors),
-    copiesPerVisitRate: calcRate(totalLinkCopies, effectiveVisits),
-    totalShares: toNum(ov[9]),
-    totalQrOpens: toNum(ov[10]),
-    totalQrDownloads: toNum(ov[11]),
-    totalDomainCopies: toNum(ov[12]),
-    totalContactSubmits: toNum(ov[13]),
-    totalCopyFailures: toNum(ov[14]),
-    avgTimeSpentSec: toNum(ov[15]),
-    avgScrollDepthPct: toNum(ov[16]),
+  const deltas: AnalyticsGrowthDeltas = {
+    uniqueVisitorsPct: calcGrowthPct(
+      overview.effectiveUniqueVisitors,
+      previousOverview.effectiveUniqueVisitors,
+    ),
+    pageviewsPct: calcGrowthPct(
+      overview.effectiveVisits,
+      previousOverview.effectiveVisits,
+    ),
+    sessionsPct: calcGrowthPct(
+      overview.totalSessions,
+      previousOverview.totalSessions,
+    ),
+    linkCopiesPct: calcGrowthPct(
+      overview.totalLinkCopies,
+      previousOverview.totalLinkCopies,
+    ),
+    uniqueCopiersPct: calcGrowthPct(
+      overview.uniqueLinkCopiers,
+      previousOverview.uniqueLinkCopiers,
+    ),
+    conversionRateDiffPts:
+      previousOverview.effectiveUniqueVisitors > 0 ||
+      overview.effectiveUniqueVisitors > 0
+        ? Math.round(
+            (overview.copyLinkVisitorRate -
+              previousOverview.copyLinkVisitorRate) *
+              10,
+          ) / 10
+        : null,
+    linkClicksPct: calcGrowthPct(
+      overview.totalLinkClicks,
+      previousOverview.totalLinkClicks,
+    ),
   };
 
   const timeseries: TimeSeriesPoint[] = timeseriesRows.map((row) => {
@@ -475,9 +826,10 @@ export async function fetchAnalyticsDashboard({
     const shopViews = toNum(row[2]);
     const uniqueShop = toNum(row[3]);
     const uniqueWeb = toNum(row[4]);
-    const linkCopies = toNum(row[5]);
-    const uniqueCopiers = toNum(row[6]);
-    const linkClicks = toNum(row[7]);
+    const sessions = toNum(row[5]);
+    const linkCopies = toNum(row[6]);
+    const uniqueCopiers = toNum(row[7]);
+    const linkClicks = toNum(row[8]);
     const visits = shopViews > 0 ? shopViews : webViews;
     const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
 
@@ -487,6 +839,7 @@ export async function fetchAnalyticsDashboard({
       shopViews,
       visits,
       uniqueVisitors,
+      sessions: sessions > 0 ? sessions : uniqueVisitors,
       linkCopies,
       uniqueCopiers,
       linkClicks,
@@ -499,12 +852,13 @@ export async function fetchAnalyticsDashboard({
     const webViews = toNum(row[4]);
     const uniqueShop = toNum(row[5]);
     const uniqueWeb = toNum(row[6]);
+    const sessions = toNum(row[7]);
     const visits = shopViews > 0 ? shopViews : webViews;
     const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
-    const linkCopies = toNum(row[7]);
-    const uniqueCopiers = toNum(row[8]);
-    const linkClicks = toNum(row[9]);
-    const uniqueClickers = toNum(row[10]);
+    const linkCopies = toNum(row[8]);
+    const uniqueCopiers = toNum(row[9]);
+    const linkClicks = toNum(row[10]);
+    const uniqueClickers = toNum(row[11]);
 
     return {
       shopDomain: toStr(row[0]),
@@ -512,13 +866,14 @@ export async function fetchAnalyticsDashboard({
       shopTab: toStr(row[2]),
       visits,
       uniqueVisitors,
+      sessions: sessions > 0 ? sessions : uniqueVisitors,
       linkCopies,
       uniqueCopiers,
       linkClicks,
       uniqueClickers,
       copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
-      shares: toNum(row[11]),
-      qrOpens: toNum(row[12]),
+      shares: toNum(row[12]),
+      qrOpens: toNum(row[13]),
     };
   });
 
@@ -529,19 +884,20 @@ export async function fetchAnalyticsDashboard({
 
   const links: LinkStatRow[] = linkRows.map((row) => {
     const shopDomain = toStr(row[0], "default");
-    const copyCount = toNum(row[5]);
-    const uniqueCopiers = toNum(row[6]);
-    const clickCount = toNum(row[7]);
-    const uniqueClickers = toNum(row[8]);
+    const copyCount = toNum(row[6]);
+    const uniqueCopiers = toNum(row[7]);
+    const clickCount = toNum(row[8]);
+    const uniqueClickers = toNum(row[9]);
     const denom =
-      shopVisitorsMap.get(shopDomain) || effectiveUniqueVisitors || 0;
+      shopVisitorsMap.get(shopDomain) || overview.effectiveUniqueVisitors || 0;
 
     return {
       shopDomain,
       linkTitle: toStr(row[1], "Untitled Link"),
       linkDomain: toStr(row[2]),
       linkUrl: toStr(row[3]),
-      position: toNum(row[4]),
+      category: toStr(row[4], "website"),
+      position: toNum(row[5]),
       copyCount,
       uniqueCopiers,
       clickCount,
@@ -588,11 +944,68 @@ export async function fetchAnalyticsDashboard({
     };
   });
 
+  const devices: DeviceStatRow[] = deviceRows.map((row) => {
+    const raw = toStr(row[0], "Unknown").toLowerCase();
+    const label =
+      raw === "mobile"
+        ? "Mobile"
+        : raw === "desktop"
+          ? "Desktop"
+          : raw === "tablet"
+            ? "Tablet"
+            : toStr(row[0], "Unknown");
+    const shopViews = toNum(row[1]);
+    const webViews = toNum(row[2]);
+    const uniqueShop = toNum(row[3]);
+    const uniqueWeb = toNum(row[4]);
+    const linkCopies = toNum(row[5]);
+    const uniqueCopiers = toNum(row[6]);
+    const visits = shopViews > 0 ? shopViews : webViews;
+    const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
+
+    return {
+      deviceType: label,
+      visits,
+      uniqueVisitors,
+      linkCopies,
+      copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+    };
+  });
+
+  const countries: CountryStatRow[] = countryRows.map((row) => {
+    const shopViews = toNum(row[2]);
+    const webViews = toNum(row[3]);
+    const uniqueShop = toNum(row[4]);
+    const uniqueWeb = toNum(row[5]);
+    const linkCopies = toNum(row[6]);
+    const uniqueCopiers = toNum(row[7]);
+    const visits = shopViews > 0 ? shopViews : webViews;
+    const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
+
+    return {
+      countryName: toStr(row[0], "Unknown"),
+      countryCode: toStr(row[1], "--"),
+      visits,
+      uniqueVisitors,
+      linkCopies,
+      copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+    };
+  });
+
   return {
     configured: true,
     posthogAppUrl,
+    timezone: "Asia/Ho_Chi_Minh",
+    preset,
     granularity,
-    rangeDays,
+    bucketUnit,
+    dateRange: {
+      startDate: win.startDate,
+      endDate: win.endDate,
+      prevStartDate: win.prevStartDate,
+      prevEndDate: win.prevEndDate,
+    },
+    excludeDev,
     selectedShop: normalizedShop,
     availableShops: shops.map((s) => ({
       shopDomain: s.shopDomain,
@@ -600,10 +1013,14 @@ export async function fetchAnalyticsDashboard({
     })),
     generatedAt: new Date().toISOString(),
     overview,
+    previousOverview,
+    deltas,
     timeseries,
     shops,
     links,
     browsers,
     referrers,
+    devices,
+    countries,
   };
 }

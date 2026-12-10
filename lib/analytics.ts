@@ -42,6 +42,8 @@ export interface LinkAnalyticsContext {
   link_key: string;
   link_position: number;
   position: number;
+  category: string;
+  source_page: string;
   action_type: ChannelLinkItem["actionType"];
 }
 
@@ -202,6 +204,8 @@ export function buildLinkContext(
   const linkDomain =
     channel.displayDomain?.trim() || extractHostname(channel.href) || channel.title;
   const linkKey = `${shopCtx.shop_domain} :: ${channel.title} (${linkDomain})`;
+  const sourcePage =
+    typeof window !== "undefined" ? window.location.pathname : "/";
 
   return {
     channel_id: channel.id,
@@ -214,6 +218,8 @@ export function buildLinkContext(
     link_key: linkKey,
     link_position: position,
     position,
+    category: String(channel.icon || "website"),
+    source_page: sourcePage,
     action_type: channel.actionType,
   };
 }
@@ -351,6 +357,17 @@ export function trackShopSessionSummary(
   );
 }
 
+// Short anti-spam throttle window (ms) to prevent accidental double-tap inflation per link
+const recentEventTimestamps = new Map<string, number>();
+
+function shouldThrottleEvent(key: string, windowMs = 600): boolean {
+  const now = Date.now();
+  const prev = recentEventTimestamps.get(key) || 0;
+  if (now - prev < windowMs) return true;
+  recentEventTimestamps.set(key, now);
+  return false;
+}
+
 export function trackLinkCopied(
   shopCtx: ShopAnalyticsContext,
   channel: ChannelLinkItem,
@@ -362,6 +379,10 @@ export function trackLinkCopied(
     copiesInVisit: number;
   },
 ) {
+  // Only capture when copy succeeded, and guard against rapid double-tap spam
+  if (meta.copyMethod === "failed") return;
+  if (shouldThrottleEvent(`copy:${shopCtx.shop_id}:${channel.id}`, 600)) return;
+
   const env = getVisitorEnvironment();
   const linkCtx = buildLinkContext(shopCtx, channel, position);
   captureSafe(ANALYTICS_EVENTS.LINK_COPIED, {
@@ -369,7 +390,7 @@ export function trackLinkCopied(
     ...linkCtx,
     ...env,
     copy_method: meta.copyMethod,
-    copy_success: meta.copyMethod !== "failed",
+    copy_success: true,
     time_to_action_ms: Math.max(0, Math.round(meta.timeToActionMs)),
     is_first_copy_in_visit: meta.isFirstCopyInVisit,
     copies_in_visit: meta.copiesInVisit,

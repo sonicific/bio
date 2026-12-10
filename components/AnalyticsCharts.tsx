@@ -1,0 +1,1045 @@
+"use client";
+
+import type {
+  ReferrerStatRow,
+  TimeSeriesPoint,
+} from "@/lib/posthog-query";
+import {
+  BarChart3,
+  Calendar,
+  Check,
+  ChevronDown,
+  Globe,
+  Search,
+  Store,
+  TrendingUp,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+export function fmtNum(n: number): string {
+  return new Intl.NumberFormat("vi-VN").format(n);
+}
+
+export function fmtPct(n: number): string {
+  return `${n.toFixed(1)}%`;
+}
+
+// ============================================================================
+// 1. Custom Liquid Glass Shop Dropdown (replaces native OS <select>)
+// ============================================================================
+export function GlassShopDropdown({
+  shops,
+  selectedShop,
+  onChange,
+}: {
+  shops: Array<{ shopDomain: string; shopName: string }>;
+  selectedShop: string;
+  onChange: (nextShop: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const activeShop = useMemo(
+    () => shops.find((s) => s.shopDomain === selectedShop) || null,
+    [shops, selectedShop],
+  );
+
+  const filteredShops = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return shops;
+    return shops.filter(
+      (s) =>
+        s.shopName.toLowerCase().includes(q) ||
+        s.shopDomain.toLowerCase().includes(q),
+    );
+  }, [shops, query]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`liquid-glass-pill inline-flex items-center gap-2 pl-3 pr-3 py-2 rounded-full border text-label-sm transition-all cursor-pointer max-w-[260px] ${
+          open
+            ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
+            : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
+        }`}
+      >
+        <Store className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+        <span className="truncate font-medium">
+          {activeShop ? activeShop.shopName : "Tất cả Shop (Toàn Web)"}
+        </span>
+        {shops.length > 0 && !activeShop && (
+          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7] shrink-0">
+            {shops.length}
+          </span>
+        )}
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-light-on-surface-variant dark:text-[#9EB5AA] shrink-0 transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="liquid-glass-card absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white/95 dark:bg-[#101C18]/96 border border-light-outline-variant/60 dark:border-white/[0.14] p-2 z-50 shadow-xl"
+          >
+            {shops.length > 4 && (
+              <div className="relative mb-1.5 px-1 pt-0.5">
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-[#9EB5AA]" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Tìm nhanh shop..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface dark:text-white placeholder:text-light-on-surface-variant/65 focus:outline-none focus:ring-2 focus:ring-[#10B981]/40"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant hover:text-light-on-surface dark:text-[#9EB5AA] cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="max-h-64 overflow-y-auto flex flex-col gap-0.5">
+              <button
+                type="button"
+                role="option"
+                aria-selected={selectedShop === "all"}
+                onClick={() => {
+                  onChange("all");
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                  selectedShop === "all"
+                    ? "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]"
+                    : "text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#10B981]/15 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                    <Globe className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-label-sm font-semibold truncate">
+                      Tất cả Shop (Toàn Web)
+                    </div>
+                    <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Tổng hợp {shops.length} shop hoạt động
+                    </div>
+                  </div>
+                </div>
+                {selectedShop === "all" && (
+                  <Check className="w-4 h-4 shrink-0 text-[#10B981]" />
+                )}
+              </button>
+
+              {filteredShops.length > 0 && (
+                <div className="my-1 border-t border-light-outline-variant/30 dark:border-white/[0.08]" />
+              )}
+
+              {filteredShops.map((shop) => {
+                const isSelected = selectedShop === shop.shopDomain;
+                return (
+                  <button
+                    key={shop.shopDomain}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onChange(shop.shopDomain);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]"
+                        : "text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-label-sm font-medium truncate">
+                        {shop.shopName}
+                      </div>
+                      <div className="text-[11px] font-mono text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                        {shop.shopDomain}
+                      </div>
+                    </div>
+                    {isSelected && (
+                      <Check className="w-4 h-4 shrink-0 text-[#10B981]" />
+                    )}
+                  </button>
+                );
+              })}
+
+              {shops.length > 0 && filteredShops.length === 0 && (
+                <p className="py-4 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                  Không tìm thấy shop khớp &ldquo;{query}&rdquo;
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ============================================================================
+// 2. Custom Liquid Glass Date Range Popover (GMT+7)
+// ============================================================================
+export function GlassCustomDatePopover({
+  active,
+  fromDate,
+  toDate,
+  onApply,
+}: {
+  active: boolean;
+  fromDate: string;
+  toDate: string;
+  onApply: (from: string, to: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [draftFrom, setDraftFrom] = useState(fromDate);
+  const [draftTo, setDraftTo] = useState(toDate);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const handleOpen = () => {
+    setDraftFrom(fromDate);
+    setDraftTo(toDate);
+    setOpen((prev) => !prev);
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={handleOpen}
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
+          active
+            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
+            : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+        }`}
+      >
+        <Calendar className="w-3.5 h-3.5" />
+        <span>
+          {active && fromDate && toDate
+            ? `${fromDate.slice(5)} → ${toDate.slice(5)}`
+            : "Tuỳ chọn"}
+        </span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="liquid-glass-card absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 rounded-2xl bg-white/96 dark:bg-[#101C18]/96 border border-light-outline-variant/60 dark:border-white/[0.14] p-4 z-50 shadow-xl flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-label-sm font-semibold text-light-on-surface dark:text-white">
+                Chọn khoảng ngày (GMT+7)
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-light-on-surface-variant hover:text-light-on-surface dark:text-[#9EB5AA] cursor-pointer"
+                aria-label="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                <span>Từ ngày</span>
+                <input
+                  type="date"
+                  value={draftFrom}
+                  max={draftTo || undefined}
+                  onChange={(e) => setDraftFrom(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-body-sm text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
+                />
+              </label>
+
+              <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                <span>Đến ngày</span>
+                <input
+                  type="date"
+                  value={draftTo}
+                  min={draftFrom || undefined}
+                  onChange={(e) => setDraftTo(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-body-sm text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
+                />
+              </label>
+            </div>
+
+            <button
+              type="button"
+              disabled={!draftFrom || !draftTo}
+              onClick={() => {
+                if (draftFrom && draftTo) {
+                  onApply(draftFrom, draftTo);
+                  setOpen(false);
+                }
+              }}
+              className="w-full py-2 rounded-full bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+            >
+              Áp dụng khoảng thời gian
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ============================================================================
+// 3. Smooth Area / Line / Bar Trend Chart (SVG)
+// ============================================================================
+type ChartMode = "trend" | "conversion" | "bar";
+
+interface SvgPoint {
+  x: number;
+  y: number;
+}
+
+function buildSmoothPath(points: SvgPoint[]): string {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x} ${points[0].y}`;
+  if (points.length === 2) {
+    return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
+  }
+
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[Math.max(0, i - 1)];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[Math.min(points.length - 1, i + 2)];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+function buildAreaPath(points: SvgPoint[], baseY: number): string {
+  if (points.length === 0) return "";
+  const linePath = buildSmoothPath(points);
+  const last = points[points.length - 1];
+  const first = points[0];
+  return `${linePath} L ${last.x.toFixed(1)} ${baseY.toFixed(1)} L ${first.x.toFixed(1)} ${baseY.toFixed(1)} Z`;
+}
+
+function formatAxisLabel(
+  bucket: string,
+  bucketUnit: "hour" | "day" | "week" | "month",
+): string {
+  if (bucketUnit === "hour") return bucket;
+  if (bucketUnit === "month") return bucket;
+  if (bucketUnit === "week") return `W ${bucket.slice(5)}`;
+  return bucket.slice(5);
+}
+
+export function SmoothTrendChart({
+  data,
+  bucketUnit,
+}: {
+  data: TimeSeriesPoint[];
+  bucketUnit: "hour" | "day" | "week" | "month";
+}) {
+  const [mode, setMode] = useState<ChartMode>("trend");
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+
+  const width = 760;
+  const height = 250;
+  const pad = { top: 18, right: 18, bottom: 32, left: 48 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const baseY = pad.top + plotH;
+
+  const activeIdx =
+    hoveredIdx !== null && hoveredIdx < data.length
+      ? hoveredIdx
+      : data.length > 0
+        ? data.length - 1
+        : null;
+  const activePoint = activeIdx !== null ? data[activeIdx] : null;
+
+  const maxMetric = useMemo(() => {
+    if (mode === "conversion") {
+      const m = Math.max(10, ...data.map((d) => d.copyRatePct));
+      return Math.min(100, Math.ceil(m / 10) * 10);
+    }
+    const raw = Math.max(
+      4,
+      ...data.map((d) =>
+        Math.max(d.uniqueVisitors, d.visits, d.linkCopies, d.linkClicks),
+      ),
+    );
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    return Math.ceil(raw / mag) * mag;
+  }, [data, mode]);
+
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => ({
+    value: Math.round(maxMetric * ratio),
+    y: baseY - plotH * ratio,
+  }));
+
+  const xFor = (i: number) =>
+    data.length <= 1
+      ? pad.left + plotW / 2
+      : pad.left + (i / (data.length - 1)) * plotW;
+
+  const yFor = (val: number) =>
+    baseY - (Math.max(0, Math.min(val, maxMetric)) / maxMetric) * plotH;
+
+  const visitorPts: SvgPoint[] = data.map((d, i) => ({
+    x: xFor(i),
+    y: yFor(d.uniqueVisitors),
+  }));
+  const visitPts: SvgPoint[] = data.map((d, i) => ({
+    x: xFor(i),
+    y: yFor(d.visits),
+  }));
+  const copyPts: SvgPoint[] = data.map((d, i) => ({
+    x: xFor(i),
+    y: yFor(d.linkCopies),
+  }));
+  const ratePts: SvgPoint[] = data.map((d, i) => ({
+    x: xFor(i),
+    y: yFor(d.copyRatePct),
+  }));
+
+  const labelStep = Math.max(1, Math.ceil(data.length / 8));
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* Header row: mode pills + legends + live badge */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => setMode("trend")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-label-sm transition-all cursor-pointer ${
+              mode === "trend"
+                ? "bg-white dark:bg-white/[0.16] text-[#2563EB] dark:text-[#60A5FA] font-semibold shadow-xs"
+                : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+            }`}
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>Truy cập &amp; Copy Link</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("conversion")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-label-sm transition-all cursor-pointer ${
+              mode === "conversion"
+                ? "bg-white dark:bg-white/[0.16] text-[#16A34A] dark:text-[#34D399] font-semibold shadow-xs"
+                : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+            }`}
+          >
+            <span>Tỷ lệ Copy (%)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("bar")}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-label-sm transition-all cursor-pointer ${
+              mode === "bar"
+                ? "bg-white dark:bg-white/[0.16] text-[#7C3AED] dark:text-[#A78BFA] font-semibold shadow-xs"
+                : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Cột so sánh</span>
+          </button>
+        </div>
+
+        {/* Legends */}
+        <div className="flex flex-wrap items-center gap-3 text-label-sm">
+          {mode === "conversion" ? (
+            <span className="inline-flex items-center gap-1.5 text-light-on-surface-variant dark:text-[#B4C7BE]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+              Conversion Rate (%)
+            </span>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5 text-light-on-surface-variant dark:text-[#B4C7BE]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]" />
+                Visitors
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-light-on-surface-variant dark:text-[#B4C7BE]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#8B5CF6]" />
+                Page Views
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-light-on-surface-variant dark:text-[#B4C7BE]">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+                Copy Links
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Live readout pill */}
+      {activePoint && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3.5 py-2 rounded-xl bg-light-surface-container/65 dark:bg-white/[0.05] border border-light-outline-variant/30 dark:border-white/[0.08] text-xs">
+          <span className="font-mono font-semibold text-light-on-surface dark:text-white">
+            {activePoint.bucket}
+          </span>
+          <span className="text-[#2563EB] dark:text-[#60A5FA] font-semibold">
+            Visitors: {fmtNum(activePoint.uniqueVisitors)}
+          </span>
+          <span className="text-[#7C3AED] dark:text-[#A78BFA] font-semibold">
+            Views: {fmtNum(activePoint.visits)}
+          </span>
+          <span className="text-[#EA580C] dark:text-[#FB923C] font-semibold">
+            Copy Links: {fmtNum(activePoint.linkCopies)}
+          </span>
+          <span className="text-[#D97706] dark:text-[#FBBF24] font-medium">
+            Clicks: {fmtNum(activePoint.linkClicks)}
+          </span>
+          <span className="text-[#16A34A] dark:text-[#34D399] font-bold">
+            CVR: {fmtPct(activePoint.copyRatePct)}
+          </span>
+        </div>
+      )}
+
+      {data.length === 0 ? (
+        <div className="h-56 flex flex-col items-center justify-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] gap-2 rounded-xl bg-light-surface-container/40 dark:bg-white/[0.03]">
+          <BarChart3 className="w-6 h-6 opacity-50" />
+          <p>Chưa có dữ liệu sự kiện trong khoảng thời gian đã chọn.</p>
+        </div>
+      ) : (
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="w-full min-w-[520px] h-60 select-none overflow-visible"
+            onMouseLeave={() => setHoveredIdx(null)}
+          >
+            <defs>
+              <linearGradient id="gradVisitors" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.26" />
+                <stop offset="100%" stopColor="#3B82F6" stopOpacity="0.01" />
+              </linearGradient>
+              <linearGradient id="gradCopies" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#10B981" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="#10B981" stopOpacity="0.01" />
+              </linearGradient>
+              <linearGradient id="gradRate" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#10B981" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#10B981" stopOpacity="0.02" />
+              </linearGradient>
+            </defs>
+
+            {/* Horizontal grid lines + Y-axis labels */}
+            {yTicks.map((t, idx) => (
+              <g key={idx}>
+                <line
+                  x1={pad.left}
+                  y1={t.y}
+                  x2={width - pad.right}
+                  y2={t.y}
+                  className="stroke-light-outline-variant/35 dark:stroke-white/[0.08]"
+                  strokeDasharray={idx === 0 ? undefined : "3 4"}
+                  strokeWidth={1}
+                />
+                <text
+                  x={pad.left - 8}
+                  y={t.y + 4}
+                  textAnchor="end"
+                  className="fill-light-on-surface-variant dark:fill-[#8DA599] text-[10px] font-mono"
+                >
+                  {mode === "conversion" ? `${t.value}%` : fmtNum(t.value)}
+                </text>
+              </g>
+            ))}
+
+            {/* Plot contents */}
+            {mode === "trend" && (
+              <>
+                <path d={buildAreaPath(visitorPts, baseY)} fill="url(#gradVisitors)" />
+                <path d={buildAreaPath(copyPts, baseY)} fill="url(#gradCopies)" />
+                <path
+                  d={buildSmoothPath(visitPts)}
+                  fill="none"
+                  stroke="#8B5CF6"
+                  strokeWidth={1.75}
+                  strokeDasharray="4 4"
+                  opacity={0.75}
+                />
+                <path
+                  d={buildSmoothPath(visitorPts)}
+                  fill="none"
+                  stroke="#3B82F6"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+                <path
+                  d={buildSmoothPath(copyPts)}
+                  fill="none"
+                  stroke="#10B981"
+                  strokeWidth={2.5}
+                  strokeLinecap="round"
+                />
+              </>
+            )}
+
+            {mode === "conversion" && (
+              <>
+                <path d={buildAreaPath(ratePts, baseY)} fill="url(#gradRate)" />
+                <path
+                  d={buildSmoothPath(ratePts)}
+                  fill="none"
+                  stroke="#10B981"
+                  strokeWidth={2.75}
+                  strokeLinecap="round"
+                />
+              </>
+            )}
+
+            {mode === "bar" &&
+              data.map((d, i) => {
+                const slotW = plotW / Math.max(data.length, 1);
+                const barW = Math.max(4, Math.min(12, slotW * 0.24));
+                const cx = pad.left + slotW * (i + 0.5);
+                const hVis = Math.max(
+                  d.uniqueVisitors > 0 ? 3 : 0,
+                  baseY - yFor(d.uniqueVisitors),
+                );
+                const hViews = Math.max(
+                  d.visits > 0 ? 3 : 0,
+                  baseY - yFor(d.visits),
+                );
+                const hCopy = Math.max(
+                  d.linkCopies > 0 ? 3 : 0,
+                  baseY - yFor(d.linkCopies),
+                );
+                return (
+                  <g key={d.bucket}>
+                    <rect
+                      x={cx - barW * 1.6}
+                      y={baseY - hVis}
+                      width={barW}
+                      height={hVis}
+                      rx={3}
+                      fill="#3B82F6"
+                      opacity={activeIdx === i ? 1 : 0.85}
+                    />
+                    <rect
+                      x={cx - barW * 0.5}
+                      y={baseY - hViews}
+                      width={barW}
+                      height={hViews}
+                      rx={3}
+                      fill="#8B5CF6"
+                      opacity={activeIdx === i ? 1 : 0.78}
+                    />
+                    <rect
+                      x={cx + barW * 0.6}
+                      y={baseY - hCopy}
+                      width={barW}
+                      height={hCopy}
+                      rx={3}
+                      fill="#10B981"
+                      opacity={activeIdx === i ? 1 : 0.9}
+                    />
+                  </g>
+                );
+              })}
+
+            {/* Hover crosshair & active dots */}
+            {activeIdx !== null && mode !== "bar" && (
+              <g>
+                <line
+                  x1={xFor(activeIdx)}
+                  y1={pad.top}
+                  x2={xFor(activeIdx)}
+                  y2={baseY}
+                  className="stroke-light-primary/35 dark:stroke-[#34D399]/35"
+                  strokeWidth={1.25}
+                  strokeDasharray="3 3"
+                />
+                {mode === "trend" ? (
+                  <>
+                    <circle
+                      cx={visitorPts[activeIdx].x}
+                      cy={visitorPts[activeIdx].y}
+                      r={4.5}
+                      fill="#3B82F6"
+                      stroke="#ffffff"
+                      strokeWidth={2}
+                    />
+                    <circle
+                      cx={copyPts[activeIdx].x}
+                      cy={copyPts[activeIdx].y}
+                      r={4.5}
+                      fill="#10B981"
+                      stroke="#ffffff"
+                      strokeWidth={2}
+                    />
+                  </>
+                ) : (
+                  <circle
+                    cx={ratePts[activeIdx].x}
+                    cy={ratePts[activeIdx].y}
+                    r={5}
+                    fill="#10B981"
+                    stroke="#ffffff"
+                    strokeWidth={2}
+                  />
+                )}
+              </g>
+            )}
+
+            {/* X-axis labels */}
+            {data.map((d, i) => {
+              const show = i % labelStep === 0 || i === data.length - 1;
+              if (!show) return null;
+              const cx =
+                mode === "bar"
+                  ? pad.left + (plotW / data.length) * (i + 0.5)
+                  : xFor(i);
+              return (
+                <text
+                  key={d.bucket}
+                  x={cx}
+                  y={height - 8}
+                  textAnchor="middle"
+                  className="fill-light-on-surface-variant dark:fill-[#8DA599] text-[10px] font-mono"
+                >
+                  {formatAxisLabel(d.bucket, bucketUnit)}
+                </text>
+              );
+            })}
+
+            {/* Invisible interactive hover zones */}
+            {data.map((d, i) => {
+              const slotW = plotW / Math.max(data.length, 1);
+              const rx =
+                mode === "bar"
+                  ? pad.left + slotW * i
+                  : Math.max(pad.left, xFor(i) - slotW / 2);
+              return (
+                <rect
+                  key={`hit-${d.bucket}`}
+                  x={rx}
+                  y={pad.top}
+                  width={Math.max(12, slotW)}
+                  height={plotH}
+                  fill="transparent"
+                  className="cursor-crosshair"
+                  onMouseEnter={() => setHoveredIdx(i)}
+                  onClick={() => setHoveredIdx(i)}
+                />
+              );
+            })}
+          </svg>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 4. Visitor Conversion Donut Chart (inspired by user screenshot)
+// ============================================================================
+export function ConversionDonutChart({
+  uniqueVisitors,
+  uniqueCopiers,
+  uniqueClickers,
+  conversionRate,
+}: {
+  uniqueVisitors: number;
+  uniqueCopiers: number;
+  uniqueClickers: number;
+  conversionRate: number;
+}) {
+  const nonCopiers = Math.max(0, uniqueVisitors - uniqueCopiers);
+  const clampedPct = Math.max(0, Math.min(100, conversionRate));
+  const r = 46;
+  const circumference = 2 * Math.PI * r;
+  const copyDash = (clampedPct / 100) * circumference;
+  const restDash = Math.max(0, circumference - copyDash);
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center gap-5 py-1">
+      <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
+        <svg viewBox="0 0 120 120" className="w-full h-full -rotate-90">
+          <circle
+            cx="60"
+            cy="60"
+            r={r}
+            fill="none"
+            strokeWidth="12"
+            className="stroke-light-surface-container dark:stroke-white/[0.08]"
+          />
+          {uniqueVisitors > 0 && (
+            <>
+              <circle
+                cx="60"
+                cy="60"
+                r={r}
+                fill="none"
+                stroke="#3B82F6"
+                strokeWidth="12"
+                strokeDasharray={`${restDash} ${circumference}`}
+                strokeDashoffset={-copyDash}
+                strokeLinecap="butt"
+                opacity={0.78}
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r={r}
+                fill="none"
+                stroke="#10B981"
+                strokeWidth="12"
+                strokeDasharray={`${copyDash} ${circumference}`}
+                strokeLinecap="round"
+              />
+            </>
+          )}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums">
+            {fmtPct(conversionRate)}
+          </span>
+          <span className="text-[10px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+            Copy Rate
+          </span>
+        </div>
+      </div>
+
+      <div className="flex-1 w-full grid grid-cols-1 gap-2.5">
+        <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.12] border border-[#10B981]/20">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#10B981] shrink-0" />
+            <span className="text-body-sm text-light-on-surface-variant dark:text-[#C8D8D0] truncate">
+              Khách đã Copy Link
+            </span>
+          </div>
+          <span className="font-headline text-lg font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums">
+            {fmtNum(uniqueCopiers)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-[#3B82F6]/[0.07] dark:bg-[#3B82F6]/[0.10] border border-[#3B82F6]/20">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shrink-0" />
+            <span className="text-body-sm text-light-on-surface-variant dark:text-[#C8D8D0] truncate">
+              Khách chưa Copy Link
+            </span>
+          </div>
+          <span className="font-headline text-lg font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
+            {fmtNum(nonCopiers)}
+          </span>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-xl bg-light-surface-container/60 dark:bg-white/[0.04]">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0" />
+            <span className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+              Khách Click mở Link trực tiếp
+            </span>
+          </div>
+          <span className="font-headline text-sm font-bold text-[#D97706] dark:text-[#FBBF24] tabular-nums">
+            {fmtNum(uniqueClickers)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 5. Traffic Source Donut Chart
+// ============================================================================
+const SOURCE_COLORS = [
+  "#3B82F6",
+  "#10B981",
+  "#8B5CF6",
+  "#F59E0B",
+  "#EC4899",
+  "#06B6D4",
+];
+
+export function TrafficSourceDonut({
+  referrers,
+}: {
+  referrers: ReferrerStatRow[];
+}) {
+  const top = referrers.slice(0, 6);
+  const totalVisits = top.reduce((acc, r) => acc + r.visits, 0);
+  const r = 42;
+  const circumference = 2 * Math.PI * r;
+
+  const segments = top.reduce<
+    Array<{
+      source: string;
+      visits: number;
+      copyRatePct: number;
+      color: string;
+      dash: number;
+      offset: number;
+      sharePct: number;
+    }>
+  >((acc, row, idx) => {
+    const prevOffset =
+      acc.length > 0 ? acc[acc.length - 1].offset + acc[acc.length - 1].dash : 0;
+    const share = totalVisits > 0 ? row.visits / totalVisits : 0;
+    const dash = share * circumference;
+    acc.push({
+      source: row.source === "direct" ? "Trực tiếp (Direct)" : row.source,
+      visits: row.visits,
+      copyRatePct: row.copyRatePct,
+      color: SOURCE_COLORS[idx % SOURCE_COLORS.length],
+      dash,
+      offset: prevOffset,
+      sharePct: Math.round(share * 1000) / 10,
+    });
+    return acc;
+  }, []);
+
+  if (top.length === 0) {
+    return (
+      <p className="py-8 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        Chưa có dữ liệu nguồn traffic.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col sm:flex-row items-center gap-5 py-1">
+      <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+        <svg viewBox="0 0 110 110" className="w-full h-full -rotate-90">
+          <circle
+            cx="55"
+            cy="55"
+            r={r}
+            fill="none"
+            strokeWidth="12"
+            className="stroke-light-surface-container dark:stroke-white/[0.08]"
+          />
+          {segments.map((seg) => (
+            <circle
+              key={seg.source}
+              cx="55"
+              cy="55"
+              r={r}
+              fill="none"
+              stroke={seg.color}
+              strokeWidth="12"
+              strokeDasharray={`${Math.max(0, seg.dash - 1.5)} ${circumference}`}
+              strokeDashoffset={-seg.offset}
+            />
+          ))}
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="font-headline text-sm font-bold text-light-on-surface dark:text-white tabular-nums">
+            {fmtNum(totalVisits)}
+          </span>
+          <span className="text-[10px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            Lượt xem
+          </span>
+        </div>
+      </div>
+
+      <div className="flex-1 w-full flex flex-col gap-1.5">
+        {segments.map((seg) => (
+          <div
+            key={seg.source}
+            className="flex items-center justify-between gap-2 text-body-sm py-1 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: seg.color }}
+              />
+              <span className="truncate font-medium text-light-on-surface dark:text-[#E5F2EC]">
+                {seg.source}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 tabular-nums text-xs">
+              <span className="font-semibold text-light-on-surface dark:text-white">
+                {fmtNum(seg.visits)}
+              </span>
+              <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+                ({seg.sharePct}%)
+              </span>
+              <span className="px-1.5 py-0.5 rounded-full bg-[#10B981]/12 text-[#047857] dark:text-[#6EE7B7] font-semibold">
+                {fmtPct(seg.copyRatePct)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
