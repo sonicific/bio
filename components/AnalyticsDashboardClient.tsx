@@ -18,15 +18,20 @@ import type {
 } from "@/lib/posthog-query";
 import {
   Activity,
+  AlertOctagon,
   AlertTriangle,
   ArrowDown,
+  ArrowDownToLine,
   ArrowLeft,
   ArrowUp,
   ArrowUpDown,
+  BarChart3,
+  CalendarRange,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Copy,
   Download,
   ExternalLink,
@@ -34,10 +39,12 @@ import {
   Filter,
   Globe,
   KeyRound,
+  Layers,
   Link2,
   Mail,
   Monitor,
   Moon,
+  PieChart,
   QrCode,
   RefreshCw,
   Search,
@@ -47,6 +54,7 @@ import {
   Sun,
   Tablet,
   Target,
+  TrendingUp,
   UserCheck,
   Users,
 } from "lucide-react";
@@ -69,9 +77,11 @@ const PRESET_OPTIONS: Array<{
   { value: "today", label: "Hôm nay" },
   { value: "yesterday", label: "Hôm qua" },
   { value: "7d", label: "7 ngày" },
-  { value: "30d", label: "30 ngày" },
   { value: "this_week", label: "Tuần này" },
+  { value: "30d", label: "30 ngày" },
   { value: "this_month", label: "Tháng này" },
+  { value: "90d", label: "90 ngày" },
+  { value: "12m", label: "12 tháng" },
 ];
 
 const BROWSER_LABELS: Record<string, string> = {
@@ -261,7 +271,7 @@ export function AnalyticsDashboardClient() {
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [selectedShop, setSelectedShop] = useState<string>("all");
-  const [excludeDev, setExcludeDev] = useState<boolean>(false);
+  const [excludeDev, setExcludeDev] = useState<boolean>(true);
 
   const [linkSearch, setLinkSearch] = useState("");
   const [shopSortKey, setShopSortKey] = useState<ShopSortKey>("linkCopies");
@@ -319,9 +329,7 @@ export function AnalyticsDashboardClient() {
       if (selectedShop && selectedShop !== "all") {
         params.set("shop", selectedShop);
       }
-      if (excludeDev) {
-        params.set("excludeDev", "1");
-      }
+      params.set("excludeDev", excludeDev ? "1" : "0");
       if (forceFresh) {
         params.set("fresh", "1");
       }
@@ -480,6 +488,40 @@ export function AnalyticsDashboardClient() {
 
   const isFirstLoad = loading && !data;
 
+  // Determine how many days the active date range covers so chart granularity stays meaningful
+  const activeSpanDays = useMemo(() => {
+    if (preset === "today" || preset === "yesterday") return 1;
+    if (preset === "7d" || preset === "this_week") return 7;
+    if (preset === "30d" || preset === "this_month") return 30;
+    if (preset === "90d") return 90;
+    if (preset === "12m") return 365;
+    if (preset === "custom" && customFrom && customTo) {
+      const a = Date.parse(customFrom);
+      const b = Date.parse(customTo);
+      if (Number.isFinite(a) && Number.isFinite(b)) {
+        return Math.max(1, Math.round(Math.abs(b - a) / 86_400_000) + 1);
+      }
+    }
+    return 30;
+  }, [preset, customFrom, customTo]);
+
+  const isSingleDayRange = activeSpanDays <= 1;
+  const allowWeekBucket = activeSpanDays >= 8;
+  const allowMonthBucket = activeSpanDays >= 32;
+
+  const handleSelectPreset = (nextPreset: Exclude<AnalyticsDatePreset, "custom">) => {
+    setLoading(true);
+    setForceFresh(false);
+    setPreset(nextPreset);
+    if (nextPreset === "today" || nextPreset === "yesterday" || nextPreset === "7d" || nextPreset === "this_week") {
+      setGranularity("day");
+    } else if ((nextPreset === "30d" || nextPreset === "this_month") && granularity === "month") {
+      setGranularity("day");
+    } else if (nextPreset === "12m" && granularity === "day") {
+      setGranularity("month");
+    }
+  };
+
   return (
     <div className="relative min-h-[100dvh] w-full px-4 sm:px-6 py-6 overflow-x-hidden">
       {/* Ambient Liquid Glass Background */}
@@ -505,14 +547,19 @@ export function AnalyticsDashboardClient() {
             </Link>
             <div>
               <div className="flex flex-wrap items-center gap-2">
+                <span className="w-7 h-7 rounded-lg bg-[#10B981]/15 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                  <BarChart3 className="w-4 h-4" />
+                </span>
                 <h1 className="font-headline text-headline-lg text-light-primary dark:text-[#86E6BF]">
                   Bio Analytics
                 </h1>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                  <Clock className="w-3 h-3" />
                   GMT+7
                 </span>
                 {data?.dateRange && (
-                  <span className="text-xs font-mono text-light-on-surface-variant dark:text-[#9EB5AA]">
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-light-on-surface-variant dark:text-[#9EB5AA]">
+                    <CalendarRange className="w-3.5 h-3.5 opacity-70" />
                     {data.dateRange.startDate} → {data.dateRange.endDate}
                   </span>
                 )}
@@ -622,41 +669,45 @@ export function AnalyticsDashboardClient() {
             <section className="relative z-30 liquid-glass-card rounded-2xl p-3.5 sm:p-4 bg-light-surface-container-lowest/78 dark:bg-[#111B17]/74 border border-light-surface-container-lowest/88 dark:border-white/[0.11] flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 {/* Date Presets + Custom Date Range */}
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
-                  {PRESET_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => {
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-light-on-surface-variant dark:text-[#9EB5AA] pr-1">
+                    <CalendarRange className="w-3.5 h-3.5 text-[#10B981]" />
+                    <span>Khoảng thời gian:</span>
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
+                    {PRESET_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => handleSelectPreset(opt.value)}
+                        className={`px-2.5 sm:px-3 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
+                          preset === opt.value
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+
+                    <GlassCustomDatePopover
+                      active={preset === "custom"}
+                      fromDate={customFrom || data?.dateRange.startDate || ""}
+                      toDate={customTo || data?.dateRange.endDate || ""}
+                      onApply={(from, to) => {
                         setLoading(true);
                         setForceFresh(false);
-                        setPreset(opt.value);
+                        setCustomFrom(from);
+                        setCustomTo(to);
+                        setPreset("custom");
                       }}
-                      className={`px-3 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
-                        preset === opt.value
-                          ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
-                          : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-
-                  <GlassCustomDatePopover
-                    active={preset === "custom"}
-                    fromDate={customFrom || data?.dateRange.startDate || ""}
-                    toDate={customTo || data?.dateRange.endDate || ""}
-                    onApply={(from, to) => {
-                      setLoading(true);
-                      setForceFresh(false);
-                      setCustomFrom(from);
-                      setCustomTo(to);
-                      setPreset("custom");
-                    }}
-                  />
+                    />
+                  </div>
                 </div>
+              </div>
 
-                {/* Custom Glass Shop Selector */}
+              {/* Second Row: Custom Glass Shop Selector + Exclude Dev Toggle */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-light-outline-variant/25 dark:border-white/[0.07]">
                 <GlassShopDropdown
                   shops={data?.availableShops ?? []}
                   selectedShop={selectedShop}
@@ -668,35 +719,6 @@ export function AnalyticsDashboardClient() {
                     setSelectedShop(next);
                   }}
                 />
-              </div>
-
-              {/* Second Row: Granularity (Ngày / Tuần / Tháng) + Exclude Dev Toggle */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-light-outline-variant/25 dark:border-white/[0.07]">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
-                    Nhóm biểu đồ theo:
-                  </span>
-                  <div className="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
-                    {GRANULARITY_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => {
-                          setLoading(true);
-                          setForceFresh(false);
-                          setGranularity(opt.value);
-                        }}
-                        className={`px-3 py-1 rounded-full text-label-sm transition-all cursor-pointer ${
-                          granularity === opt.value
-                            ? "bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] font-semibold shadow-xs"
-                            : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
                 <button
                   type="button"
@@ -915,21 +937,80 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
 
             {/* Smooth Area / Line / Bar Trend Chart */}
             <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-              <div>
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                  Traffic &amp; Copy Link Trend
-                </h2>
-                <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                  Xu hướng Visitors, Page Views, Copy Links và Conversion Rate
-                  theo{" "}
-                  {data?.bucketUnit === "hour"
-                    ? "giờ (GMT+7)"
-                    : granularity === "day"
-                      ? "ngày"
-                      : granularity === "week"
-                        ? "tuần"
-                        : "tháng"}
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                    <TrendingUp className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Traffic &amp; Copy Link Trend
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Xu hướng Visitors, Page Views, Copy Links và Conversion
+                      Rate theo{" "}
+                      {data?.bucketUnit === "hour"
+                        ? "từng giờ (GMT+7)"
+                        : data?.bucketUnit === "week"
+                          ? "từng tuần"
+                          : data?.bucketUnit === "month"
+                            ? "từng tháng"
+                            : "từng ngày"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Chart Interval Granularity — contextual to the selected date range */}
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                    <Layers className="w-3.5 h-3.5 text-[#0891B2] dark:text-[#22D3EE]" />
+                    <span>Đơn vị cột:</span>
+                  </span>
+                  {isSingleDayRange ? (
+                    <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-label-sm font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                      <Clock className="w-3.5 h-3.5" />
+                      Theo giờ
+                    </span>
+                  ) : (
+                    <div className="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
+                      {GRANULARITY_OPTIONS.map((opt) => {
+                        const disabled =
+                          (opt.value === "week" && !allowWeekBucket) ||
+                          (opt.value === "month" && !allowMonthBucket);
+                        const isActive =
+                          (data?.bucketUnit ?? granularity) === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            disabled={disabled}
+                            title={
+                              disabled
+                                ? opt.value === "week"
+                                  ? "Chọn khoảng từ 8 ngày trở lên để nhóm theo tuần"
+                                  : "Chọn khoảng từ 90 ngày / 12 tháng để nhóm theo tháng"
+                                : `Nhóm biểu đồ theo ${opt.label.toLowerCase()}`
+                            }
+                            onClick={() => {
+                              setLoading(true);
+                              setForceFresh(false);
+                              setGranularity(opt.value);
+                            }}
+                            className={`px-3 py-1 rounded-full text-label-sm transition-all ${
+                              disabled
+                                ? "opacity-35 cursor-not-allowed text-light-on-surface-variant dark:text-[#9EB5AA]"
+                                : isActive
+                                  ? "bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] font-semibold shadow-xs cursor-pointer"
+                                  : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white cursor-pointer"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
               {isFirstLoad ? (
                 <div className="h-60 rounded-xl bg-light-surface-container/60 dark:bg-white/[0.05] animate-pulse" />
@@ -944,14 +1025,19 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
             {/* Visitor Conversion Donut + Traffic Sources Donut */}
             <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                <div>
-                  <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                    Visitor Conversion (Khách thực hiện Copy Link)
-                  </h2>
-                  <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                    Tỷ lệ khách duy nhất đã nhấn Copy Link trên tổng số Unique
-                    Visitors cùng kỳ
-                  </p>
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
+                    <PieChart className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Visitor Conversion (Khách thực hiện Copy Link)
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Tỷ lệ khách duy nhất đã nhấn Copy Link trên tổng số Unique
+                      Visitors cùng kỳ
+                    </p>
+                  </div>
                 </div>
                 <ConversionDonutChart
                   uniqueVisitors={data?.overview.effectiveUniqueVisitors ?? 0}
@@ -962,14 +1048,19 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
               </article>
 
               <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                <div>
-                  <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                    Phân bổ nguồn Traffic (Referrer / UTM)
-                  </h2>
-                  <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                    Tỷ trọng lượt truy cập và hiệu suất Copy Link theo từng
-                    nguồn
-                  </p>
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#3B82F6]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                    <Compass className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Phân bổ nguồn Traffic (Referrer / UTM)
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Tỷ trọng lượt truy cập và hiệu suất Copy Link theo từng
+                      nguồn
+                    </p>
+                  </div>
                 </div>
                 <TrafficSourceDonut referrers={data?.referrers ?? []} />
               </article>
@@ -1546,8 +1637,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                    <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                      Cuộn trang TB
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <ArrowDownToLine className="w-3.5 h-3.5 text-[#7C3AED]" />
+                      <span>Cuộn trang TB</span>
                     </div>
                     <div className="font-headline text-xl font-bold text-[#7C3AED] dark:text-[#A78BFA] mt-0.5 tabular-nums">
                       {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
@@ -1582,8 +1674,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     </div>
                   </div>
                   <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                    <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                      Lỗi Copy
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <AlertOctagon className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Lỗi Copy</span>
                     </div>
                     <div
                       className={`font-headline text-xl font-bold mt-0.5 tabular-nums ${

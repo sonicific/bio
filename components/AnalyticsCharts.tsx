@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   Globe,
+  Percent,
   Search,
   Store,
   TrendingUp,
@@ -505,6 +506,7 @@ export function SmoothTrendChart({
                 : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
             }`}
           >
+            <Percent className="w-3.5 h-3.5" />
             <span>Tỷ lệ Copy (%)</span>
           </button>
           <button
@@ -969,9 +971,10 @@ export function TrafficSourceDonut({
 
   if (top.length === 0) {
     return (
-      <p className="py-8 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-        Chưa có dữ liệu nguồn traffic.
-      </p>
+      <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        <Globe className="w-6 h-6 opacity-45" />
+        <p>Chưa có dữ liệu nguồn traffic.</p>
+      </div>
     );
   }
 

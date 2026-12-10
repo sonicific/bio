@@ -17,6 +17,8 @@ const VALID_PRESETS = new Set<AnalyticsDatePreset>([
   "yesterday",
   "7d",
   "30d",
+  "90d",
+  "12m",
   "this_week",
   "this_month",
   "custom",
@@ -74,7 +76,11 @@ export async function GET(req: NextRequest) {
   const selectedShop =
     rawShop && rawShop.length <= 120 && rawShop !== "all" ? rawShop : null;
 
-  const excludeDev = sp.get("excludeDev") === "1" || sp.get("excludeDev") === "true";
+  const excludeDevParam = sp.get("excludeDev");
+  const excludeDev =
+    excludeDevParam === null
+      ? true
+      : excludeDevParam === "1" || excludeDevParam === "true";
   const bypassCache = sp.get("fresh") === "1";
 
   const cacheKey = JSON.stringify({

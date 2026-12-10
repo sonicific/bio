@@ -5,6 +5,8 @@ export type AnalyticsDatePreset =
   | "yesterday"
   | "7d"
   | "30d"
+  | "90d"
+  | "12m"
   | "this_week"
   | "this_month"
   | "custom";
@@ -225,6 +227,12 @@ export function resolveVnDateWindow({
     endMs = tomorrowStartMs;
   } else if (preset === "30d") {
     startMs = todayStartMs - 29 * DAY_MS;
+    endMs = tomorrowStartMs;
+  } else if (preset === "90d") {
+    startMs = todayStartMs - 89 * DAY_MS;
+    endMs = tomorrowStartMs;
+  } else if (preset === "12m") {
+    startMs = vnMidnightUtcMs(y - 1, m, d);
     endMs = tomorrowStartMs;
   } else if (preset === "this_week") {
     // ISO week starts Monday (getUTCDay: 0=Sun, 1=Mon, ..., 6=Sat)
@@ -473,8 +481,18 @@ export async function fetchAnalyticsDashboard({
     : cfg.appHost;
 
   const win = resolveVnDateWindow({ preset, from, to });
-  const bucketUnit: "hour" | "day" | "week" | "month" =
-    win.isSingleDay && granularity === "day" ? "hour" : granularity;
+  const rangeDaysCount = Math.max(
+    1,
+    Math.round((win.endMs - win.startMs) / DAY_MS),
+  );
+  // Clamp granularity so a 1-day range always renders hourly, and short ranges never collapse into 1 point
+  const bucketUnit: "hour" | "day" | "week" | "month" = win.isSingleDay
+    ? "hour"
+    : granularity === "month" && rangeDaysCount < 32
+      ? "day"
+      : granularity === "week" && rangeDaysCount < 8
+        ? "day"
+        : granularity;
 
   if (!cfg.configured) {
     return {
