@@ -27,7 +27,8 @@ export function ShoppingGuideCard() {
       </div>
 
       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE] leading-relaxed">
-        Found something you love? Shop directly in Chrome or Safari.
+        Coming from TikTok? Found something you love? Shop directly in Chrome or
+        Safari.
       </p>
 
       <div
@@ -53,8 +54,6 @@ export function ShoppingGuideCard() {
         <li>2. Paste into Chrome or Safari.</li>
         <li>3. Start shopping!</li>
       </ol>
-
-      <strong>Explore Our Stores ↓</strong>
     </motion.section>
   );
 }

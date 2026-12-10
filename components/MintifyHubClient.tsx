@@ -303,9 +303,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
               <div className="flex items-center justify-center py-0.5">
                 <h2
                   id="store-links-heading"
-                  className="inline-flex items-center font-headline text-[14px] leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
+                  className="inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
                 >
-                  <span className="sr-only">Explore Our Stores</span>
+                  <strong className="sr-only">Explore Our Stores</strong>
                   <motion.span
                     aria-hidden="true"
                     animate={{
@@ -465,7 +465,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                 className="w-3.5 h-3.5"
                                 aria-hidden="true"
                               />
-                              <span>Copy</span>
+                              <span>Copy Link</span>
                             </>
                           )}
                         </button>
