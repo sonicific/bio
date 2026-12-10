@@ -1,9 +1,12 @@
-import React from 'react';
-import type { Metadata } from 'next';
-import { headers } from 'next/headers';
-import { MintifyHubClient } from '@/components/MintifyHubClient';
-import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
-import { buildShopJsonLd, buildShopMetadata } from '@/lib/shop-seo';
+import { MintifyHubClient } from "@/components/MintifyHubClient";
+import {
+  fetchShopDataFromSheet,
+  resolveShopIdentifier,
+} from "@/lib/google-sheets";
+import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 interface HomePageProps {
   searchParams: Promise<{
@@ -17,14 +20,25 @@ function firstParam(val?: string | string[]): string | undefined {
   return Array.isArray(val) ? val[0] : val;
 }
 
-async function loadHomeShopContext(searchParams: HomePageProps['searchParams']) {
+async function extractLegacyId(
+  searchParams: HomePageProps["searchParams"],
+): Promise<string | null> {
   const resolvedParams = await searchParams;
-  const rawId =
+  const raw =
     firstParam(resolvedParams.id) ||
     firstParam(resolvedParams.gid) ||
     firstParam(resolvedParams.shop);
+  const trimmed = raw?.trim();
+  return trimmed ? trimmed : null;
+}
+
+async function loadHomeShopContext(
+  searchParams: HomePageProps["searchParams"],
+) {
+  const rawId = await extractLegacyId(searchParams);
   const reqHeaders = await headers();
-  const hostHeader = reqHeaders.get('x-forwarded-host') || reqHeaders.get('host');
+  const hostHeader =
+    reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
 
   const identifier = resolveShopIdentifier({
     idParam: rawId,
@@ -32,18 +46,24 @@ async function loadHomeShopContext(searchParams: HomePageProps['searchParams']) 
   });
 
   const shopData = await fetchShopDataFromSheet(identifier);
-  const canonicalPath =
-    rawId && rawId.trim() ? `/?id=${encodeURIComponent(rawId.trim())}` : '/';
+  const canonicalPath = rawId ? `/${encodeURIComponent(rawId)}` : "/";
 
-  return { shopData, canonicalPath };
+  return { shopData, canonicalPath, rawId };
 }
 
-export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: HomePageProps): Promise<Metadata> {
   const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
   return buildShopMetadata(shopData, canonicalPath);
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
+  const rawId = await extractLegacyId(searchParams);
+  if (rawId) {
+    redirect(`/${encodeURIComponent(rawId)}`);
+  }
+
   const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
   const safeJsonLd = buildShopJsonLd(shopData, canonicalPath);
 

@@ -22,13 +22,12 @@ export function ShoppingGuideCard() {
           id="shopping-guide-heading"
           className="font-headline text-[16px] leading-[22px] font-semibold text-shadow-title text-light-on-surface dark:text-[#F2F8F5]"
         >
-          Enjoy a Better Shopping Experience
+          Ready to Shop?
         </h2>
       </div>
 
       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE] leading-relaxed">
-        Coming from TikTok? Open your favorite store in your browser for a
-        smoother shopping experience.
+        Found something you love? Shop directly in Chrome or Safari.
       </p>
 
       <div
@@ -50,10 +49,12 @@ export function ShoppingGuideCard() {
       </div>
 
       <ol className="rounded-md px-3.5 py-3 bg-[#047857]/[0.07] dark:bg-[#10B981]/[0.10] border border-[#047857]/12 dark:border-[#34D399]/18 flex flex-col gap-1.5 font-body text-body-sm text-light-on-surface dark:text-[#E5F2EC]">
-        <li>1. Tap Copy Link on your favorite store.</li>
-        <li>2. Paste it into your preferred browser.</li>
-        <li>3. Explore, shop, and enjoy!</li>
+        <li>1. Tap Copy Link.</li>
+        <li>2. Paste into Chrome or Safari.</li>
+        <li>3. Start shopping!</li>
       </ol>
+
+      <strong>Explore Our Stores ↓</strong>
     </motion.section>
   );
 }

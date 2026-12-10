@@ -1,35 +1,59 @@
-import React from 'react';
-import type { Metadata } from 'next';
-import { MintifyHubClient } from '@/components/MintifyHubClient';
-import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
-import { buildShopJsonLd, buildShopMetadata } from '@/lib/shop-seo';
+import { MintifyHubClient } from "@/components/MintifyHubClient";
+import {
+  fetchShopDataFromSheet,
+  resolveShopIdentifier,
+} from "@/lib/google-sheets";
+import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
 interface ShopRoutePageProps {
   params: Promise<{ shop: string }>;
 }
 
-async function loadShopByParam(params: Promise<{ shop: string }>) {
-  const { shop } = await params;
-  let decodedShop = shop || '';
+const IGNORED_ASSET_REGEX =
+  /^\.|^favicon\.ico$|\.(?:ico|png|jpe?g|gif|webp|avif|svg|css|js|mjs|map|json|xml|txt|woff2?|ttf|eot)$/i;
+
+function decodeShopSegment(rawShop: string): string {
+  let decoded = rawShop || "";
   try {
-    decodedShop = decodeURIComponent(decodedShop);
+    decoded = decodeURIComponent(decoded);
   } catch {
     // Keep raw segment if percent-encoding is malformed
   }
+  return decoded.trim();
+}
+
+async function loadShopByParam(params: Promise<{ shop: string }>) {
+  const { shop } = await params;
+  const decodedShop = decodeShopSegment(shop);
+
+  if (!decodedShop || IGNORED_ASSET_REGEX.test(decodedShop)) {
+    notFound();
+  }
+
   const identifier = resolveShopIdentifier({ idParam: decodedShop });
   return fetchShopDataFromSheet(identifier);
 }
 
-export async function generateMetadata({ params }: ShopRoutePageProps): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: ShopRoutePageProps): Promise<Metadata> {
   const { shop } = await params;
   const shopData = await loadShopByParam(params);
-  return buildShopMetadata(shopData, `/${encodeURIComponent(shop)}`);
+  return buildShopMetadata(
+    shopData,
+    `/${encodeURIComponent(decodeShopSegment(shop))}`,
+  );
 }
 
 export default async function ShopPage({ params }: ShopRoutePageProps) {
   const { shop } = await params;
   const shopData = await loadShopByParam(params);
-  const safeJsonLd = buildShopJsonLd(shopData, `/${encodeURIComponent(shop)}`);
+  const safeJsonLd = buildShopJsonLd(
+    shopData,
+    `/${encodeURIComponent(decodeShopSegment(shop))}`,
+  );
 
   return (
     <>

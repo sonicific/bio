@@ -5,7 +5,7 @@ import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
 import { QrCodeModal } from "@/components/QrCodeModal";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
 import { ChannelLinkItem, ShopData } from "@/lib/mintify-data";
-import { Check, Copy } from "lucide-react";
+import { ArrowDown, Check, Copy } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Image from "next/image";
 import { useRef, useState, useSyncExternalStore } from "react";
@@ -296,10 +296,71 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             <ShoppingGuideCard />
 
             {/* Store Web Links Stack from Sheet */}
-            <section aria-labelledby="store-links-heading">
-              <h2 id="store-links-heading" className="sr-only">
-                {profile.name} Official Store Links
-              </h2>
+            <section
+              aria-labelledby="store-links-heading"
+              className="flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-center py-0.5">
+                <h2
+                  id="store-links-heading"
+                  className="inline-flex items-center font-headline text-[14px] leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
+                >
+                  <span className="sr-only">Explore Our Stores</span>
+                  <motion.span
+                    aria-hidden="true"
+                    animate={{
+                      opacity: [0.84, 1, 0.84],
+                      scale: [0.985, 1.03, 0.985],
+                    }}
+                    transition={{
+                      duration: 2.13,
+                      repeat: Infinity,
+                      ease: "easeInOut",
+                    }}
+                    className="inline-flex items-center"
+                  >
+                    {Array.from("Explore Our Stores").map((char, charIdx) =>
+                      char === " " ? (
+                        <span
+                          key={`space-${charIdx}`}
+                          className="inline-block w-[0.32em]"
+                        />
+                      ) : (
+                        <motion.span
+                          key={`${char}-${charIdx}`}
+                          animate={{ y: [0, -4.5, 0], scale: [1, 1.1, 1] }}
+                          transition={{
+                            duration: 0.48,
+                            delay: charIdx * 0.045,
+                            repeat: Infinity,
+                            repeatDelay: 1.65,
+                            ease: "easeInOut",
+                          }}
+                          className="inline-block"
+                        >
+                          {char}
+                        </motion.span>
+                      ),
+                    )}
+                    <motion.span
+                      animate={{ y: [0, -4.5, 1.5, 0], scale: [1, 1.18, 1] }}
+                      transition={{
+                        duration: 0.56,
+                        delay: 18 * 0.045,
+                        repeat: Infinity,
+                        repeatDelay: 1.57,
+                        ease: "easeInOut",
+                      }}
+                      className="inline-flex items-center ml-1.5"
+                    >
+                      <ArrowDown
+                        className="w-3.5 h-3.5 text-accent"
+                        strokeWidth={2.4}
+                      />
+                    </motion.span>
+                  </motion.span>
+                </h2>
+              </div>
               <ul className="flex flex-col gap-3">
                 {channels.map((channel, index) => {
                   const isCopied = copiedId === channel.id;
@@ -340,7 +401,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                               <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
                                 {channel.title}
                               </h3>
-                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty mt-1">
                                 {channel.subtitle}
                               </p>
                             </div>
@@ -371,7 +432,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                   {channel.displayDomain}
                                 </p>
                               )}
-                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate mt-0.5">
+                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty mt-1">
                                 {channel.subtitle}
                               </p>
                             </div>
@@ -404,7 +465,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                 className="w-3.5 h-3.5"
                                 aria-hidden="true"
                               />
-                              <span>Copy Link</span>
+                              <span>Copy</span>
                             </>
                           )}
                         </button>
