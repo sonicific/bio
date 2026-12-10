@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
+import { flushPostHogLogs, getPostHogLogger, SeverityNumber } from '@/lib/posthog-logger';
 
 export async function GET(req: NextRequest) {
   const idParam =
@@ -14,7 +15,22 @@ export async function GET(req: NextRequest) {
     hostHeader,
   });
 
+  const startedAt = Date.now();
   const shopData = await fetchShopDataFromSheet(identifier);
+
+  getPostHogLogger()?.emit({
+    body: 'Shop data fetched from sheet',
+    severityNumber: SeverityNumber.INFO,
+    attributes: {
+      endpoint: '/api/shop',
+      duration_ms: Date.now() - startedAt,
+      shop_domain: shopData.profile.domain,
+      shop_tab: shopData.profile.tabName,
+      shop_source: shopData.source,
+      link_count: shopData.channels.length,
+    },
+  });
+  after(flushPostHogLogs);
 
   return NextResponse.json(shopData, {
     headers: {

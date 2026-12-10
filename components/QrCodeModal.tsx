@@ -2,6 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import {
+  ANALYTICS_EVENTS,
+  type ShopAnalyticsContext,
+  copyTextToClipboard,
+  trackShopEvent,
+} from '@/lib/analytics';
 import { X, Copy, Check, Download } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 
@@ -10,6 +16,7 @@ interface QrCodeModalProps {
   shopName: string;
   shopDomain: string;
   shopUrl: string;
+  shopContext: ShopAnalyticsContext;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -19,6 +26,7 @@ export function QrCodeModal({
   shopName,
   shopDomain,
   shopUrl,
+  shopContext,
   onClose,
   onNotify,
 }: QrCodeModalProps) {
@@ -64,12 +72,16 @@ export function QrCodeModal({
   }, [open, onClose]);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(targetUrl);
+    const copyRes = await copyTextToClipboard(targetUrl);
+    if (copyRes.ok) {
+      trackShopEvent(ANALYTICS_EVENTS.QR_LINK_COPIED, shopContext, {
+        copy_method: copyRes.method,
+        copied_url: targetUrl,
+      });
       setCopied(true);
       onNotify('Profile link copied to clipboard');
       setTimeout(() => setCopied(false), 1600);
-    } catch {
+    } else {
       onNotify(`Share URL: ${targetUrl}`);
     }
   };
@@ -83,6 +95,9 @@ export function QrCodeModal({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    trackShopEvent(ANALYTICS_EVENTS.QR_DOWNLOADED, shopContext, {
+      file_name: `${safeSlug || 'store'}-qr.png`,
+    });
     onNotify('QR code saved as PNG');
   };
 

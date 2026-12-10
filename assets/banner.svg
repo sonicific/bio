@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="400" viewBox="0 0 1280 400" role="img" aria-labelledby="bannerTitle bannerDesc">
-  <title id="bannerTitle">Mintify Store — Curated Store Hub</title>
-  <desc id="bannerDesc">Mintify Store banner: a Liquid Glass link-in-bio hub powered by Google Sheets, built with Next.js and Tailwind CSS.</desc>
+  <title id="bannerTitle">Bio Store — Curated Store Hub</title>
+  <desc id="bannerDesc">Bio Store banner: a Liquid Glass link-in-bio hub powered by Google Sheets, built with Next.js and Tailwind CSS.</desc>
 
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
@@ -84,7 +84,7 @@
   </g>
 
   <!-- Headline -->
-  <text x="80" y="212" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5" fill="url(#title)">Mintify Store</text>
+  <text x="80" y="212" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5" fill="url(#title)">Bio Store</text>
   <text x="80" y="252" font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="400" fill="#A9C4B7">Curated store links, wrapped in a Liquid Glass bio hub.</text>
 
   <!-- Pill badges -->

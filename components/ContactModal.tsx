@@ -3,11 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import { X, Send, Copy, Check, Mail, CheckCircle2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import {
+  ANALYTICS_EVENTS,
+  type ShopAnalyticsContext,
+  copyTextToClipboard,
+  trackShopEvent,
+} from '@/lib/analytics';
 
 interface ContactModalProps {
   open: boolean;
   shopName: string;
   shopEmail: string;
+  shopContext: ShopAnalyticsContext;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -23,6 +30,7 @@ export function ContactModal({
   open,
   shopName,
   shopEmail,
+  shopContext,
   onClose,
   onNotify,
 }: ContactModalProps) {
@@ -50,12 +58,15 @@ export function ContactModal({
   };
 
   const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(shopEmail);
+    const copyRes = await copyTextToClipboard(shopEmail);
+    if (copyRes.ok) {
+      trackShopEvent(ANALYTICS_EVENTS.CONTACT_EMAIL_COPIED, shopContext, {
+        copy_method: copyRes.method,
+      });
       setCopiedEmail(true);
       onNotify(`Copied ${shopEmail}`);
       setTimeout(() => setCopiedEmail(false), 1600);
-    } catch {
+    } else {
       onNotify(shopEmail);
     }
   };
@@ -69,22 +80,43 @@ export function ContactModal({
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, topic, message }),
+        body: JSON.stringify({
+          name,
+          email,
+          topic,
+          message,
+          shopDomain: shopContext.shop_domain,
+          shopTab: shopContext.shop_tab,
+        }),
       });
       const data = await res.json();
 
       if (!res.ok) {
+        trackShopEvent(ANALYTICS_EVENTS.CONTACT_FAILED, shopContext, {
+          topic,
+          reason: 'validation_error',
+          status: res.status,
+        });
         setErrorMsg(data.error || 'Please check your details and try again.');
         setSubmitting(false);
         return;
       }
 
+      trackShopEvent(ANALYTICS_EVENTS.CONTACT_SUBMITTED, shopContext, {
+        topic,
+        reference_id: data.referenceId,
+        message_length: message.length,
+      });
       setReferenceId(data.referenceId || 'MS-INQUIRY');
       onNotify('Inquiry sent — we will reply shortly');
       setName('');
       setEmail('');
       setMessage('');
     } catch {
+      trackShopEvent(ANALYTICS_EVENTS.CONTACT_FAILED, shopContext, {
+        topic,
+        reason: 'network_error',
+      });
       setErrorMsg(`Network error. Please email ${shopEmail} directly.`);
     } finally {
       setSubmitting(false);

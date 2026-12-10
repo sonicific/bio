@@ -4,11 +4,26 @@ import { ContactModal } from "@/components/ContactModal";
 import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
 import { QrCodeModal } from "@/components/QrCodeModal";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
+import {
+  ANALYTICS_EVENTS,
+  buildShopContext,
+  copyTextToClipboard,
+  registerShopSessionContext,
+  trackLinkClicked,
+  trackLinkCopied,
+  trackLinkCopyFailed,
+  trackShopEngaged,
+  trackShopEvent,
+  trackShopSessionSummary,
+  trackShopViewed,
+} from "@/lib/analytics";
 import { ChannelLinkItem, ShopData } from "@/lib/mintify-data";
 import { ArrowDown, Check, Copy } from "lucide-react";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import Image from "next/image";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+let lastTrackedShopVisit: { key: string; at: number } | null = null;
 
 function subscribeTheme(callback: () => void) {
   const observer = new MutationObserver(callback);
@@ -113,6 +128,110 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const shopCtx = useMemo(() => buildShopContext(shopData), [shopData]);
+  const visitStartRef = useRef<number>(0);
+  const copiesInVisitRef = useRef(0);
+  const clicksInVisitRef = useRef(0);
+  const engagedRef = useRef(false);
+  const maxScrollDepthRef = useRef(0);
+  const summarySentRef = useRef(false);
+
+  const getElapsedMs = () =>
+    visitStartRef.current > 0 ? Math.max(0, Date.now() - visitStartRef.current) : 0;
+
+  const markEngaged = (trigger: "dwell_5s" | "scroll" | "interaction") => {
+    if (engagedRef.current) return;
+    engagedRef.current = true;
+    trackShopEngaged(shopCtx, trigger, getElapsedMs());
+  };
+
+  useEffect(() => {
+    visitStartRef.current = Date.now();
+    copiesInVisitRef.current = 0;
+    clicksInVisitRef.current = 0;
+    engagedRef.current = false;
+    maxScrollDepthRef.current = 0;
+    summarySentRef.current = false;
+
+    registerShopSessionContext(shopCtx);
+
+    const pathname =
+      typeof window !== "undefined" ? window.location.pathname : "/";
+    const visitKey = `${shopCtx.shop_id}::${pathname}`;
+    const now = Date.now();
+    if (
+      !lastTrackedShopVisit ||
+      lastTrackedShopVisit.key !== visitKey ||
+      now - lastTrackedShopVisit.at > 2000
+    ) {
+      lastTrackedShopVisit = { key: visitKey, at: now };
+      const initialTheme = document.documentElement.classList.contains("dark")
+        ? "dark"
+        : "light";
+      trackShopViewed(shopCtx, initialTheme);
+    }
+
+    const dwellTimer = setTimeout(() => {
+      if (document.visibilityState === "visible") {
+        markEngaged("dwell_5s");
+      }
+    }, 5000);
+
+    const handleScroll = () => {
+      const docEl = document.documentElement;
+      const scrollable = Math.max(1, docEl.scrollHeight - window.innerHeight);
+      const pct = Math.min(
+        100,
+        Math.max(0, Math.round((window.scrollY / scrollable) * 100)),
+      );
+      if (pct > maxScrollDepthRef.current) {
+        maxScrollDepthRef.current = pct;
+      }
+      if (pct >= 35) {
+        markEngaged("scroll");
+      }
+    };
+
+    const sendSummaryOnce = () => {
+      if (summarySentRef.current) return;
+      summarySentRef.current = true;
+      const timeSpentSeconds = Math.max(
+        0,
+        Math.round((Date.now() - visitStartRef.current) / 1000),
+      );
+      trackShopSessionSummary(shopCtx, {
+        timeSpentSeconds,
+        linksCopiedCount: copiesInVisitRef.current,
+        linksClickedCount: clicksInVisitRef.current,
+        didCopyLink: copiesInVisitRef.current > 0,
+        didClickLink: clicksInVisitRef.current > 0,
+        didInteract:
+          engagedRef.current ||
+          copiesInVisitRef.current > 0 ||
+          clicksInVisitRef.current > 0,
+        maxScrollDepthPct: maxScrollDepthRef.current,
+      });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        sendSummaryOnce();
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    window.addEventListener("pagehide", sendSummaryOnce);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      clearTimeout(dwellTimer);
+      window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("pagehide", sendSummaryOnce);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shopCtx]);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -124,6 +243,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const handleToggleTheme = () => {
     const nextDark = !isDark;
     document.documentElement.classList.toggle("dark", nextDark);
+    markEngaged("interaction");
+    trackShopEvent(ANALYTICS_EVENTS.THEME_TOGGLED, shopCtx, {
+      theme: nextDark ? "dark" : "light",
+    });
     try {
       localStorage.setItem("yourlink-theme", nextDark ? "dark" : "light");
     } catch {
@@ -132,6 +255,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   };
 
   const handleShare = async () => {
+    markEngaged("interaction");
     const shareUrl =
       typeof window !== "undefined" && window.location.hostname !== "localhost"
         ? window.location.href
@@ -144,6 +268,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           text: `${profile.name} — ${profile.tagline}`,
           url: shareUrl,
         });
+        trackShopEvent(ANALYTICS_EVENTS.PROFILE_SHARED, shopCtx, {
+          method: "native_share",
+          share_url: shareUrl,
+        });
         setJustShared(true);
         setTimeout(() => setJustShared(false), 1600);
         return;
@@ -152,37 +280,65 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
       }
     }
 
-    try {
-      await navigator.clipboard.writeText(shareUrl);
+    const copyRes = await copyTextToClipboard(shareUrl);
+    if (copyRes.ok) {
+      trackShopEvent(ANALYTICS_EVENTS.PROFILE_SHARED, shopCtx, {
+        method: "clipboard",
+        copy_method: copyRes.method,
+        share_url: shareUrl,
+      });
       setJustShared(true);
       showToast("Profile link copied to clipboard");
       setTimeout(() => setJustShared(false), 1600);
-    } catch {
+    } else {
+      trackShopEvent(ANALYTICS_EVENTS.PROFILE_SHARED, shopCtx, {
+        method: "fallback_toast",
+        share_url: shareUrl,
+      });
       showToast(`Share URL: ${profile.fullUrl}`);
     }
   };
 
   const handleCopyDomain = async () => {
-    try {
-      await navigator.clipboard.writeText(profile.fullUrl);
+    markEngaged("interaction");
+    const copyRes = await copyTextToClipboard(profile.fullUrl);
+    trackShopEvent(ANALYTICS_EVENTS.PROFILE_DOMAIN_COPIED, shopCtx, {
+      domain: profile.domain,
+      copy_method: copyRes.method,
+      copy_success: copyRes.ok,
+    });
+    if (copyRes.ok) {
       showToast(`Copied ${profile.fullUrl}`);
-    } catch {
+    } else {
       showToast(profile.fullUrl);
     }
   };
 
-  const handleCopyChannelUrl = async (channel: ChannelLinkItem) => {
+  const handleCopyChannelUrl = async (
+    channel: ChannelLinkItem,
+    position: number,
+  ) => {
+    markEngaged("interaction");
     const textToCopy = channel.href.startsWith("mailto:")
       ? channel.href.slice(7)
       : channel.href;
     const label = channel.displayDomain || channel.title;
-    try {
-      await navigator.clipboard.writeText(textToCopy);
+    const copyRes = await copyTextToClipboard(textToCopy);
+
+    if (copyRes.ok) {
+      copiesInVisitRef.current += 1;
+      trackLinkCopied(shopCtx, channel, position, {
+        copyMethod: copyRes.method,
+        timeToActionMs: getElapsedMs(),
+        isFirstCopyInVisit: copiesInVisitRef.current === 1,
+        copiesInVisit: copiesInVisitRef.current,
+      });
       setCopiedId(channel.id);
       showToast(`Copied ${label} — paste in Chrome or Safari`);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
-    } catch {
+    } else {
+      trackLinkCopyFailed(shopCtx, channel, position);
       showToast(textToCopy);
     }
   };
@@ -232,7 +388,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             domain={profile.domain}
             isDark={isDark}
             onToggleTheme={handleToggleTheme}
-            onOpenQr={() => setQrOpen(true)}
+            onOpenQr={() => {
+              markEngaged("interaction");
+              trackShopEvent(ANALYTICS_EVENTS.QR_OPENED, shopCtx);
+              setQrOpen(true);
+            }}
             onShare={handleShare}
             onCopyDomain={handleCopyDomain}
             justShared={justShared}
@@ -276,6 +436,14 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                     href={profile.fullUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      markEngaged("interaction");
+                      trackShopEvent(
+                        ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED,
+                        shopCtx,
+                        { destination_url: profile.fullUrl },
+                      );
+                    }}
                     className="group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
                   >
                     <h1
@@ -399,7 +567,18 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                               {channel.actionType === "contact" ? (
                                 <button
                                   type="button"
-                                  onClick={() => setContactOpen(true)}
+                                  onClick={() => {
+                                    markEngaged("interaction");
+                                    trackShopEvent(
+                                      ANALYTICS_EVENTS.CONTACT_OPENED,
+                                      shopCtx,
+                                      {
+                                        channel_id: channel.id,
+                                        link_position: index + 1,
+                                      },
+                                    );
+                                    setContactOpen(true);
+                                  }}
                                   className="text-left max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm cursor-pointer"
                                 >
                                   {channel.title}
@@ -409,6 +588,21 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                   href={channel.href}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => {
+                                    markEngaged("interaction");
+                                    clicksInVisitRef.current += 1;
+                                    trackLinkClicked(
+                                      shopCtx,
+                                      channel,
+                                      index + 1,
+                                      {
+                                        timeToActionMs: getElapsedMs(),
+                                        isFirstClickInVisit:
+                                          clicksInVisitRef.current === 1,
+                                        clicksInVisit: clicksInVisitRef.current,
+                                      },
+                                    );
+                                  }}
                                   className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
                                 >
                                   {channel.title}
@@ -425,7 +619,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           {/* Top-Aligned Copy link Button */}
                           <button
                             type="button"
-                            onClick={() => handleCopyChannelUrl(channel)}
+                            onClick={() =>
+                              handleCopyChannelUrl(channel, index + 1)
+                            }
                             aria-label={`Copy link for ${channel.title}`}
                             title={`Copy ${channel.displayDomain || channel.href}`}
                             className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
@@ -495,6 +691,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           shopName={profile.name}
           shopDomain={profile.domain}
           shopUrl={profile.fullUrl}
+          shopContext={shopCtx}
           onClose={() => setQrOpen(false)}
           onNotify={showToast}
         />
@@ -502,6 +699,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           open={contactOpen}
           shopName={profile.name}
           shopEmail={profile.email}
+          shopContext={shopCtx}
           onClose={() => setContactOpen(false)}
           onNotify={showToast}
         />

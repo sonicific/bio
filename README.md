@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./assets/banner.svg" alt="Mintify Store — Curated Store Hub banner" width="100%" />
+  <img src="./assets/banner.svg" alt="Bio Store — Curated Store Hub banner" width="100%" />
 </p>
 
-<h1 align="center">Mintify Store</h1>
+<h1 align="center">Bio Store</h1>
 
 <p align="center">
   <strong>A Liquid Glass link-in-bio hub for curated stores — powered by Google Sheets.</strong><br/>
@@ -91,18 +91,18 @@ The request flow is intentionally simple:
 
 ## 🧱 Tech Stack
 
-| Layer | Technology |
-| :--- | :--- |
-| **Framework** | [Next.js 15](https://nextjs.org) — App Router, React Server Components, ISR |
-| **UI runtime** | [React 19](https://react.dev) |
-| **Language** | [TypeScript 5.9](https://www.typescriptlang.org) — strict mode |
-| **Styling** | [Tailwind CSS 4](https://tailwindcss.com) + custom design tokens |
-| **Motion** | [Motion](https://motion.dev) — reduced-motion aware interactions |
-| **Icons** | [Lucide](https://lucide.dev) + 70+ hand-tuned brand SVGs |
-| **Content** | [Google Sheets](https://sheets.google.com) — public CSV export |
-| **QR** | [`qrcode`](https://www.npmjs.com/package/qrcode) — client-side generation |
-| **SEO** | Next.js Metadata API, JSON-LD, sitemap, robots |
-| **Tooling** | ESLint 9, PostCSS, `next/font` |
+| Layer          | Technology                                                                  |
+| :------------- | :-------------------------------------------------------------------------- |
+| **Framework**  | [Next.js 15](https://nextjs.org) — App Router, React Server Components, ISR |
+| **UI runtime** | [React 19](https://react.dev)                                               |
+| **Language**   | [TypeScript 5.9](https://www.typescriptlang.org) — strict mode              |
+| **Styling**    | [Tailwind CSS 4](https://tailwindcss.com) + custom design tokens            |
+| **Motion**     | [Motion](https://motion.dev) — reduced-motion aware interactions            |
+| **Icons**      | [Lucide](https://lucide.dev) + 70+ hand-tuned brand SVGs                    |
+| **Content**    | [Google Sheets](https://sheets.google.com) — public CSV export              |
+| **QR**         | [`qrcode`](https://www.npmjs.com/package/qrcode) — client-side generation   |
+| **SEO**        | Next.js Metadata API, JSON-LD, sitemap, robots                              |
+| **Tooling**    | ESLint 9, PostCSS, `next/font`                                              |
 
 <p align="center">
   <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
@@ -139,19 +139,19 @@ Open **http://localhost:3000** in your browser. The app works immediately with t
 
 Copy `.env.example` to `.env.local` and fill in the values you need.
 
-| Variable | Required | Default | Description |
-| :--- | :---: | :---: | :--- |
-| `APP_URL` | Recommended | `https://mintifystore.com` | Canonical site URL used for metadata, canonical links, sitemap, and share URLs. |
-| `GOOGLE_SHEET_URL` | One of URL / ID | — | Full URL of a shared Google Sheet (`Anyone with the link → Viewer`). |
-| `GOOGLE_SHEET_ID` | One of URL / ID | — | Spreadsheet ID, if you prefer not to paste the full URL. |
-| `SHEET_CACHE_SECONDS` | No | `60` | ISR/cache duration for sheet reads. Accepts `0`–`86400`. |
-| `GEMINI_API_KEY` | Optional | — | Reserved for AI Studio / Gemini capabilities; not required by current features. |
+| Variable              |    Required     |          Default           | Description                                                                     |
+| :-------------------- | :-------------: | :------------------------: | :------------------------------------------------------------------------------ |
+| `APP_URL`             |   Recommended   | `https://mintifystore.com` | Canonical site URL used for metadata, canonical links, sitemap, and share URLs. |
+| `GOOGLE_SHEET_URL`    | One of URL / ID |             —              | Full URL of a shared Google Sheet (`Anyone with the link → Viewer`).            |
+| `GOOGLE_SHEET_ID`     | One of URL / ID |             —              | Spreadsheet ID, if you prefer not to paste the full URL.                        |
+| `SHEET_CACHE_SECONDS` |       No        |            `60`            | ISR/cache duration for sheet reads. Accepts `0`–`86400`.                        |
+| `GEMINI_API_KEY`      |    Optional     |             —              | Reserved for AI Studio / Gemini capabilities; not required by current features. |
 
 > **Note:** Only one of `GOOGLE_SHEET_URL` or `GOOGLE_SHEET_ID` is needed. If neither is set, the app falls back to the bundled sample CSV and then to built-in demo data.
 
 ## 📄 Google Sheet Format
 
-Create one **tab per shop**. The tab name becomes the shop's domain and display name (e.g. a tab named `mintifystore.com` renders **Mintify Store**).
+Create one **tab per shop**. The tab name becomes the shop's domain and display name (e.g. a tab named `mintifystore.com` renders **Bio Store**).
 
 **Row 1** is the shop description (used as the profile bio and part of the SEO description). A header row is optional but recommended.
 
@@ -161,15 +161,15 @@ URL,Description,Category,Title
 https://espressocraft.site,Home espresso tools & barista gear,coffee,EspressoCraft
 https://crochetaura.site,Cozy crochet kits & handmade crafts,craft,CrochetAura
 https://flexloop.fit,Compact fitness gear for small spaces,fitness,FlexLoop
-hello@mintifystore.com,Partnerships & inquiries,email,Contact Mintify
+hello@mintifystore.com,Partnerships & inquiries,email,Contact Bio
 ```
 
-| Column | Purpose | Example |
-| :--- | :--- | :--- |
-| **A — URL** | Store link or email address | `https://espressocraft.site` |
+| Column              | Purpose                              | Example                              |
+| :------------------ | :----------------------------------- | :----------------------------------- |
+| **A — URL**         | Store link or email address          | `https://espressocraft.site`         |
 | **B — Description** | Short subtitle shown under the title | `Home espresso tools & barista gear` |
-| **C — Category** | Icon enum (optional) | `coffee`, `craft`, `fitness` |
-| **D — Title** | Custom display title (optional) | `EspressoCraft` |
+| **C — Category**    | Icon enum (optional)                 | `coffee`, `craft`, `fitness`         |
+| **D — Title**       | Custom display title (optional)      | `EspressoCraft`                      |
 
 **Good to know:**
 
@@ -194,13 +194,13 @@ hello@mintifystore.com,Partnerships & inquiries,email,Contact Mintify
 
 ## 🌐 Routes and Multi-Shop
 
-| Route / Signal | Resolves to |
-| :--- | :--- |
-| `/` | First tab of the spreadsheet (`gid=0`), or the tab matching the incoming host |
-| `/?id=mintifystore.com` | Tab by sheet name |
-| `/?gid=1847291042` | Tab by numeric Google Sheets `gid` |
-| `/espressocraft.site` | Clean slug route → tab of the same name |
-| `https://shop.example.com` | Host-based routing → tab named `shop.example.com` |
+| Route / Signal             | Resolves to                                                                   |
+| :------------------------- | :---------------------------------------------------------------------------- |
+| `/`                        | First tab of the spreadsheet (`gid=0`), or the tab matching the incoming host |
+| `/?id=mintifystore.com`    | Tab by sheet name                                                             |
+| `/?gid=1847291042`         | Tab by numeric Google Sheets `gid`                                            |
+| `/espressocraft.site`      | Clean slug route → tab of the same name                                       |
+| `https://shop.example.com` | Host-based routing → tab named `shop.example.com`                             |
 
 Platform hosts (`localhost`, `*.vercel.app`, `*.run.app`, `*.netlify.app`) are ignored for host routing, so previews keep working while production domains map to their own tabs.
 
@@ -208,12 +208,12 @@ Platform hosts (`localhost`, `*.vercel.app`, `*.run.app`, `*.netlify.app`) are i
 
 The interface is built on a Material-inspired token set with a mint/emerald identity.
 
-| Token | Light | Dark |
-| :--- | :--- | :--- |
-| **Accent** | ![#10B981](https://img.shields.io/badge/-10B981-10B981?style=flat-square) `#10B981` | ![#34D399](https://img.shields.io/badge/-34D399-34D399?style=flat-square) `#34D399` |
+| Token       | Light                                                                               | Dark                                                                                |
+| :---------- | :---------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| **Accent**  | ![#10B981](https://img.shields.io/badge/-10B981-10B981?style=flat-square) `#10B981` | ![#34D399](https://img.shields.io/badge/-34D399-34D399?style=flat-square) `#34D399` |
 | **Primary** | ![#005D42](https://img.shields.io/badge/-005D42-005D42?style=flat-square) `#005D42` | ![#7BD8B1](https://img.shields.io/badge/-7BD8B1-7BD8B1?style=flat-square) `#7BD8B1` |
 | **Surface** | ![#F6FBF5](https://img.shields.io/badge/-F6FBF5-F6FBF5?style=flat-square) `#F6FBF5` | ![#070D0B](https://img.shields.io/badge/-070D0B-070D0B?style=flat-square) `#070D0B` |
-| **Text** | ![#181D1A](https://img.shields.io/badge/-181D1A-181D1A?style=flat-square) `#181D1A` | ![#DFE4DF](https://img.shields.io/badge/-DFE4DF-DFE4DF?style=flat-square) `#DFE4DF` |
+| **Text**    | ![#181D1A](https://img.shields.io/badge/-181D1A-181D1A?style=flat-square) `#181D1A` | ![#DFE4DF](https://img.shields.io/badge/-DFE4DF-DFE4DF?style=flat-square) `#DFE4DF` |
 
 Typography: **Outfit** for display/headlines, **Hanken Grotesk** for body copy, **Red Hat Mono** for metadata. All fonts are loaded with `next/font` for zero layout shift.
 
@@ -230,7 +230,7 @@ curl "http://localhost:3000/api/shop?id=mintifystore.com"
 ```json
 {
   "profile": {
-    "name": "Mintify Store",
+    "name": "Bio Store",
     "domain": "mintifystore.com",
     "fullUrl": "https://mintifystore.com"
   },
@@ -261,7 +261,7 @@ curl -X POST "http://localhost:3000/api/contact" \
     "name": "Ada Lovelace",
     "email": "ada@example.com",
     "topic": "Brand Partnership",
-    "message": "Hello Mintify team, we would love to collaborate on a product launch."
+    "message": "Hello Bio team, we would love to collaborate on a product launch."
   }'
 ```
 
@@ -336,13 +336,13 @@ npm start
 
 ## 🧪 Scripts
 
-| Command | Description |
-| :--- | :--- |
-| `npm run dev` | Start the development server on `localhost:3000` |
-| `npm run build` | Create an optimized production build |
-| `npm start` | Serve the production build |
-| `npm run lint` | Run ESLint across the project |
-| `npm run clean` | Clean Next.js build artifacts |
+| Command         | Description                                      |
+| :-------------- | :----------------------------------------------- |
+| `npm run dev`   | Start the development server on `localhost:3000` |
+| `npm run build` | Create an optimized production build             |
+| `npm start`     | Serve the production build                       |
+| `npm run lint`  | Run ESLint across the project                    |
+| `npm run clean` | Clean Next.js build artifacts                    |
 
 ## 🤝 Contributing
 
@@ -364,7 +364,7 @@ If you're unsure where to start, open an issue — good first issues are tagged 
 
 ## 📝 License
 
-© 2026 Mintify Store. All rights reserved.
+© 2026 Bio Store. All rights reserved.
 
 This repository does not currently include an open-source license. For licensing or partnership questions, contact [hello@mintifystore.com](mailto:hello@mintifystore.com).
 

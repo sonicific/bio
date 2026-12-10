@@ -33,11 +33,11 @@ export const metadata: Metadata = {
     email: false,
     address: false,
   },
-  title: "Mintify Store – Curated Store Links & Official Deals",
+  title: "Bio Store – Curated Store Links & Official Deals",
   description:
-    "Explore Mintify Store for curated official online stores, product reviews, and exclusive deals. Copy and open your favorite store safely in your browser.",
+    "Explore Bio Store for curated official online stores, product reviews, and exclusive deals. Copy and open your favorite store safely in your browser.",
   keywords: [
-    "Mintify Store",
+    "Bio Store",
     "Curated Online Stores",
     "Official Store Links",
     "Affiliate Marketing",
@@ -45,9 +45,9 @@ export const metadata: Metadata = {
     "Product Unboxings",
     "mintifystore.com",
   ],
-  authors: [{ name: "Mintify Store", url: PROFILE.fullUrl }],
-  creator: "Mintify Store",
-  publisher: "Mintify Store",
+  authors: [{ name: "Bio Store", url: PROFILE.fullUrl }],
+  creator: "Bio Store",
+  publisher: "Bio Store",
   alternates: {
     canonical: "/",
   },
@@ -63,27 +63,27 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "Mintify Store — Affiliate, MMO & Dropship Hub",
+    title: "Bio Store — Affiliate, MMO & Dropship Hub",
     description:
-      "Explore Mintify Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
+      "Explore Bio Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
     type: "website",
     url: "/",
-    siteName: "Mintify Store",
+    siteName: "Bio Store",
     locale: "en_US",
     images: [
       {
         url: PROFILE.avatarUrl,
         width: 800,
         height: 800,
-        alt: "Mintify Store — Curated Affiliate, MMO & Dropship Hub",
+        alt: "Bio Store — Curated Affiliate, MMO & Dropship Hub",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Mintify Store — Affiliate, MMO & Dropship Hub",
+    title: "Bio Store — Affiliate, MMO & Dropship Hub",
     description:
-      "Explore Mintify Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
+      "Explore Bio Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
     images: [PROFILE.avatarUrl],
   },
 };
