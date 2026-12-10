@@ -27,8 +27,9 @@ export async function generateMetadata({ params }: ShopRoutePageProps): Promise<
 }
 
 export default async function ShopPage({ params }: ShopRoutePageProps) {
+  const { shop } = await params;
   const shopData = await loadShopByParam(params);
-  const safeJsonLd = buildShopJsonLd(shopData);
+  const safeJsonLd = buildShopJsonLd(shopData, `/${encodeURIComponent(shop)}`);
 
   return (
     <>

@@ -181,7 +181,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
 
           <main className="flex-1 flex flex-col gap-4">
             {/* Profile Identity Card */}
-            <section aria-label="Profile header">
+            <section aria-labelledby="profile-heading">
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -192,7 +192,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                   {!avatarError ? (
                     <Image
                       src={profile.avatarUrl}
-                      alt={profile.name}
+                      alt={`${profile.name} official logo`}
                       width={80}
                       height={80}
                       priority
@@ -215,7 +215,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                     rel="noopener noreferrer"
                     className="group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
                   >
-                    <h1 className="font-headline text-display-md-mobile sm:text-display-md bg-gradient-to-r from-light-primary via-light-primary-container to-accent dark:from-[#ECFFF7] dark:via-[#86E6BF] dark:to-[#34D399] bg-clip-text text-transparent truncate">
+                    <h1
+                      id="profile-heading"
+                      className="font-headline text-display-md-mobile sm:text-display-md text-shadow-shop bg-gradient-to-r from-light-primary via-light-primary-container to-accent dark:from-[#ECFFF7] dark:via-[#86E6BF] dark:to-[#34D399] bg-clip-text text-transparent truncate"
+                    >
                       {profile.name}
                     </h1>
                   </a>
@@ -226,98 +229,102 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
               </motion.div>
             </section>
 
-            {/* Chrome / Safari Shopping Experience Guide Card (replaces circular social icons row) */}
+            {/* Chrome / Safari Shopping Experience Guide Card */}
             <ShoppingGuideCard />
 
             {/* Store Web Links Stack from Sheet */}
-            <section className="flex flex-col gap-3" aria-label="Store links">
-              {channels.map((channel) => {
-                const isCopied = copiedId === channel.id;
+            <section aria-labelledby="store-links-heading">
+              <h2 id="store-links-heading" className="sr-only">
+                {profile.name} Official Store Links
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {channels.map((channel) => {
+                  const isCopied = copiedId === channel.id;
 
-                return (
-                  <div
-                    key={channel.id}
-                    className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] transition-all duration-150 ease-out flex items-center gap-2 pr-2.5"
-                  >
-                    {channel.actionType === 'contact' ? (
-                      <button
-                        type="button"
-                        onClick={() => setContactOpen(true)}
-                        className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
-                      >
-                        <div
-                          className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
-                            channel.icon
-                          )}`}
+                  return (
+                    <li key={channel.id}>
+                      <article className="liquid-glass-card group w-full rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] transition-all duration-150 ease-out flex items-start gap-2 pr-2.5">
+                        {channel.actionType === 'contact' ? (
+                          <button
+                            type="button"
+                            onClick={() => setContactOpen(true)}
+                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation cursor-pointer"
+                          >
+                            <div
+                              className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
+                                channel.icon
+                              )}`}
+                            >
+                              <ChannelBrandIcon icon={channel.icon} variant="card" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
+                                {channel.title}
+                              </h3>
+                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                                {channel.subtitle}
+                              </p>
+                            </div>
+                          </button>
+                        ) : (
+                          <a
+                            href={channel.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
+                          >
+                            <div
+                              className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
+                                channel.icon
+                              )}`}
+                            >
+                              <ChannelBrandIcon icon={channel.icon} variant="card" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
+                                {channel.title}
+                              </h3>
+                              {channel.displayDomain && (
+                                <p className="font-mono text-[11px] leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
+                                  {channel.displayDomain}
+                                </p>
+                              )}
+                              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate mt-0.5">
+                                {channel.subtitle}
+                              </p>
+                            </div>
+                          </a>
+                        )}
+
+                        {/* Top-Aligned Quick Copy Store Link Button */}
+                        <button
+                          type="button"
+                          onClick={() => handleCopyChannelUrl(channel)}
+                          aria-label={`Copy link for ${channel.title}`}
+                          title={`Copy ${channel.displayDomain || channel.href}`}
+                          className={`self-start mt-3 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[34px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                            isCopied
+                              ? 'bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]'
+                              : 'bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]'
+                          }`}
                         >
-                          <ChannelBrandIcon icon={channel.icon} variant="card" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
-                            {channel.title}
-                          </h3>
-                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
-                            {channel.subtitle}
-                          </p>
-                        </div>
-                      </button>
-                    ) : (
-                      <a
-                        href={channel.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 min-w-0 px-3.5 py-3.5 min-h-[76px] flex items-center gap-3.5 text-left active:scale-[0.99] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-l-lg touch-manipulation"
-                      >
-                        <div
-                          className={`shrink-0 w-12 h-12 rounded-md border flex items-center justify-center transition-colors duration-150 ${getChannelIconBoxClasses(
-                            channel.icon
-                          )}`}
-                        >
-                          <ChannelBrandIcon icon={channel.icon} variant="card" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <h3 className="font-body text-title-md text-light-on-surface dark:text-[#F2F8F5] truncate">
-                            {channel.title}
-                          </h3>
-                          {channel.displayDomain && (
-                            <p className="font-mono text-[11px] leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
-                              {channel.displayDomain}
-                            </p>
+                          {isCopied ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Copy</span>
+                            </>
                           )}
-                          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] truncate mt-0.5">
-                            {channel.subtitle}
-                          </p>
-                        </div>
-                      </a>
-                    )}
-
-                    {/* Quick Copy Store Link Button (pairs with Chrome/Safari guide Step 1) */}
-                    <button
-                      type="button"
-                      onClick={() => handleCopyChannelUrl(channel)}
-                      aria-label={`Copy link for ${channel.title}`}
-                      title={`Copy ${channel.displayDomain || channel.href}`}
-                      className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-3 min-h-[40px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
-                        isCopied
-                          ? 'bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]'
-                          : 'bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]'
-                      }`}
-                    >
-                      {isCopied ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Copy</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                );
-              })}
+                        </button>
+                      </article>
+                    </li>
+                  );
+                })}
+              </ul>
             </section>
           </main>
         </div>

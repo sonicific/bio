@@ -1,4 +1,4 @@
-import { ChannelPlatform } from "@/lib/channel-platforms";
+import { ChannelPlatform } from '@/lib/channel-platforms';
 
 export type ChannelIconType = ChannelPlatform;
 
@@ -30,7 +30,7 @@ export interface ChannelLinkItem {
   subtitle: string;
   displayDomain?: string;
   href: string;
-  actionType: "link" | "contact";
+  actionType: 'link' | 'contact';
   accentColor?: string;
 }
 
@@ -38,73 +38,73 @@ export interface ShopData {
   profile: ShopProfile;
   socials: SocialLinkItem[];
   channels: ChannelLinkItem[];
-  source: "google-sheet" | "attached-sheet" | "fallback";
+  source: 'google-sheet' | 'attached-sheet' | 'fallback';
 }
 
 export const DEFAULT_WALLPAPER_URL =
-  "https://lh3.googleusercontent.com/aida/ALJJyrAwca130XdvwCqedPfTIdRfT2rLG8bYjLJ8jCzrOFw28edA93vAeQBB15u07kcs1Cw3JJRKoALidNNR1nsQonSynsDBgJdVlB900rrMCVwi37kz3tC4zzPUPQCYLfGx6G6rbL5RWmdJ5-EH_p_3FlXDDLmvfxU9XHt26usK-CnpuWfx1FatIO4XdJVQMoRlmHZV-IdZLTFLcSdw56dx9W5-gFsWkjrzraB72jLHLptBj6UBDu2Rjoxq";
+  'https://lh3.googleusercontent.com/aida/ALJJyrAwca130XdvwCqedPfTIdRfT2rLG8bYjLJ8jCzrOFw28edA93vAeQBB15u07kcs1Cw3JJRKoALidNNR1nsQonSynsDBgJdVlB900rrMCVwi37kz3tC4zzPUPQCYLfGx6G6rbL5RWmdJ5-EH_p_3FlXDDLmvfxU9XHt26usK-CnpuWfx1FatIO4XdJVQMoRlmHZV-IdZLTFLcSdw56dx9W5-gFsWkjrzraB72jLHLptBj6UBDu2Rjoxq';
 
 export const DEFAULT_AVATAR_URL =
-  "https://lh3.googleusercontent.com/aida/ALJJyrDcvE8PqRHl5v1uad7dQITwbersGF26quJOmVoAXFdHOgfV5rPZDo0jDaLn82I_0Iaop3lsFXNYeTb5UnYILoof1r7-18qtUITyDgc5oOKSbCcFBEVzcWdE-UtAJWQbvKGJaqOH71C55erN51renno8_jzFRGHpMNE2NStWGyPnPDinBDuB6aSopNwAaUATvV0z6rhNY43A5aQ2ClRm8gvKNN3cvklbGoiUOOgBoupP26W9wjwkEs80Rk94";
+  'https://lh3.googleusercontent.com/aida/ALJJyrDcvE8PqRHl5v1uad7dQITwbersGF26quJOmVoAXFdHOgfV5rPZDo0jDaLn82I_0Iaop3lsFXNYeTb5UnYILoof1r7-18qtUITyDgc5oOKSbCcFBEVzcWdE-UtAJWQbvKGJaqOH71C55erN51renno8_jzFRGHpMNE2NStWGyPnPDinBDuB6aSopNwAaUATvV0z6rhNY43A5aQ2ClRm8gvKNN3cvklbGoiUOOgBoupP26W9wjwkEs80Rk94';
 
 export const PROFILE: ShopProfile = {
-  tabName: "mintifystore.com",
-  name: "Mintify Store",
-  domain: "mintifystore.com",
-  fullUrl: "https://mintifystore.com",
-  email: "hello@mintifystore.com",
-  tagline: "Curated Stores · Lifestyle · Essentials",
-  bio: "Discover our curated collection of specialty stores — home espresso tools, cozy crochet kits, compact fitness gear, ergonomic accessories, and bento meal-prep essentials.",
+  tabName: 'mintifystore.com',
+  name: 'Mintify Store',
+  domain: 'mintifystore.com',
+  fullUrl: 'https://mintifystore.com',
+  email: 'hello@mintifystore.com',
+  tagline: 'Curated Stores · Lifestyle · Essentials',
+  bio: 'Discover our curated collection of specialty stores — home espresso tools, cozy crochet kits, compact fitness gear, ergonomic accessories, and bento meal-prep essentials.',
   wallpaperUrl: DEFAULT_WALLPAPER_URL,
   avatarUrl: DEFAULT_AVATAR_URL,
 };
 
 export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
-  // {
-  //   id: 'sheet-store-0',
-  //   icon: ChannelPlatform.Coffee,
-  //   title: 'EspressoCraft',
-  //   subtitle: 'Home espresso tools & barista gear',
-  //   displayDomain: 'EspressoCraft.site',
-  //   href: 'https://espressocraft.site/',
-  //   actionType: 'link',
-  // },
-  // {
-  //   id: 'sheet-store-1',
-  //   icon: ChannelPlatform.Craft,
-  //   title: 'CrochetAura',
-  //   subtitle: 'Cozy crochet kits, yarns & handmade crafts',
-  //   displayDomain: 'CrochetAura.site',
-  //   href: 'https://crochetaura.site/',
-  //   actionType: 'link',
-  // },
-  // {
-  //   id: 'sheet-store-2',
-  //   icon: ChannelPlatform.Fitness,
-  //   title: 'FitCompact',
-  //   subtitle: 'Compact home fitness & smart workout gear',
-  //   displayDomain: 'FitCompact.space',
-  //   href: 'https://fitcompact.space/',
-  //   actionType: 'link',
-  // },
-  // {
-  //   id: 'sheet-store-3',
-  //   icon: ChannelPlatform.Ergonomic,
-  //   title: 'ComfortGrip',
-  //   subtitle: 'Ergonomic grip & everyday comfort accessories',
-  //   displayDomain: 'ComfortGrip.site',
-  //   href: 'https://comfortgrip.site/',
-  //   actionType: 'link',
-  // },
-  // {
-  //   id: 'sheet-store-4',
-  //   icon: ChannelPlatform.Lunch,
-  //   title: 'LunchNest',
-  //   subtitle: 'Insulated bento boxes & meal-prep essentials',
-  //   displayDomain: 'LunchNest.space',
-  //   href: 'https://lunchnest.space/',
-  //   actionType: 'link',
-  // },
+  {
+    id: 'sheet-store-0',
+    icon: ChannelPlatform.Coffee,
+    title: 'EspressoCraft',
+    subtitle: 'Home espresso tools & barista gear',
+    displayDomain: 'EspressoCraft.site',
+    href: 'https://espressocraft.site/',
+    actionType: 'link',
+  },
+  {
+    id: 'sheet-store-1',
+    icon: ChannelPlatform.Craft,
+    title: 'CrochetAura',
+    subtitle: 'Cozy crochet kits, yarns & handmade crafts',
+    displayDomain: 'CrochetAura.site',
+    href: 'https://crochetaura.site/',
+    actionType: 'link',
+  },
+  {
+    id: 'sheet-store-2',
+    icon: ChannelPlatform.Fitness,
+    title: 'FitCompact',
+    subtitle: 'Compact home fitness & smart workout gear',
+    displayDomain: 'FitCompact.space',
+    href: 'https://fitcompact.space/',
+    actionType: 'link',
+  },
+  {
+    id: 'sheet-store-3',
+    icon: ChannelPlatform.Ergonomic,
+    title: 'ComfortGrip',
+    subtitle: 'Ergonomic grip & everyday comfort accessories',
+    displayDomain: 'ComfortGrip.site',
+    href: 'https://comfortgrip.site/',
+    actionType: 'link',
+  },
+  {
+    id: 'sheet-store-4',
+    icon: ChannelPlatform.Lunch,
+    title: 'LunchNest',
+    subtitle: 'Insulated bento boxes & meal-prep essentials',
+    displayDomain: 'LunchNest.space',
+    href: 'https://lunchnest.space/',
+    actionType: 'link',
+  },
 ];
 
 export function getDefaultShopData(tabName?: string): ShopData {
@@ -116,6 +116,6 @@ export function getDefaultShopData(tabName?: string): ShopData {
     },
     socials: [],
     channels: DEFAULT_CHANNEL_LINKS,
-    source: "fallback",
+    source: 'fallback',
   };
 }

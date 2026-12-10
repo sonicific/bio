@@ -1,92 +1,92 @@
 export enum ChannelPlatform {
   // General & Marketplaces
-  Website = "website",
-  Store = "store",
-  Shopee = "shopee",
-  Lazada = "lazada",
-  Amazon = "amazon",
-  Etsy = "etsy",
+  Website = 'website',
+  Store = 'store',
+  Shopee = 'shopee',
+  Lazada = 'lazada',
+  Amazon = 'amazon',
+  Etsy = 'etsy',
 
   // Social & Creator Channels
-  TikTok = "tiktok",
-  YouTube = "youtube",
-  Facebook = "facebook",
-  Instagram = "instagram",
-  Threads = "threads",
-  Pinterest = "pinterest",
-  X = "x",
-  Telegram = "telegram",
-  Zalo = "zalo",
-  WhatsApp = "whatsapp",
-  Discord = "discord",
-  LinkedIn = "linkedin",
-  GitHub = "github",
-  Spotify = "spotify",
-  Twitch = "twitch",
-  KoFi = "kofi",
-  BuyMeACoffee = "buymeacoffee",
-  Patreon = "patreon",
-  Gmail = "gmail",
-  Email = "email",
+  TikTok = 'tiktok',
+  YouTube = 'youtube',
+  Facebook = 'facebook',
+  Instagram = 'instagram',
+  Threads = 'threads',
+  Pinterest = 'pinterest',
+  X = 'x',
+  Telegram = 'telegram',
+  Zalo = 'zalo',
+  WhatsApp = 'whatsapp',
+  Discord = 'discord',
+  LinkedIn = 'linkedin',
+  GitHub = 'github',
+  Spotify = 'spotify',
+  Twitch = 'twitch',
+  KoFi = 'kofi',
+  BuyMeACoffee = 'buymeacoffee',
+  Patreon = 'patreon',
+  Gmail = 'gmail',
+  Email = 'email',
 
   // Food & Beverage Niches
-  Coffee = "coffee",
-  Food = "food",
-  Lunch = "lunch",
-  Kitchen = "kitchen",
-  Drinkware = "drinkware",
+  Coffee = 'coffee',
+  Food = 'food',
+  Lunch = 'lunch',
+  Kitchen = 'kitchen',
+  Drinkware = 'drinkware',
 
   // Fashion & Beauty Niches
-  Fashion = "fashion",
-  Beauty = "beauty",
-  Skincare = "skincare",
-  Jewelry = "jewelry",
-  Shoes = "shoes",
-  Watches = "watches",
-  Bags = "bags",
-  Eyewear = "eyewear",
+  Fashion = 'fashion',
+  Beauty = 'beauty',
+  Skincare = 'skincare',
+  Jewelry = 'jewelry',
+  Shoes = 'shoes',
+  Watches = 'watches',
+  Bags = 'bags',
+  Eyewear = 'eyewear',
 
   // Home, Living & DIY Niches
-  Home = "home",
-  Lighting = "lighting",
-  Garden = "garden",
-  Cleaning = "cleaning",
-  Tools = "tools",
-  Bedding = "bedding",
+  Home = 'home',
+  Lighting = 'lighting',
+  Garden = 'garden',
+  Cleaning = 'cleaning',
+  Tools = 'tools',
+  Bedding = 'bedding',
 
   // Tech, Desk & Gaming Niches
-  Tech = "tech",
-  Desk = "desk",
-  Gaming = "gaming",
-  Audio = "audio",
-  Camera = "camera",
-  SmartHome = "smarthome",
+  Tech = 'tech',
+  Desk = 'desk',
+  Gaming = 'gaming',
+  Audio = 'audio',
+  Camera = 'camera',
+  SmartHome = 'smarthome',
 
   // Health, Fitness & Outdoors Niches
-  Fitness = "fitness",
-  Health = "health",
-  Sports = "sports",
-  Outdoor = "outdoor",
-  Travel = "travel",
-  Ergonomic = "ergonomic",
+  Fitness = 'fitness',
+  Health = 'health',
+  Sports = 'sports',
+  Outdoor = 'outdoor',
+  Travel = 'travel',
+  Ergonomic = 'ergonomic',
 
   // Hobbies, Family & Lifestyle Niches
-  Craft = "craft",
-  Art = "art",
-  Pets = "pets",
-  Baby = "baby",
-  Toys = "toys",
-  Books = "books",
-  Music = "music",
-  Auto = "auto",
+  Craft = 'craft',
+  Art = 'art',
+  Pets = 'pets',
+  Baby = 'baby',
+  Toys = 'toys',
+  Books = 'books',
+  Music = 'music',
+  Auto = 'auto',
 
   // Digital, Services & Deals Niches
-  Digital = "digital",
-  Education = "education",
-  Finance = "finance",
-  Gift = "gift",
-  Deals = "deals",
-  RealEstate = "realestate",
+  Digital = 'digital',
+  Education = 'education',
+  Finance = 'finance',
+  Gift = 'gift',
+  Deals = 'deals',
+  RealEstate = 'realestate',
 }
 
 export const SOCIAL_PLATFORMS = new Set<ChannelPlatform>([
@@ -110,15 +110,15 @@ export const SOCIAL_PLATFORMS = new Set<ChannelPlatform>([
  * (strips Vietnamese diacritics, lowercases, removes spaces/punctuation).
  */
 export function normalizeCategoryKey(raw: string | undefined): string {
-  if (!raw) return "";
+  if (!raw) return '';
   return raw
     .trim()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "d")
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'd')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "");
+    .replace(/[^a-z0-9]+/g, '');
 }
 
 const ICON_ALIAS_MAP: Record<string, ChannelPlatform> = {
@@ -563,87 +563,30 @@ interface DomainRule {
 }
 
 export const CHANNEL_DOMAIN_RULES: DomainRule[] = [
-  { domains: ["youtube.com", "youtu.be"], platform: ChannelPlatform.YouTube },
-  { domains: ["tiktok.com"], platform: ChannelPlatform.TikTok },
-  {
-    domains: ["facebook.com", "fb.com", "fb.me", "m.me", "messenger.com"],
-    platform: ChannelPlatform.Facebook,
-  },
-  {
-    domains: ["instagram.com", "instagr.am"],
-    platform: ChannelPlatform.Instagram,
-  },
-  {
-    domains: ["threads.net", "threads.com"],
-    platform: ChannelPlatform.Threads,
-  },
-  { domains: ["pinterest.com", "pin.it"], platform: ChannelPlatform.Pinterest },
-  { domains: ["ko-fi.com", "kofi.com"], platform: ChannelPlatform.KoFi },
-  {
-    domains: ["buymeacoffee.com", "bmc.link"],
-    platform: ChannelPlatform.BuyMeACoffee,
-  },
-  {
-    domains: ["mail.google.com", "gmail.com"],
-    platform: ChannelPlatform.Gmail,
-  },
-  { domains: ["x.com", "twitter.com"], platform: ChannelPlatform.X },
-  {
-    domains: ["t.me", "telegram.me", "telegram.org"],
-    platform: ChannelPlatform.Telegram,
-  },
-  { domains: ["zalo.me"], platform: ChannelPlatform.Zalo },
-  {
-    domains: [
-      "shopee.vn",
-      "shopee.com",
-      "shopee.sg",
-      "shopee.co.id",
-      "shopee.co.th",
-      "shopee.ph",
-      "shopee.com.my",
-      "shp.ee",
-    ],
-    platform: ChannelPlatform.Shopee,
-  },
-  {
-    domains: [
-      "lazada.vn",
-      "lazada.com",
-      "lazada.sg",
-      "lazada.co.th",
-      "lazada.com.my",
-      "lazada.co.id",
-      "lazada.com.ph",
-    ],
-    platform: ChannelPlatform.Lazada,
-  },
-  {
-    domains: [
-      "amazon.com",
-      "amzn.to",
-      "amazon.co.uk",
-      "amazon.co.jp",
-      "amazon.de",
-      "amazon.ca",
-    ],
-    platform: ChannelPlatform.Amazon,
-  },
-  { domains: ["etsy.com"], platform: ChannelPlatform.Etsy },
-  {
-    domains: ["discord.gg", "discord.com", "discordapp.com"],
-    platform: ChannelPlatform.Discord,
-  },
-  { domains: ["linkedin.com", "lnkd.in"], platform: ChannelPlatform.LinkedIn },
-  { domains: ["github.com"], platform: ChannelPlatform.GitHub },
-  { domains: ["wa.me", "whatsapp.com"], platform: ChannelPlatform.WhatsApp },
-  { domains: ["spotify.com"], platform: ChannelPlatform.Spotify },
-  { domains: ["patreon.com"], platform: ChannelPlatform.Patreon },
-  { domains: ["twitch.tv"], platform: ChannelPlatform.Twitch },
-  {
-    domains: ["gumroad.com", "myshopify.com", "shopify.com"],
-    platform: ChannelPlatform.Store,
-  },
+  { domains: ['youtube.com', 'youtu.be'], platform: ChannelPlatform.YouTube },
+  { domains: ['tiktok.com'], platform: ChannelPlatform.TikTok },
+  { domains: ['facebook.com', 'fb.com', 'fb.me', 'm.me', 'messenger.com'], platform: ChannelPlatform.Facebook },
+  { domains: ['instagram.com', 'instagr.am'], platform: ChannelPlatform.Instagram },
+  { domains: ['threads.net', 'threads.com'], platform: ChannelPlatform.Threads },
+  { domains: ['pinterest.com', 'pin.it'], platform: ChannelPlatform.Pinterest },
+  { domains: ['ko-fi.com', 'kofi.com'], platform: ChannelPlatform.KoFi },
+  { domains: ['buymeacoffee.com', 'bmc.link'], platform: ChannelPlatform.BuyMeACoffee },
+  { domains: ['mail.google.com', 'gmail.com'], platform: ChannelPlatform.Gmail },
+  { domains: ['x.com', 'twitter.com'], platform: ChannelPlatform.X },
+  { domains: ['t.me', 'telegram.me', 'telegram.org'], platform: ChannelPlatform.Telegram },
+  { domains: ['zalo.me'], platform: ChannelPlatform.Zalo },
+  { domains: ['shopee.vn', 'shopee.com', 'shopee.sg', 'shopee.co.id', 'shopee.co.th', 'shopee.ph', 'shopee.com.my', 'shp.ee'], platform: ChannelPlatform.Shopee },
+  { domains: ['lazada.vn', 'lazada.com', 'lazada.sg', 'lazada.co.th', 'lazada.com.my', 'lazada.co.id', 'lazada.com.ph'], platform: ChannelPlatform.Lazada },
+  { domains: ['amazon.com', 'amzn.to', 'amazon.co.uk', 'amazon.co.jp', 'amazon.de', 'amazon.ca'], platform: ChannelPlatform.Amazon },
+  { domains: ['etsy.com'], platform: ChannelPlatform.Etsy },
+  { domains: ['discord.gg', 'discord.com', 'discordapp.com'], platform: ChannelPlatform.Discord },
+  { domains: ['linkedin.com', 'lnkd.in'], platform: ChannelPlatform.LinkedIn },
+  { domains: ['github.com'], platform: ChannelPlatform.GitHub },
+  { domains: ['wa.me', 'whatsapp.com'], platform: ChannelPlatform.WhatsApp },
+  { domains: ['spotify.com'], platform: ChannelPlatform.Spotify },
+  { domains: ['patreon.com'], platform: ChannelPlatform.Patreon },
+  { domains: ['twitch.tv'], platform: ChannelPlatform.Twitch },
+  { domains: ['gumroad.com', 'myshopify.com', 'shopify.com'], platform: ChannelPlatform.Store },
 ];
 
 interface EnrichedStoreMeta {
@@ -653,29 +596,29 @@ interface EnrichedStoreMeta {
 }
 
 const KNOWN_STORE_PRESETS: Record<string, EnrichedStoreMeta> = {
-  "espressocraft.site": {
-    title: "EspressoCraft",
-    subtitle: "Home espresso tools & barista gear",
+  'espressocraft.site': {
+    title: 'EspressoCraft',
+    subtitle: 'Home espresso tools & barista gear',
     platform: ChannelPlatform.Coffee,
   },
-  "crochetaura.site": {
-    title: "CrochetAura",
-    subtitle: "Cozy crochet kits, yarns & handmade crafts",
+  'crochetaura.site': {
+    title: 'CrochetAura',
+    subtitle: 'Cozy crochet kits, yarns & handmade crafts',
     platform: ChannelPlatform.Craft,
   },
-  "fitcompact.space": {
-    title: "FitCompact",
-    subtitle: "Compact home fitness & smart workout gear",
+  'fitcompact.space': {
+    title: 'FitCompact',
+    subtitle: 'Compact home fitness & smart workout gear',
     platform: ChannelPlatform.Fitness,
   },
-  "comfortgrip.site": {
-    title: "ComfortGrip",
-    subtitle: "Ergonomic grip & everyday comfort accessories",
+  'comfortgrip.site': {
+    title: 'ComfortGrip',
+    subtitle: 'Ergonomic grip & everyday comfort accessories',
     platform: ChannelPlatform.Ergonomic,
   },
-  "lunchnest.space": {
-    title: "LunchNest",
-    subtitle: "Insulated bento boxes & meal-prep essentials",
+  'lunchnest.space': {
+    title: 'LunchNest',
+    subtitle: 'Insulated bento boxes & meal-prep essentials',
     platform: ChannelPlatform.Lunch,
   },
 };
@@ -684,9 +627,7 @@ function hostMatchesDomain(hostname: string, targetDomain: string): boolean {
   return hostname === targetDomain || hostname.endsWith(`.${targetDomain}`);
 }
 
-export function matchPlatformByCategory(
-  rawCategory: string | undefined,
-): ChannelPlatform | null {
+export function matchPlatformByCategory(rawCategory: string | undefined): ChannelPlatform | null {
   const key = normalizeCategoryKey(rawCategory);
   if (!key) return null;
   if (ICON_ALIAS_MAP[key]) {
@@ -699,12 +640,9 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
   const trimmed = url.trim();
   if (!trimmed) return null;
 
-  if (trimmed.toLowerCase().startsWith("mailto:")) {
+  if (trimmed.toLowerCase().startsWith('mailto:')) {
     const emailAddress = trimmed.slice(7).toLowerCase();
-    if (
-      emailAddress.endsWith("@gmail.com") ||
-      emailAddress.endsWith("@googlemail.com")
-    ) {
+    if (emailAddress.endsWith('@gmail.com') || emailAddress.endsWith('@googlemail.com')) {
       return ChannelPlatform.Gmail;
     }
     return ChannelPlatform.Email;
@@ -712,7 +650,7 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
 
   try {
     const parsed = new URL(trimmed);
-    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const hostname = parsed.hostname.toLowerCase().replace(/^www\./, '');
     if (KNOWN_STORE_PRESETS[hostname]) {
       return KNOWN_STORE_PRESETS[hostname].platform;
     }
@@ -729,30 +667,30 @@ export function matchPlatformByUrl(url: string): ChannelPlatform | null {
 }
 
 const PLATFORM_DISPLAY_NAMES: Partial<Record<ChannelPlatform, string>> = {
-  [ChannelPlatform.YouTube]: "YouTube",
-  [ChannelPlatform.TikTok]: "TikTok",
-  [ChannelPlatform.Facebook]: "Facebook",
-  [ChannelPlatform.Instagram]: "Instagram",
-  [ChannelPlatform.Threads]: "Threads",
-  [ChannelPlatform.Pinterest]: "Pinterest",
-  [ChannelPlatform.KoFi]: "Ko-fi",
-  [ChannelPlatform.BuyMeACoffee]: "Buy Me a Coffee",
-  [ChannelPlatform.Gmail]: "Gmail",
-  [ChannelPlatform.Email]: "Email",
-  [ChannelPlatform.X]: "X",
-  [ChannelPlatform.Telegram]: "Telegram",
-  [ChannelPlatform.Zalo]: "Zalo",
-  [ChannelPlatform.Shopee]: "Shopee",
-  [ChannelPlatform.Lazada]: "Lazada",
-  [ChannelPlatform.Amazon]: "Amazon",
-  [ChannelPlatform.Etsy]: "Etsy",
-  [ChannelPlatform.Discord]: "Discord",
-  [ChannelPlatform.LinkedIn]: "LinkedIn",
-  [ChannelPlatform.GitHub]: "GitHub",
-  [ChannelPlatform.WhatsApp]: "WhatsApp",
-  [ChannelPlatform.Spotify]: "Spotify",
-  [ChannelPlatform.Patreon]: "Patreon",
-  [ChannelPlatform.Twitch]: "Twitch",
+  [ChannelPlatform.YouTube]: 'YouTube',
+  [ChannelPlatform.TikTok]: 'TikTok',
+  [ChannelPlatform.Facebook]: 'Facebook',
+  [ChannelPlatform.Instagram]: 'Instagram',
+  [ChannelPlatform.Threads]: 'Threads',
+  [ChannelPlatform.Pinterest]: 'Pinterest',
+  [ChannelPlatform.KoFi]: 'Ko-fi',
+  [ChannelPlatform.BuyMeACoffee]: 'Buy Me a Coffee',
+  [ChannelPlatform.Gmail]: 'Gmail',
+  [ChannelPlatform.Email]: 'Email',
+  [ChannelPlatform.X]: 'X',
+  [ChannelPlatform.Telegram]: 'Telegram',
+  [ChannelPlatform.Zalo]: 'Zalo',
+  [ChannelPlatform.Shopee]: 'Shopee',
+  [ChannelPlatform.Lazada]: 'Lazada',
+  [ChannelPlatform.Amazon]: 'Amazon',
+  [ChannelPlatform.Etsy]: 'Etsy',
+  [ChannelPlatform.Discord]: 'Discord',
+  [ChannelPlatform.LinkedIn]: 'LinkedIn',
+  [ChannelPlatform.GitHub]: 'GitHub',
+  [ChannelPlatform.WhatsApp]: 'WhatsApp',
+  [ChannelPlatform.Spotify]: 'Spotify',
+  [ChannelPlatform.Patreon]: 'Patreon',
+  [ChannelPlatform.Twitch]: 'Twitch',
 };
 
 interface KeywordNicheRule {
@@ -762,231 +700,51 @@ interface KeywordNicheRule {
 }
 
 const KEYWORD_NICHE_RULES: KeywordNicheRule[] = [
-  {
-    keywords: ["coffee", "espresso", "brew", "barista", "cafe"],
-    platform: ChannelPlatform.Coffee,
-    defaultSubtitle: "Coffee gear & brewing essentials",
-  },
-  {
-    keywords: ["crochet", "craft", "yarn", "knit", "handmade"],
-    platform: ChannelPlatform.Craft,
-    defaultSubtitle: "Handmade craft kits & supplies",
-  },
-  {
-    keywords: ["fit", "gym", "workout", "pilates", "yoga"],
-    platform: ChannelPlatform.Fitness,
-    defaultSubtitle: "Home fitness & workout gear",
-  },
-  {
-    keywords: ["comfort", "grip", "ergo"],
-    platform: ChannelPlatform.Ergonomic,
-    defaultSubtitle: "Ergonomic everyday accessories",
-  },
-  {
-    keywords: ["lunch", "bento", "mealprep"],
-    platform: ChannelPlatform.Lunch,
-    defaultSubtitle: "Meal-prep & lunchbox essentials",
-  },
-  {
-    keywords: ["kitchen", "cook", "chef", "pan", "knife", "utensil"],
-    platform: ChannelPlatform.Kitchen,
-    defaultSubtitle: "Kitchen tools & cookware essentials",
-  },
-  {
-    keywords: ["tumbler", "bottle", "mug", "hydra", "drink"],
-    platform: ChannelPlatform.Drinkware,
-    defaultSubtitle: "Insulated bottles & drinkware",
-  },
-  {
-    keywords: ["food", "snack", "bake", "gourmet", "taste"],
-    platform: ChannelPlatform.Food,
-    defaultSubtitle: "Curated food & pantry favorites",
-  },
-  {
-    keywords: ["skincare", "serum", "glow", "derm", "spa"],
-    platform: ChannelPlatform.Skincare,
-    defaultSubtitle: "Skincare & daily glow essentials",
-  },
-  {
-    keywords: ["beauty", "makeup", "cosmetic", "glam", "lash", "lip"],
-    platform: ChannelPlatform.Beauty,
-    defaultSubtitle: "Beauty & cosmetics collection",
-  },
-  {
-    keywords: ["fashion", "wear", "cloth", "apparel", "dress", "style"],
-    platform: ChannelPlatform.Fashion,
-    defaultSubtitle: "Curated apparel & fashion picks",
-  },
-  {
-    keywords: ["jewel", "gem", "gold", "silver", "ring", "neck"],
-    platform: ChannelPlatform.Jewelry,
-    defaultSubtitle: "Fine jewelry & accessories",
-  },
-  {
-    keywords: ["shoe", "sneaker", "kick", "boot", "foot"],
-    platform: ChannelPlatform.Shoes,
-    defaultSubtitle: "Sneakers & everyday footwear",
-  },
-  {
-    keywords: ["watch", "chrono", "timepiece"],
-    platform: ChannelPlatform.Watches,
-    defaultSubtitle: "Watches & wristwear accessories",
-  },
-  {
-    keywords: ["bag", "tote", "pack", "pouch", "wallet", "purse"],
-    platform: ChannelPlatform.Bags,
-    defaultSubtitle: "Bags, backpacks & carry essentials",
-  },
-  {
-    keywords: ["glass", "shade", "eyewear", "optic"],
-    platform: ChannelPlatform.Eyewear,
-    defaultSubtitle: "Sunglasses & optical eyewear",
-  },
-  {
-    keywords: ["lamp", "light", "glow", "neon", "led", "lumen"],
-    platform: ChannelPlatform.Lighting,
-    defaultSubtitle: "Ambient lamps & lighting decor",
-  },
-  {
-    keywords: ["plant", "garden", "botan", "flora", "bloom", "leaf"],
-    platform: ChannelPlatform.Garden,
-    defaultSubtitle: "Plants & garden accessories",
-  },
-  {
-    keywords: ["clean", "tidy", "organiz", "laundry", "storage"],
-    platform: ChannelPlatform.Cleaning,
-    defaultSubtitle: "Home organization & cleaning gear",
-  },
-  {
-    keywords: ["bed", "sleep", "pillow", "blanket", "sheet"],
-    platform: ChannelPlatform.Bedding,
-    defaultSubtitle: "Cozy bedding & sleep essentials",
-  },
-  {
-    keywords: ["home", "decor", "nest", "living", "room", "cozy"],
-    platform: ChannelPlatform.Home,
-    defaultSubtitle: "Modern home decor & living goods",
-  },
-  {
-    keywords: ["tool", "fix", "diy", "wrench", "hardware"],
-    platform: ChannelPlatform.Tools,
-    defaultSubtitle: "DIY tools & workshop gear",
-  },
-  {
-    keywords: ["game", "gaming", "esport", "quest", "rgb", "pixel"],
-    platform: ChannelPlatform.Gaming,
-    defaultSubtitle: "Gaming accessories & setups",
-  },
-  {
-    keywords: ["desk", "office", "work", "setup", "stand", "dock"],
-    platform: ChannelPlatform.Desk,
-    defaultSubtitle: "Desk setup & workspace essentials",
-  },
-  {
-    keywords: ["audio", "sound", "headphone", "earbud", "speaker", "hifi"],
-    platform: ChannelPlatform.Audio,
-    defaultSubtitle: "Audio gear, headphones & speakers",
-  },
-  {
-    keywords: ["cam", "photo", "lens", "tripod", "vlog", "studio"],
-    platform: ChannelPlatform.Camera,
-    defaultSubtitle: "Camera & creator gear",
-  },
-  {
-    keywords: ["smarthome", "iot", "sensor", "smart"],
-    platform: ChannelPlatform.SmartHome,
-    defaultSubtitle: "Smart home automation gear",
-  },
-  {
-    keywords: ["tech", "gadget", "cyber", "gear", "volt", "charge"],
-    platform: ChannelPlatform.Tech,
-    defaultSubtitle: "Smart tech & everyday gadgets",
-  },
-  {
-    keywords: ["health", "well", "vital", "vitamin", "care", "med"],
-    platform: ChannelPlatform.Health,
-    defaultSubtitle: "Health & daily wellness essentials",
-  },
-  {
-    keywords: ["sport", "run", "cycle", "tennis", "pickle", "golf"],
-    platform: ChannelPlatform.Sports,
-    defaultSubtitle: "Sports & active performance gear",
-  },
-  {
-    keywords: ["camp", "hike", "trail", "outdoor", "tent", "wild"],
-    platform: ChannelPlatform.Outdoor,
-    defaultSubtitle: "Camping & outdoor adventure gear",
-  },
-  {
-    keywords: ["travel", "trip", "nomad", "luggage", "fly", "wander"],
-    platform: ChannelPlatform.Travel,
-    defaultSubtitle: "Travel accessories & packing gear",
-  },
-  {
-    keywords: ["pet", "paw", "dog", "cat", "pup", "meow", "fur"],
-    platform: ChannelPlatform.Pets,
-    defaultSubtitle: "Pet accessories & daily care",
-  },
-  {
-    keywords: ["baby", "kid", "toddler", "mom", "nursery"],
-    platform: ChannelPlatform.Baby,
-    defaultSubtitle: "Baby & family essentials",
-  },
-  {
-    keywords: ["toy", "plush", "play", "figure", "collect"],
-    platform: ChannelPlatform.Toys,
-    defaultSubtitle: "Toys, plushies & collectibles",
-  },
-  {
-    keywords: ["book", "read", "journal", "paper", "note"],
-    platform: ChannelPlatform.Books,
-    defaultSubtitle: "Books, journals & stationery",
-  },
-  {
-    keywords: ["art", "paint", "draw", "sketch", "palette"],
-    platform: ChannelPlatform.Art,
-    defaultSubtitle: "Art supplies & creative goods",
-  },
-  {
-    keywords: ["music", "guitar", "vinyl", "beat", "melody"],
-    platform: ChannelPlatform.Music,
-    defaultSubtitle: "Music gear & instruments",
-  },
-  {
-    keywords: ["car", "auto", "drive", "moto", "ride", "dash"],
-    platform: ChannelPlatform.Auto,
-    defaultSubtitle: "Automotive & car accessories",
-  },
-  {
-    keywords: ["digital", "notion", "template", "preset", "saas", "soft"],
-    platform: ChannelPlatform.Digital,
-    defaultSubtitle: "Digital templates & downloads",
-  },
-  {
-    keywords: ["course", "learn", "academy", "edu", "class", "coach"],
-    platform: ChannelPlatform.Education,
-    defaultSubtitle: "Courses & learning resources",
-  },
-  {
-    keywords: ["finance", "invest", "wealth", "crypto", "money"],
-    platform: ChannelPlatform.Finance,
-    defaultSubtitle: "Finance tools & resources",
-  },
-  {
-    keywords: ["gift", "present", "box", "surprise"],
-    platform: ChannelPlatform.Gift,
-    defaultSubtitle: "Curated gifts & gift boxes",
-  },
-  {
-    keywords: ["deal", "sale", "promo", "coupon", "voucher", "offer"],
-    platform: ChannelPlatform.Deals,
-    defaultSubtitle: "Exclusive deals & promo codes",
-  },
-  {
-    keywords: ["estate", "property", "realty", "villa", "condo"],
-    platform: ChannelPlatform.RealEstate,
-    defaultSubtitle: "Property listings & real estate",
-  },
+  { keywords: ['coffee', 'espresso', 'brew', 'barista', 'cafe'], platform: ChannelPlatform.Coffee, defaultSubtitle: 'Coffee gear & brewing essentials' },
+  { keywords: ['crochet', 'craft', 'yarn', 'knit', 'handmade'], platform: ChannelPlatform.Craft, defaultSubtitle: 'Handmade craft kits & supplies' },
+  { keywords: ['fit', 'gym', 'workout', 'pilates', 'yoga'], platform: ChannelPlatform.Fitness, defaultSubtitle: 'Home fitness & workout gear' },
+  { keywords: ['comfort', 'grip', 'ergo'], platform: ChannelPlatform.Ergonomic, defaultSubtitle: 'Ergonomic everyday accessories' },
+  { keywords: ['lunch', 'bento', 'mealprep'], platform: ChannelPlatform.Lunch, defaultSubtitle: 'Meal-prep & lunchbox essentials' },
+  { keywords: ['kitchen', 'cook', 'chef', 'pan', 'knife', 'utensil'], platform: ChannelPlatform.Kitchen, defaultSubtitle: 'Kitchen tools & cookware essentials' },
+  { keywords: ['tumbler', 'bottle', 'mug', 'hydra', 'drink'], platform: ChannelPlatform.Drinkware, defaultSubtitle: 'Insulated bottles & drinkware' },
+  { keywords: ['food', 'snack', 'bake', 'gourmet', 'taste'], platform: ChannelPlatform.Food, defaultSubtitle: 'Curated food & pantry favorites' },
+  { keywords: ['skincare', 'serum', 'glow', 'derm', 'spa'], platform: ChannelPlatform.Skincare, defaultSubtitle: 'Skincare & daily glow essentials' },
+  { keywords: ['beauty', 'makeup', 'cosmetic', 'glam', 'lash', 'lip'], platform: ChannelPlatform.Beauty, defaultSubtitle: 'Beauty & cosmetics collection' },
+  { keywords: ['fashion', 'wear', 'cloth', 'apparel', 'dress', 'style'], platform: ChannelPlatform.Fashion, defaultSubtitle: 'Curated apparel & fashion picks' },
+  { keywords: ['jewel', 'gem', 'gold', 'silver', 'ring', 'neck'], platform: ChannelPlatform.Jewelry, defaultSubtitle: 'Fine jewelry & accessories' },
+  { keywords: ['shoe', 'sneaker', 'kick', 'boot', 'foot'], platform: ChannelPlatform.Shoes, defaultSubtitle: 'Sneakers & everyday footwear' },
+  { keywords: ['watch', 'chrono', 'timepiece'], platform: ChannelPlatform.Watches, defaultSubtitle: 'Watches & wristwear accessories' },
+  { keywords: ['bag', 'tote', 'pack', 'pouch', 'wallet', 'purse'], platform: ChannelPlatform.Bags, defaultSubtitle: 'Bags, backpacks & carry essentials' },
+  { keywords: ['glass', 'shade', 'eyewear', 'optic'], platform: ChannelPlatform.Eyewear, defaultSubtitle: 'Sunglasses & optical eyewear' },
+  { keywords: ['lamp', 'light', 'glow', 'neon', 'led', 'lumen'], platform: ChannelPlatform.Lighting, defaultSubtitle: 'Ambient lamps & lighting decor' },
+  { keywords: ['plant', 'garden', 'botan', 'flora', 'bloom', 'leaf'], platform: ChannelPlatform.Garden, defaultSubtitle: 'Plants & garden accessories' },
+  { keywords: ['clean', 'tidy', 'organiz', 'laundry', 'storage'], platform: ChannelPlatform.Cleaning, defaultSubtitle: 'Home organization & cleaning gear' },
+  { keywords: ['bed', 'sleep', 'pillow', 'blanket', 'sheet'], platform: ChannelPlatform.Bedding, defaultSubtitle: 'Cozy bedding & sleep essentials' },
+  { keywords: ['home', 'decor', 'nest', 'living', 'room', 'cozy'], platform: ChannelPlatform.Home, defaultSubtitle: 'Modern home decor & living goods' },
+  { keywords: ['tool', 'fix', 'diy', 'wrench', 'hardware'], platform: ChannelPlatform.Tools, defaultSubtitle: 'DIY tools & workshop gear' },
+  { keywords: ['game', 'gaming', 'esport', 'quest', 'rgb', 'pixel'], platform: ChannelPlatform.Gaming, defaultSubtitle: 'Gaming accessories & setups' },
+  { keywords: ['desk', 'office', 'work', 'setup', 'stand', 'dock'], platform: ChannelPlatform.Desk, defaultSubtitle: 'Desk setup & workspace essentials' },
+  { keywords: ['audio', 'sound', 'headphone', 'earbud', 'speaker', 'hifi'], platform: ChannelPlatform.Audio, defaultSubtitle: 'Audio gear, headphones & speakers' },
+  { keywords: ['cam', 'photo', 'lens', 'tripod', 'vlog', 'studio'], platform: ChannelPlatform.Camera, defaultSubtitle: 'Camera & creator gear' },
+  { keywords: ['smarthome', 'iot', 'sensor', 'smart'], platform: ChannelPlatform.SmartHome, defaultSubtitle: 'Smart home automation gear' },
+  { keywords: ['tech', 'gadget', 'cyber', 'gear', 'volt', 'charge'], platform: ChannelPlatform.Tech, defaultSubtitle: 'Smart tech & everyday gadgets' },
+  { keywords: ['health', 'well', 'vital', 'vitamin', 'care', 'med'], platform: ChannelPlatform.Health, defaultSubtitle: 'Health & daily wellness essentials' },
+  { keywords: ['sport', 'run', 'cycle', 'tennis', 'pickle', 'golf'], platform: ChannelPlatform.Sports, defaultSubtitle: 'Sports & active performance gear' },
+  { keywords: ['camp', 'hike', 'trail', 'outdoor', 'tent', 'wild'], platform: ChannelPlatform.Outdoor, defaultSubtitle: 'Camping & outdoor adventure gear' },
+  { keywords: ['travel', 'trip', 'nomad', 'luggage', 'fly', 'wander'], platform: ChannelPlatform.Travel, defaultSubtitle: 'Travel accessories & packing gear' },
+  { keywords: ['pet', 'paw', 'dog', 'cat', 'pup', 'meow', 'fur'], platform: ChannelPlatform.Pets, defaultSubtitle: 'Pet accessories & daily care' },
+  { keywords: ['baby', 'kid', 'toddler', 'mom', 'nursery'], platform: ChannelPlatform.Baby, defaultSubtitle: 'Baby & family essentials' },
+  { keywords: ['toy', 'plush', 'play', 'figure', 'collect'], platform: ChannelPlatform.Toys, defaultSubtitle: 'Toys, plushies & collectibles' },
+  { keywords: ['book', 'read', 'journal', 'paper', 'note'], platform: ChannelPlatform.Books, defaultSubtitle: 'Books, journals & stationery' },
+  { keywords: ['art', 'paint', 'draw', 'sketch', 'palette'], platform: ChannelPlatform.Art, defaultSubtitle: 'Art supplies & creative goods' },
+  { keywords: ['music', 'guitar', 'vinyl', 'beat', 'melody'], platform: ChannelPlatform.Music, defaultSubtitle: 'Music gear & instruments' },
+  { keywords: ['car', 'auto', 'drive', 'moto', 'ride', 'dash'], platform: ChannelPlatform.Auto, defaultSubtitle: 'Automotive & car accessories' },
+  { keywords: ['digital', 'notion', 'template', 'preset', 'saas', 'soft'], platform: ChannelPlatform.Digital, defaultSubtitle: 'Digital templates & downloads' },
+  { keywords: ['course', 'learn', 'academy', 'edu', 'class', 'coach'], platform: ChannelPlatform.Education, defaultSubtitle: 'Courses & learning resources' },
+  { keywords: ['finance', 'invest', 'wealth', 'crypto', 'money'], platform: ChannelPlatform.Finance, defaultSubtitle: 'Finance tools & resources' },
+  { keywords: ['gift', 'present', 'box', 'surprise'], platform: ChannelPlatform.Gift, defaultSubtitle: 'Curated gifts & gift boxes' },
+  { keywords: ['deal', 'sale', 'promo', 'coupon', 'voucher', 'offer'], platform: ChannelPlatform.Deals, defaultSubtitle: 'Exclusive deals & promo codes' },
+  { keywords: ['estate', 'property', 'realty', 'villa', 'condo'], platform: ChannelPlatform.RealEstate, defaultSubtitle: 'Property listings & real estate' },
 ];
 
 function matchPlatformByKeywords(text: string): KeywordNicheRule | null {
@@ -1005,16 +763,11 @@ export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
   href: string;
 } {
   const cleaned = rawDomainOrUrl.trim();
-  const withProtocol = /^https?:\/\//i.test(cleaned)
-    ? cleaned
-    : `https://${cleaned}`;
+  const withProtocol = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
   const parsed = new URL(withProtocol);
-  const rawHost = cleaned
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "")
-    .replace(/^www\./i, "");
-  const lowerHost = parsed.hostname.toLowerCase().replace(/^www\./, "");
-  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  const rawHost = cleaned.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').replace(/^www\./i, '');
+  const lowerHost = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  const cleanPath = parsed.pathname.replace(/\/+$/, '');
 
   const preset = KNOWN_STORE_PRESETS[lowerHost];
   if (preset) {
@@ -1027,7 +780,7 @@ export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
 
   const matchedPlatform = matchPlatformByUrl(parsed.toString());
   if (matchedPlatform && PLATFORM_DISPLAY_NAMES[matchedPlatform]) {
-    const compactPath = cleanPath && cleanPath.length <= 36 ? cleanPath : "";
+    const compactPath = cleanPath && cleanPath.length <= 36 ? cleanPath : '';
     return {
       title: PLATFORM_DISPLAY_NAMES[matchedPlatform]!,
       subtitle: `Visit our ${PLATFORM_DISPLAY_NAMES[matchedPlatform]} channel`,
@@ -1037,17 +790,15 @@ export function enrichDomainEntry(rawDomainOrUrl: string): EnrichedStoreMeta & {
     };
   }
 
-  const labelRoot = (rawHost || lowerHost).split(".")[0] || lowerHost;
+  const labelRoot = (rawHost || lowerHost).split('.')[0] || lowerHost;
   const formattedTitle = labelRoot
-    .replace(/[-_]+/g, " ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/\b\w/g, (c) => c.toUpperCase());
 
   const keywordMatch = matchPlatformByKeywords(lowerHost);
-  const platform =
-    matchedPlatform || keywordMatch?.platform || ChannelPlatform.Website;
-  const subtitle =
-    keywordMatch?.defaultSubtitle || "Official online storefront & deals";
+  const platform = matchedPlatform || keywordMatch?.platform || ChannelPlatform.Website;
+  const subtitle = keywordMatch?.defaultSubtitle || 'Official online storefront & deals';
 
   return {
     title: formattedTitle,
@@ -1106,9 +857,7 @@ export const NICHE_CATEGORY_POOL: readonly ChannelPlatform[] = [
   ChannelPlatform.RealEstate,
 ];
 
-export function pickRandomNicheCategory(
-  usedIcons?: Set<ChannelPlatform>,
-): ChannelPlatform {
+export function pickRandomNicheCategory(usedIcons?: Set<ChannelPlatform>): ChannelPlatform {
   const available = usedIcons
     ? NICHE_CATEGORY_POOL.filter((item) => !usedIcons.has(item))
     : NICHE_CATEGORY_POOL;
@@ -1127,7 +876,7 @@ export function resolveChannelPlatform(
   options?: {
     randomFallback?: boolean;
     usedIcons?: Set<ChannelPlatform>;
-  },
+  }
 ): ChannelPlatform {
   // 1. Explicit Category / Icon from Sheet categories column takes highest priority
   const matchedByCategory = matchPlatformByCategory(categoryRaw);
@@ -1144,25 +893,20 @@ export function resolveChannelPlatform(
   // 3. Keyword matching on title / description / URL text
   const combined = `${titleOrDesc} ${url}`;
   const lower = combined.toLowerCase();
-  if (lower.includes("gmail")) return ChannelPlatform.Gmail;
-  if (lower.includes("ko-fi") || lower.includes("kofi"))
-    return ChannelPlatform.KoFi;
-  if (lower.includes("buy me a coffee") || lower.includes("buymeacoffee")) {
+  if (lower.includes('gmail')) return ChannelPlatform.Gmail;
+  if (lower.includes('ko-fi') || lower.includes('kofi')) return ChannelPlatform.KoFi;
+  if (lower.includes('buy me a coffee') || lower.includes('buymeacoffee')) {
     return ChannelPlatform.BuyMeACoffee;
   }
-  if (lower.includes("threads")) return ChannelPlatform.Threads;
-  if (
-    lower.includes("contact") ||
-    lower.includes("liên hệ") ||
-    lower.includes("email")
-  ) {
+  if (lower.includes('threads')) return ChannelPlatform.Threads;
+  if (lower.includes('contact') || lower.includes('liên hệ') || lower.includes('email')) {
     return ChannelPlatform.Email;
   }
-  if (lower.includes("shopee")) return ChannelPlatform.Shopee;
-  if (lower.includes("lazada")) return ChannelPlatform.Lazada;
-  if (lower.includes("zalo")) return ChannelPlatform.Zalo;
-  if (lower.includes("telegram")) return ChannelPlatform.Telegram;
-  if (lower.includes("discord")) return ChannelPlatform.Discord;
+  if (lower.includes('shopee')) return ChannelPlatform.Shopee;
+  if (lower.includes('lazada')) return ChannelPlatform.Lazada;
+  if (lower.includes('zalo')) return ChannelPlatform.Zalo;
+  if (lower.includes('telegram')) return ChannelPlatform.Telegram;
+  if (lower.includes('discord')) return ChannelPlatform.Discord;
 
   const keywordMatch = matchPlatformByKeywords(combined);
   if (keywordMatch) {

@@ -12,7 +12,7 @@ import {
 export function ShoppingGuideCard() {
   return (
     <section
-      aria-label="Better shopping experience guide"
+      aria-labelledby="shopping-guide-heading"
       className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/80 dark:bg-[#111B17]/72 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3"
     >
       <div className="flex items-center gap-2">
@@ -20,7 +20,10 @@ export function ShoppingGuideCard() {
           className="w-[18px] h-[18px] text-[#007B55] dark:text-[#34D399] shrink-0"
           aria-hidden="true"
         />
-        <h2 className="font-headline text-[16px] leading-[22px] font-semibold text-light-on-surface dark:text-[#F2F8F5]">
+        <h2
+          id="shopping-guide-heading"
+          className="font-headline text-[16px] leading-[22px] font-semibold text-shadow-title text-light-on-surface dark:text-[#F2F8F5]"
+        >
           Enjoy a Better Shopping Experience
         </h2>
       </div>

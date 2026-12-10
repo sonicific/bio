@@ -30,7 +30,7 @@ const safeBaseUrl = appUrl.startsWith('http') ? appUrl : `https://${appUrl}`;
 export const viewport: Viewport = {
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#F6FBF5' },
-    { media: '(prefers-color-scheme: dark)', color: '#101412' },
+    { media: '(prefers-color-scheme: dark)', color: '#070D0B' },
   ],
   width: 'device-width',
   initialScale: 1,
@@ -38,14 +38,22 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(safeBaseUrl),
-  title: 'Mintify Store — Affiliate, MMO & Dropship Hub',
+  applicationName: PROFILE.name,
+  category: 'shopping',
+  referrer: 'origin-when-cross-origin',
+  formatDetection: {
+    telephone: false,
+    email: false,
+    address: false,
+  },
+  title: 'Mintify Store – Curated Store Links & Official Deals',
   description:
-    'Explore Mintify Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.',
+    'Explore Mintify Store for curated official online stores, product reviews, and exclusive deals. Copy and open your favorite store safely in your browser.',
   keywords: [
     'Mintify Store',
+    'Curated Online Stores',
+    'Official Store Links',
     'Affiliate Marketing',
-    'MMO Guides',
-    'Dropshipping',
     'Curated Deals',
     'Product Unboxings',
     'mintifystore.com',

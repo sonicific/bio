@@ -17,7 +17,7 @@ function firstParam(val?: string | string[]): string | undefined {
   return Array.isArray(val) ? val[0] : val;
 }
 
-async function loadHomeShopData(searchParams: HomePageProps['searchParams']) {
+async function loadHomeShopContext(searchParams: HomePageProps['searchParams']) {
   const resolvedParams = await searchParams;
   const rawId =
     firstParam(resolvedParams.id) ||
@@ -31,17 +31,21 @@ async function loadHomeShopData(searchParams: HomePageProps['searchParams']) {
     hostHeader,
   });
 
-  return fetchShopDataFromSheet(identifier);
+  const shopData = await fetchShopDataFromSheet(identifier);
+  const canonicalPath =
+    rawId && rawId.trim() ? `/?id=${encodeURIComponent(rawId.trim())}` : '/';
+
+  return { shopData, canonicalPath };
 }
 
 export async function generateMetadata({ searchParams }: HomePageProps): Promise<Metadata> {
-  const shopData = await loadHomeShopData(searchParams);
-  return buildShopMetadata(shopData, '/');
+  const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
+  return buildShopMetadata(shopData, canonicalPath);
 }
 
 export default async function HomePage({ searchParams }: HomePageProps) {
-  const shopData = await loadHomeShopData(searchParams);
-  const safeJsonLd = buildShopJsonLd(shopData);
+  const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
+  const safeJsonLd = buildShopJsonLd(shopData, canonicalPath);
 
   return (
     <>
