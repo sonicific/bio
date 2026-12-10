@@ -1,10 +1,8 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import {
   ChannelPlatform,
   enrichDomainEntry,
   resolveChannelPlatform,
-} from '@/lib/channel-platforms';
+} from "@/lib/channel-platforms";
 import {
   ChannelLinkItem,
   DEFAULT_AVATAR_URL,
@@ -13,24 +11,32 @@ import {
   ShopData,
   ShopProfile,
   getDefaultShopData,
-} from '@/lib/mintify-data';
+} from "@/lib/mintify-data";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 const SHEET_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 const TAB_NAME_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
 const NUMERIC_GID_REGEX = /^[0-9]{1,20}$/;
-const URL_OR_DOMAIN_REGEX = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/i;
+const URL_OR_DOMAIN_REGEX =
+  /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/i;
 const EMAIL_REGEX = /^(?:mailto:)?[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
-const ATTACHED_SHEET_DIR = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
-const ATTACHED_SHEET_FILENAME = 'Facebook_account_test_7093ebe1';
+const ATTACHED_SHEET_DIR = path.resolve(
+  process.cwd(),
+  "public",
+  "assets",
+  "aistudio",
+);
+const ATTACHED_SHEET_FILENAME = "Facebook_account_test_7093ebe1";
 
 const PLATFORM_HOSTS = [
-  'localhost',
-  '127.0.0.1',
-  '0.0.0.0',
-  '.run.app',
-  '.vercel.app',
-  '.netlify.app',
+  "localhost",
+  "127.0.0.1",
+  "0.0.0.0",
+  ".run.app",
+  ".vercel.app",
+  ".netlify.app",
 ];
 
 export interface ShopIdentifier {
@@ -53,9 +59,9 @@ export function resolveShopIdentifier({
       return { tabName: null, gid: raw };
     }
     const cleanTab = raw
-      .replace(/^https?:\/\//i, '')
-      .replace(/\/.*$/, '')
-      .replace(/^www\./i, '')
+      .replace(/^https?:\/\//i, "")
+      .replace(/\/.*$/, "")
+      .replace(/^www\./i, "")
       .trim();
     if (cleanTab && TAB_NAME_REGEX.test(cleanTab)) {
       return { tabName: cleanTab, gid: null };
@@ -63,11 +69,17 @@ export function resolveShopIdentifier({
   }
 
   if (hostHeader) {
-    const cleanHost = hostHeader.split(':')[0].trim().toLowerCase().replace(/^www\./, '');
+    const cleanHost = hostHeader
+      .split(":")[0]
+      .trim()
+      .toLowerCase()
+      .replace(/^www\./, "");
     const isPlatformHost =
       !cleanHost ||
       PLATFORM_HOSTS.some((suffix) =>
-        suffix.startsWith('.') ? cleanHost.endsWith(suffix) : cleanHost === suffix
+        suffix.startsWith(".")
+          ? cleanHost.endsWith(suffix)
+          : cleanHost === suffix,
       );
     if (!isPlatformHost && TAB_NAME_REGEX.test(cleanHost)) {
       return { tabName: cleanHost, gid: null };
@@ -89,7 +101,7 @@ function sanitizeHref(raw: string | undefined): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
-  if (trimmed.toLowerCase().startsWith('mailto:')) {
+  if (trimmed.toLowerCase().startsWith("mailto:")) {
     const emailPart = trimmed.slice(7).trim();
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPart)) {
       return `mailto:${emailPart}`;
@@ -101,10 +113,12 @@ function sanitizeHref(raw: string | undefined): string | null {
     return `mailto:${trimmed}`;
   }
 
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const withProtocol = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
   try {
     const parsed = new URL(withProtocol);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
       return parsed.toString();
     }
   } catch {
@@ -119,7 +133,7 @@ function sanitizeHref(raw: string | undefined): string | null {
 export function parseCsvRows(csvText: string): string[][] {
   const rows: string[][] = [];
   let currentRow: string[] = [];
-  let currentField = '';
+  let currentField = "";
   let inQuotes = false;
 
   for (let i = 0; i < csvText.length; i++) {
@@ -138,20 +152,20 @@ export function parseCsvRows(csvText: string): string[][] {
     } else {
       if (ch === '"') {
         inQuotes = true;
-      } else if (ch === ',') {
+      } else if (ch === ",") {
         currentRow.push(currentField);
-        currentField = '';
-      } else if (ch === '\r' && next === '\n') {
+        currentField = "";
+      } else if (ch === "\r" && next === "\n") {
         currentRow.push(currentField);
         rows.push(currentRow);
         currentRow = [];
-        currentField = '';
+        currentField = "";
         i++;
-      } else if (ch === '\n' || ch === '\r') {
+      } else if (ch === "\n" || ch === "\r") {
         currentRow.push(currentField);
         rows.push(currentRow);
         currentRow = [];
-        currentField = '';
+        currentField = "";
       } else {
         currentField += ch;
       }
@@ -174,17 +188,20 @@ function formatShopNameFromTab(tabName: string): string {
   }
 
   // Strip TLD if tabName is a domain (e.g., "EspressoCraft.site" -> "EspressoCraft")
-  const base = clean.includes('.') ? clean.split('.')[0] : clean;
+  const base = clean.includes(".") ? clean.split(".")[0] : clean;
   const spaced = base
-    .replace(/[-_]+/g, ' ')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[-_]+/g, " ")
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
     .trim();
 
   if (!spaced) return clean;
   return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopProfile {
+function buildProfileFromTab(
+  tabName: string | null,
+  shopDesc?: string,
+): ShopProfile {
   const cleanTab = tabName?.trim();
   if (!cleanTab) {
     return {
@@ -194,8 +211,10 @@ function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopPro
     };
   }
 
-  const displayDomain = cleanTab.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-  const fullUrl = displayDomain.includes('.')
+  const displayDomain = cleanTab
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "");
+  const fullUrl = displayDomain.includes(".")
     ? `https://${displayDomain}`
     : PROFILE.fullUrl;
 
@@ -212,86 +231,209 @@ function buildProfileFromTab(tabName: string | null, shopDesc?: string): ShopPro
   };
 }
 
-function isSimpleHeaderRow(col0: string, col1: string): boolean {
-  const a = col0.trim().toLowerCase();
-  const b = col1.trim().toLowerCase();
-  return (
-    ['url', 'link', 'domain', 'website', 'href'].includes(a) &&
-    ['desc', 'description', 'subtitle', 'mo ta', 'mô tả', ''].includes(b)
+const URL_HEADER_KEYS = ["url", "link", "domain", "website", "href"];
+const DESC_HEADER_KEYS = ["desc", "description", "subtitle", "mo ta", "mô tả"];
+const CATEGORY_HEADER_KEYS = [
+  "categories",
+  "category",
+  "niche",
+  "icon",
+  "type",
+  "linh vuc",
+  "lĩnh vực",
+  "nganh",
+  "ngành",
+];
+const TITLE_HEADER_KEYS = ["title", "name", "ten", "tên"];
+
+function isSimpleHeaderRow(row: string[]): boolean {
+  const firstCell = (row[0] || "")
+    .replace(/^\ufeff/, "")
+    .trim()
+    .toLowerCase();
+  if (!URL_HEADER_KEYS.includes(firstCell)) return false;
+
+  const otherCells = row
+    .slice(1)
+    .map((c) => (c || "").trim().toLowerCase())
+    .filter(Boolean);
+  if (otherCells.length === 0) return true;
+
+  return otherCells.every(
+    (cell) =>
+      DESC_HEADER_KEYS.includes(cell) ||
+      CATEGORY_HEADER_KEYS.includes(cell) ||
+      TITLE_HEADER_KEYS.includes(cell),
   );
 }
 
+interface DetectedColumns {
+  descIndex: number;
+  categoryIndex: number;
+  titleIndex: number;
+  hasExplicitCategoriesColumn: boolean;
+}
+
+function detectColumnsFromHeader(headerRow: string[]): DetectedColumns {
+  const normalized = headerRow.map((cell) =>
+    (cell || "")
+      .replace(/^\ufeff/, "")
+      .trim()
+      .toLowerCase(),
+  );
+
+  const categoryIndex = normalized.findIndex((cell) =>
+    CATEGORY_HEADER_KEYS.includes(cell),
+  );
+  const titleIndex = normalized.findIndex((cell) =>
+    TITLE_HEADER_KEYS.includes(cell),
+  );
+  let descIndex = normalized.findIndex((cell) =>
+    DESC_HEADER_KEYS.includes(cell),
+  );
+
+  if (descIndex === -1 && categoryIndex !== 1 && titleIndex !== 1) {
+    descIndex = 1;
+  }
+
+  return {
+    descIndex,
+    categoryIndex,
+    titleIndex,
+    hasExplicitCategoriesColumn: categoryIndex >= 0,
+  };
+}
+
 /**
- * Parses a shop tab using the exact user format:
+ * Parses a shop tab using the user format:
  * - Tab name = shop displayed domain (and derived shop display name)
- * - Line 1 (Row 1) = Shop description (unless Row 1 is blank or already a link URL)
- * - Each subsequent row = 2 columns: Col 1 = URL, Col 2 = Link description
+ * - Line 1 (Row 1) = Shop description (unless Row 1 is blank, a header row, or already a link URL)
+ * - Subsequent rows:
+ *     Col 1 = URL
+ *     Col 2 = Link description
+ *     Col 3 (or header-detected `categories` column) = Category / Niche / Icon enum
+ *   If the `categories` column does not exist or a link has no category value,
+ *   a non-repeating random niche category icon is assigned automatically.
  */
 function parseShopTabMatrix(
   matrix: string[][],
   resolvedTabName: string | null,
-  source: 'google-sheet' | 'attached-sheet'
+  source: "google-sheet" | "attached-sheet",
 ): ShopData | null {
   if (!matrix || matrix.length === 0) return null;
 
   let shopDescription: string | undefined;
   let linkStartIndex = 0;
 
-  // Check Line 1 (index 0) for Shop Description
-  const line1 = matrix[0] || [];
-  const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
-  const line1Col1 = (line1[1] || '').trim();
+  // Default column positions when no header row is provided
+  let columns: DetectedColumns = {
+    descIndex: 1,
+    categoryIndex: 2,
+    titleIndex: 3,
+    hasExplicitCategoriesColumn: false,
+  };
 
-  if (line1Col0 && !isUrlOrEmailCell(line1Col0) && !isSimpleHeaderRow(line1Col0, line1Col1)) {
+  // Check Line 1 (index 0) for Shop Description or Header Row
+  const line1 = matrix[0] || [];
+  const line1Col0 = (line1[0] || "").replace(/^\ufeff/, "").trim();
+
+  if (isSimpleHeaderRow(line1)) {
+    columns = detectColumnsFromHeader(line1);
+    linkStartIndex = 1;
+  } else if (line1Col0 && !isUrlOrEmailCell(line1Col0)) {
     shopDescription = line1Col0;
     linkStartIndex = 1;
+    // Check if Line 2 (index 1) is a header row right below the shop description
+    const line2 = matrix[1];
+    if (line2 && isSimpleHeaderRow(line2)) {
+      columns = detectColumnsFromHeader(line2);
+      linkStartIndex = 2;
+    }
   }
+
+  // Verify if the sheet actually has a `categories` column (either declared in header or populated in Col 3)
+  const hasCategoriesFieldInSheet =
+    columns.hasExplicitCategoriesColumn ||
+    (columns.categoryIndex >= 0 &&
+      matrix
+        .slice(linkStartIndex)
+        .some((row) =>
+          Boolean(row && (row[columns.categoryIndex] || "").trim()),
+        ));
 
   const profile = buildProfileFromTab(resolvedTabName, shopDescription);
   const channels: ChannelLinkItem[] = [];
+  const usedRandomIcons = new Set<ChannelPlatform>();
 
   for (let i = linkStartIndex; i < matrix.length; i++) {
     const row = matrix[i];
     if (!row) continue;
 
-    const col0 = (row[0] || '').replace(/^\ufeff/, '').trim();
-    const col1 = (row[1] || '').trim();
-    const col2 = (row[2] || '').trim();
+    if (isSimpleHeaderRow(row)) {
+      columns = detectColumnsFromHeader(row);
+      continue;
+    }
+
+    const col0 = (row[0] || "").replace(/^\ufeff/, "").trim();
+    const descVal =
+      columns.descIndex >= 0 ? (row[columns.descIndex] || "").trim() : "";
+    const categoryVal =
+      hasCategoriesFieldInSheet && columns.categoryIndex >= 0
+        ? (row[columns.categoryIndex] || "").trim()
+        : "";
+    const titleVal =
+      columns.titleIndex >= 0 ? (row[columns.titleIndex] || "").trim() : "";
 
     if (!col0) continue;
-    if (isSimpleHeaderRow(col0, col1)) continue;
 
     const safeUrl = sanitizeHref(col0);
     if (!safeUrl) continue;
 
-    if (safeUrl.startsWith('mailto:')) {
+    if (safeUrl.startsWith("mailto:")) {
       const emailAddr = safeUrl.slice(7);
       profile.email = emailAddr;
-      const platform = resolveChannelPlatform(undefined, safeUrl, col1 || 'Email');
+      const platform = resolveChannelPlatform(
+        categoryVal || undefined,
+        safeUrl,
+        descVal || "Email",
+      );
       channels.push({
         id: `${source}-link-${i}`,
         icon: platform,
-        title: platform === ChannelPlatform.Gmail ? 'Gmail' : 'Contact Me',
+        title:
+          titleVal ||
+          (platform === ChannelPlatform.Gmail ? "Gmail" : "Contact Me"),
         displayDomain: emailAddr,
-        subtitle: col1 || 'Partnerships & inquiries',
+        subtitle: descVal || "Partnerships & inquiries",
         href: safeUrl,
-        actionType: 'contact',
+        actionType: "contact",
       });
       continue;
     }
 
     const enriched = enrichDomainEntry(col0);
-    const title = col2 || enriched.title;
-    const desc = col1 || enriched.subtitle;
+    const title = titleVal || enriched.title;
+    const desc = descVal || enriched.subtitle;
+
+    // Check categories column/field: if missing or empty on this link, allow random niche fallback
+    const resolvedIcon = resolveChannelPlatform(
+      categoryVal || undefined,
+      enriched.href,
+      `${title} ${desc}`,
+      {
+        randomFallback: true,
+        usedIcons: usedRandomIcons,
+      },
+    );
 
     channels.push({
       id: `${source}-link-${i}`,
-      icon: enriched.platform,
+      icon: resolvedIcon,
       title,
       displayDomain: enriched.displayDomain,
       subtitle: desc,
       href: enriched.href,
-      actionType: 'link',
+      actionType: "link",
     });
   }
 
@@ -308,12 +450,12 @@ function parseShopTabMatrix(
 }
 
 function extractSheetIdFromEnv(): string | null {
-  const rawId = (process.env.GOOGLE_SHEET_ID || '').trim();
+  const rawId = (process.env.GOOGLE_SHEET_ID || "").trim();
   if (rawId && SHEET_ID_REGEX.test(rawId)) {
     return rawId;
   }
 
-  const rawUrl = (process.env.GOOGLE_SHEET_URL || '').trim();
+  const rawUrl = (process.env.GOOGLE_SHEET_URL || "").trim();
   if (rawUrl) {
     const match = rawUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]{10,120})/);
     if (match && match[1] && SHEET_ID_REGEX.test(match[1])) {
@@ -331,16 +473,18 @@ function extractSheetIdFromEnv(): string | null {
  * Extracts the real tab name from Google Sheets' Content-Disposition header
  * (e.g. `attachment; filename="My Sheet - EspressoCraft.site.csv"` -> `EspressoCraft.site`).
  */
-function extractTabNameFromContentDisposition(headerValue: string | null): string | null {
+function extractTabNameFromContentDisposition(
+  headerValue: string | null,
+): string | null {
   if (!headerValue) return null;
 
-  let filename = '';
+  let filename = "";
   const utf8Match = headerValue.match(/filename\*\s*=\s*UTF-8''([^;\r\n]+)/i);
   if (utf8Match && utf8Match[1]) {
     try {
-      filename = decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''));
+      filename = decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ""));
     } catch {
-      filename = utf8Match[1].trim().replace(/^"|"$/g, '');
+      filename = utf8Match[1].trim().replace(/^"|"$/g, "");
     }
   } else {
     const asciiMatch = headerValue.match(/filename\s*=\s*"?([^";\r\n]+)"?/i);
@@ -350,9 +494,11 @@ function extractTabNameFromContentDisposition(headerValue: string | null): strin
   }
 
   if (!filename) return null;
-  const withoutExt = filename.replace(/\.csv$/i, '').trim();
-  const dashIndex = withoutExt.lastIndexOf(' - ');
-  const candidate = (dashIndex >= 0 ? withoutExt.slice(dashIndex + 3) : withoutExt).trim();
+  const withoutExt = filename.replace(/\.csv$/i, "").trim();
+  const dashIndex = withoutExt.lastIndexOf(" - ");
+  const candidate = (
+    dashIndex >= 0 ? withoutExt.slice(dashIndex + 3) : withoutExt
+  ).trim();
 
   if (candidate && TAB_NAME_REGEX.test(candidate)) {
     return candidate;
@@ -360,51 +506,69 @@ function extractTabNameFromContentDisposition(headerValue: string | null): strin
   return null;
 }
 
-async function readAttachedSheetData(resolvedTabName: string | null): Promise<ShopData | null> {
+async function readAttachedSheetData(
+  resolvedTabName: string | null,
+): Promise<ShopData | null> {
   try {
-    const resolvedFile = path.resolve(ATTACHED_SHEET_DIR, ATTACHED_SHEET_FILENAME);
+    const resolvedFile = path.resolve(
+      ATTACHED_SHEET_DIR,
+      ATTACHED_SHEET_FILENAME,
+    );
     if (!resolvedFile.startsWith(ATTACHED_SHEET_DIR + path.sep)) {
       return null;
     }
-    const rawContent = await readFile(resolvedFile, 'utf8');
+    const rawContent = await readFile(resolvedFile, "utf8");
     const matrix = parseCsvRows(rawContent);
-    return parseShopTabMatrix(matrix, resolvedTabName, 'attached-sheet');
+    return parseShopTabMatrix(matrix, resolvedTabName, "attached-sheet");
   } catch {
     return null;
   }
 }
 
-export async function fetchShopDataFromSheet(identifier: ShopIdentifier): Promise<ShopData> {
+export async function fetchShopDataFromSheet(
+  identifier: ShopIdentifier,
+): Promise<ShopData> {
   const { tabName, gid } = identifier;
   const sheetId = extractSheetIdFromEnv();
-  const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
+  const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || "60");
   const revalidate =
-    Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
+    Number.isFinite(cacheSecondsRaw) &&
+    cacheSecondsRaw >= 0 &&
+    cacheSecondsRaw <= 86400
       ? Math.floor(cacheSecondsRaw)
       : 60;
 
   // 1. Fetch directly from Shared Google Sheet ("Anyone with the link can view")
   if (sheetId) {
     try {
-      const targetGid = gid ?? (!tabName ? '0' : null);
+      const targetGid = gid ?? (!tabName ? "0" : null);
       const csvUrl = targetGid
         ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`
         : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName!)}`;
 
       const csvRes = await fetch(csvUrl, {
         next: { revalidate },
-        redirect: 'follow',
+        redirect: "follow",
       });
 
       if (csvRes.ok) {
-        const contentType = csvRes.headers.get('content-type') || '';
+        const contentType = csvRes.headers.get("content-type") || "";
         const text = await csvRes.text();
-        if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
+        if (
+          !contentType.includes("text/html") &&
+          !text.trimStart().startsWith("<!DOCTYPE")
+        ) {
           const detectedTabName =
             tabName ||
-            extractTabNameFromContentDisposition(csvRes.headers.get('content-disposition'));
+            extractTabNameFromContentDisposition(
+              csvRes.headers.get("content-disposition"),
+            );
           const matrix = parseCsvRows(text);
-          const parsed = parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
+          const parsed = parseShopTabMatrix(
+            matrix,
+            detectedTabName,
+            "google-sheet",
+          );
           if (parsed) return parsed;
         }
       }

@@ -1,4 +1,46 @@
 import React from 'react';
+import {
+  Baby,
+  BedDouble,
+  BookOpen,
+  Building2,
+  Camera,
+  Car,
+  ChefHat,
+  Cpu,
+  CupSoda,
+  Droplets,
+  Flower2,
+  Footprints,
+  Gamepad2,
+  Gem,
+  Gift,
+  Glasses,
+  GraduationCap,
+  Headphones,
+  HeartPulse,
+  Home,
+  Lamp,
+  Layers,
+  Monitor,
+  Music,
+  Palette,
+  PawPrint,
+  Plane,
+  Puzzle,
+  Shirt,
+  ShoppingBag,
+  Smartphone,
+  Sparkles,
+  SprayCan,
+  Tag,
+  Tent,
+  Trophy,
+  UtensilsCrossed,
+  Wallet,
+  Watch,
+  Wrench,
+} from 'lucide-react';
 import { ChannelPlatform } from '@/lib/channel-platforms';
 
 export function YouTubeBrandIcon({ className = 'w-5 h-5' }: { className?: string }) {
@@ -599,6 +641,54 @@ export function SamsungInternetBrowserIcon({ className = 'w-9 h-9' }: { classNam
   );
 }
 
+export function AmazonBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        className="fill-[#181D1A] dark:fill-[#F3F8F5]"
+        d="M14.7 13.7c-.8 0-1.6-.4-1.6-1.2 0-.9.8-1.4 2.2-1.4h1.1v.6c0 1.2-.7 2-1.7 2zm4-3.7c0-2.1-1.5-3.3-4.1-3.3-2 0-3.5.7-4.1 2.2l2 .6c.4-.8 1.1-1.1 2-1.1 1.1 0 1.7.5 1.7 1.4v.5h-1.4c-2.6 0-4.2 1.1-4.2 3 0 1.7 1.3 2.9 3.2 2.9 1.3 0 2.2-.5 2.8-1.3l.3 1.1h2c-.1-.7-.2-1.4-.2-2.2V10z"
+      />
+      <path
+        d="M4.5 17.5c4.2 2.9 10.6 2.9 14.8-.2"
+        stroke="#FF9900"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+      />
+      <path
+        d="M17.3 16.5l2.5.4-.5 2.4"
+        stroke="#FF9900"
+        strokeWidth="1.9"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function EtsyBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#F1641E" />
+      <path
+        d="M8.5 7.5h7.4v2h-5v2.7h4.2v1.9h-4.2v3h5.2v2H8.5V7.5z"
+        fill="#FFFFFF"
+      />
+    </svg>
+  );
+}
+
+export function PinterestBrandIcon({ className = 'w-6 h-6' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" fill="#E60023" />
+      <path
+        fill="#FFFFFF"
+        d="M12.2 6.4c-3.1 0-4.9 2.1-4.9 4.4 0 1.1.6 2.3 1.6 2.7.2.1.3 0 .3-.2l.3-1c0-.1 0-.2-.1-.3-.3-.4-.5-.9-.5-1.5 0-1.5 1.1-2.8 3-2.8 1.6 0 2.6 1 2.6 2.4 0 1.8-.8 3.2-2.1 3.2-.7 0-1.2-.6-1-1.3.2-.8.6-1.7.6-2.3 0-.5-.3-1-.9-1-.7 0-1.3.7-1.3 1.7 0 .6.2 1 .2 1l-.9 3.7c-.2.9-.1 2.1 0 2.2 0 .1.1.1.2 0 .1-.1 1-1.3 1.3-2.3l.5-1.8c.3.5 1 .9 1.8.9 2.4 0 4.1-2.1 4.1-4.9 0-2.6-2.1-4.8-4.9-4.8z"
+      />
+    </svg>
+  );
+}
+
 export function ChannelBrandIcon({
   icon,
   variant = 'card',
@@ -607,10 +697,24 @@ export function ChannelBrandIcon({
   variant?: 'card' | 'social';
 }) {
   const sizeClass = variant === 'social' ? 'w-5 h-5' : 'w-6 h-6';
+  const nicheClass = variant === 'social' ? 'w-[18px] h-[18px]' : 'w-[22px] h-[22px]';
 
   switch (icon) {
+    // General & Marketplaces
     case ChannelPlatform.Website:
       return <WebsiteGlobeBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Store:
+      return <StoreBagBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Shopee:
+      return <ShopeeBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Lazada:
+      return <LazadaBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Amazon:
+      return <AmazonBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Etsy:
+      return <EtsyBrandIcon className={sizeClass} />;
+
+    // Social & Creator Channels
     case ChannelPlatform.TikTok:
       return <TikTokBrandIcon className={sizeClass} />;
     case ChannelPlatform.YouTube:
@@ -623,20 +727,18 @@ export function ChannelBrandIcon({
       return <FacebookBrandIcon className={sizeClass} />;
     case ChannelPlatform.Instagram:
       return <InstagramBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Threads:
+      return <ThreadsBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Pinterest:
+      return <PinterestBrandIcon className={sizeClass} />;
     case ChannelPlatform.Gmail:
       return <GmailBrandIcon className={sizeClass} />;
     case ChannelPlatform.Email:
       return <ContactMailBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Threads:
-      return <ThreadsBrandIcon className={sizeClass} />;
     case ChannelPlatform.KoFi:
       return <KoFiBrandIcon className={sizeClass} />;
     case ChannelPlatform.BuyMeACoffee:
       return <BuyMeACoffeeBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Shopee:
-      return <ShopeeBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Lazada:
-      return <LazadaBrandIcon className={sizeClass} />;
     case ChannelPlatform.Telegram:
       return <TelegramBrandIcon className={sizeClass} />;
     case ChannelPlatform.Zalo:
@@ -657,24 +759,369 @@ export function ChannelBrandIcon({
       return <PatreonBrandIcon className={sizeClass} />;
     case ChannelPlatform.Twitch:
       return <TwitchBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Store:
-      return <StoreBagBrandIcon className={sizeClass} />;
+
+    // Food & Beverage Niches
     case ChannelPlatform.Coffee:
       return <CoffeeBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Craft:
-      return <CraftBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Lunch:
+      return <LunchBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Food:
+      return (
+        <UtensilsCrossed
+          className={`${nicheClass} text-[#EA580C] dark:text-[#FB923C]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Kitchen:
+      return (
+        <ChefHat
+          className={`${nicheClass} text-[#D97706] dark:text-[#FBBF24]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Drinkware:
+      return (
+        <CupSoda
+          className={`${nicheClass} text-[#0284C7] dark:text-[#38BDF8]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Fashion & Beauty Niches
+    case ChannelPlatform.Fashion:
+      return (
+        <Shirt
+          className={`${nicheClass} text-[#DB2777] dark:text-[#F472B6]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Beauty:
+      return (
+        <Sparkles
+          className={`${nicheClass} text-[#E11D48] dark:text-[#FB7185]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Skincare:
+      return (
+        <Droplets
+          className={`${nicheClass} text-[#0D9488] dark:text-[#2DD4BF]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Jewelry:
+      return (
+        <Gem
+          className={`${nicheClass} text-[#9333EA] dark:text-[#C084FC]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Shoes:
+      return (
+        <Footprints
+          className={`${nicheClass} text-[#EA580C] dark:text-[#FB923C]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Watches:
+      return (
+        <Watch
+          className={`${nicheClass} text-[#475569] dark:text-[#CBD5E1]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Bags:
+      return (
+        <ShoppingBag
+          className={`${nicheClass} text-[#B45309] dark:text-[#F59E0B]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Eyewear:
+      return (
+        <Glasses
+          className={`${nicheClass} text-[#2563EB] dark:text-[#60A5FA]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Home, Living & DIY Niches
+    case ChannelPlatform.Home:
+      return (
+        <Home
+          className={`${nicheClass} text-[#C2410C] dark:text-[#FB923C]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Lighting:
+      return (
+        <Lamp
+          className={`${nicheClass} text-[#CA8A04] dark:text-[#FACC15]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Garden:
+      return (
+        <Flower2
+          className={`${nicheClass} text-[#16A34A] dark:text-[#4ADE80]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Cleaning:
+      return (
+        <SprayCan
+          className={`${nicheClass} text-[#0284C7] dark:text-[#38BDF8]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Tools:
+      return (
+        <Wrench
+          className={`${nicheClass} text-[#475569] dark:text-[#CBD5E1]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Bedding:
+      return (
+        <BedDouble
+          className={`${nicheClass} text-[#6366F1] dark:text-[#A5B4FC]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Tech, Desk & Gaming Niches
+    case ChannelPlatform.Tech:
+      return (
+        <Smartphone
+          className={`${nicheClass} text-[#2563EB] dark:text-[#60A5FA]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Desk:
+      return (
+        <Monitor
+          className={`${nicheClass} text-[#4F46E5] dark:text-[#818CF8]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Gaming:
+      return (
+        <Gamepad2
+          className={`${nicheClass} text-[#7C3AED] dark:text-[#A78BFA]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Audio:
+      return (
+        <Headphones
+          className={`${nicheClass} text-[#E11D48] dark:text-[#FB7185]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Camera:
+      return (
+        <Camera
+          className={`${nicheClass} text-[#0891B2] dark:text-[#22D3EE]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.SmartHome:
+      return (
+        <Cpu
+          className={`${nicheClass} text-[#059669] dark:text-[#34D399]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Health, Fitness & Outdoors Niches
     case ChannelPlatform.Fitness:
       return <FitnessBrandIcon className={sizeClass} />;
     case ChannelPlatform.Ergonomic:
       return <ErgonomicBrandIcon className={sizeClass} />;
-    case ChannelPlatform.Lunch:
-      return <LunchBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Health:
+      return (
+        <HeartPulse
+          className={`${nicheClass} text-[#EF4444] dark:text-[#F87171]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Sports:
+      return (
+        <Trophy
+          className={`${nicheClass} text-[#D97706] dark:text-[#FBBF24]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Outdoor:
+      return (
+        <Tent
+          className={`${nicheClass} text-[#15803D] dark:text-[#4ADE80]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Travel:
+      return (
+        <Plane
+          className={`${nicheClass} text-[#0284C7] dark:text-[#38BDF8]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Hobbies, Family & Lifestyle Niches
+    case ChannelPlatform.Craft:
+      return <CraftBrandIcon className={sizeClass} />;
+    case ChannelPlatform.Art:
+      return (
+        <Palette
+          className={`${nicheClass} text-[#C026D3] dark:text-[#E879F9]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Pets:
+      return (
+        <PawPrint
+          className={`${nicheClass} text-[#EA580C] dark:text-[#FB923C]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Baby:
+      return (
+        <Baby
+          className={`${nicheClass} text-[#EC4899] dark:text-[#F472B6]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Toys:
+      return (
+        <Puzzle
+          className={`${nicheClass} text-[#F59E0B] dark:text-[#FBBF24]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Books:
+      return (
+        <BookOpen
+          className={`${nicheClass} text-[#0F766E] dark:text-[#2DD4BF]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Music:
+      return (
+        <Music
+          className={`${nicheClass} text-[#9333EA] dark:text-[#C084FC]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Auto:
+      return (
+        <Car
+          className={`${nicheClass} text-[#DC2626] dark:text-[#F87171]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+
+    // Digital, Services & Deals Niches
+    case ChannelPlatform.Digital:
+      return (
+        <Layers
+          className={`${nicheClass} text-[#4F46E5] dark:text-[#818CF8]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Education:
+      return (
+        <GraduationCap
+          className={`${nicheClass} text-[#1D4ED8] dark:text-[#60A5FA]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Finance:
+      return (
+        <Wallet
+          className={`${nicheClass} text-[#047857] dark:text-[#34D399]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Gift:
+      return (
+        <Gift
+          className={`${nicheClass} text-[#E11D48] dark:text-[#FB7185]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.Deals:
+      return (
+        <Tag
+          className={`${nicheClass} text-[#EF4444] dark:text-[#FB7185]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
+    case ChannelPlatform.RealEstate:
+      return (
+        <Building2
+          className={`${nicheClass} text-[#0F766E] dark:text-[#2DD4BF]`}
+          strokeWidth={2}
+          aria-hidden="true"
+        />
+      );
   }
 }
 
 const CHANNEL_ICON_BOX_STYLES: Record<ChannelPlatform, string> = {
+  // General & Marketplaces
   [ChannelPlatform.Website]:
     'bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.16] border-[#10B981]/35 dark:border-[#34D399]/35 group-hover:border-[#0EA5E9]/60 dark:group-hover:border-[#34D399]/65',
+  [ChannelPlatform.Store]:
+    'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.16] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60',
+  [ChannelPlatform.Shopee]:
+    'bg-[#EE4D2D]/[0.08] dark:bg-[#EE4D2D]/[0.16] border-[#EE4D2D]/35 dark:border-[#FB7185]/40 group-hover:border-[#EE4D2D]/60',
+  [ChannelPlatform.Lazada]:
+    'bg-[#F50057]/[0.08] dark:bg-[#F50057]/[0.16] border-[#F50057]/35 dark:border-[#FB7185]/40 group-hover:border-[#F50057]/60',
+  [ChannelPlatform.Amazon]:
+    'bg-[#FF9900]/[0.10] dark:bg-[#FF9900]/[0.16] border-[#FF9900]/40 dark:border-[#FBBF24]/40 group-hover:border-[#FF9900]/70',
+  [ChannelPlatform.Etsy]:
+    'bg-[#F1641E]/[0.09] dark:bg-[#F1641E]/[0.16] border-[#F1641E]/35 dark:border-[#FB923C]/40 group-hover:border-[#F1641E]/65',
+
+  // Social & Creator Channels
   [ChannelPlatform.TikTok]:
     'bg-[#FE2C55]/[0.07] dark:bg-[#25F4EE]/[0.12] border-[#FE2C55]/30 dark:border-[#25F4EE]/35 group-hover:border-[#FE2C55]/55 dark:group-hover:border-[#25F4EE]/65',
   [ChannelPlatform.YouTube]:
@@ -683,20 +1130,18 @@ const CHANNEL_ICON_BOX_STYLES: Record<ChannelPlatform, string> = {
     'bg-[#1877F2]/[0.08] dark:bg-[#1877F2]/[0.16] border-[#1877F2]/35 dark:border-[#60A5FA]/40 group-hover:border-[#1877F2]/60 dark:group-hover:border-[#60A5FA]/70',
   [ChannelPlatform.Instagram]:
     'bg-[#D6249F]/[0.08] dark:bg-[#D6249F]/[0.16] border-[#D6249F]/35 dark:border-[#F472B6]/40 group-hover:border-[#D6249F]/60 dark:group-hover:border-[#F472B6]/70',
+  [ChannelPlatform.Threads]:
+    'bg-[#181D1A]/[0.05] dark:bg-white/[0.08] border-[#181D1A]/20 dark:border-white/20 group-hover:border-[#181D1A]/40 dark:group-hover:border-white/40',
+  [ChannelPlatform.Pinterest]:
+    'bg-[#E60023]/[0.08] dark:bg-[#E60023]/[0.15] border-[#E60023]/35 dark:border-[#FB7185]/40 group-hover:border-[#E60023]/65',
   [ChannelPlatform.Gmail]:
     'bg-[#EA4335]/[0.08] dark:bg-[#EA4335]/[0.15] border-[#EA4335]/35 dark:border-[#F87171]/40 group-hover:border-[#EA4335]/60 dark:group-hover:border-[#F87171]/70',
   [ChannelPlatform.Email]:
     'bg-[#F59E0B]/[0.09] dark:bg-[#F59E0B]/[0.16] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#EF4444]/60 dark:group-hover:border-[#FBBF24]/70',
-  [ChannelPlatform.Threads]:
-    'bg-[#181D1A]/[0.05] dark:bg-white/[0.08] border-[#181D1A]/20 dark:border-white/20 group-hover:border-[#181D1A]/40 dark:group-hover:border-white/40',
   [ChannelPlatform.KoFi]:
     'bg-[#29ABE0]/[0.09] dark:bg-[#29ABE0]/[0.16] border-[#29ABE0]/35 dark:border-[#38BDF8]/40 group-hover:border-[#29ABE0]/65 dark:group-hover:border-[#38BDF8]/70',
   [ChannelPlatform.BuyMeACoffee]:
     'bg-[#FFDD00]/[0.16] dark:bg-[#FFDD00]/[0.15] border-[#EAB308]/45 dark:border-[#FACC15]/40 group-hover:border-[#CA8A04]/70 dark:group-hover:border-[#FACC15]/70',
-  [ChannelPlatform.Shopee]:
-    'bg-[#EE4D2D]/[0.08] dark:bg-[#EE4D2D]/[0.16] border-[#EE4D2D]/35 dark:border-[#FB7185]/40 group-hover:border-[#EE4D2D]/60',
-  [ChannelPlatform.Lazada]:
-    'bg-[#F50057]/[0.08] dark:bg-[#F50057]/[0.16] border-[#F50057]/35 dark:border-[#FB7185]/40 group-hover:border-[#F50057]/60',
   [ChannelPlatform.Telegram]:
     'bg-[#229ED9]/[0.08] dark:bg-[#229ED9]/[0.16] border-[#229ED9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#229ED9]/65',
   [ChannelPlatform.Zalo]:
@@ -717,18 +1162,110 @@ const CHANNEL_ICON_BOX_STYLES: Record<ChannelPlatform, string> = {
     'bg-[#FF424D]/[0.08] dark:bg-[#FF424D]/[0.16] border-[#FF424D]/35 dark:border-[#FB7185]/40 group-hover:border-[#FF424D]/65',
   [ChannelPlatform.Twitch]:
     'bg-[#9146FF]/[0.08] dark:bg-[#9146FF]/[0.18] border-[#9146FF]/35 dark:border-[#C084FC]/40 group-hover:border-[#9146FF]/65',
-  [ChannelPlatform.Store]:
-    'bg-[#047857]/[0.08] dark:bg-[#10B981]/[0.16] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#10B981]/60',
+
+  // Food & Beverage Niches
   [ChannelPlatform.Coffee]:
     'bg-[#D97706]/[0.09] dark:bg-[#D97706]/[0.16] border-[#D97706]/35 dark:border-[#FBBF24]/40 group-hover:border-[#B45309]/65 dark:group-hover:border-[#FBBF24]/70',
-  [ChannelPlatform.Craft]:
-    'bg-[#E11D48]/[0.08] dark:bg-[#FB7185]/[0.15] border-[#FB7185]/40 dark:border-[#FDA4AF]/40 group-hover:border-[#E11D48]/65 dark:group-hover:border-[#FDA4AF]/70',
-  [ChannelPlatform.Fitness]:
-    'bg-[#06B6D4]/[0.09] dark:bg-[#06B6D4]/[0.16] border-[#06B6D4]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0D9488]/65 dark:group-hover:border-[#22D3EE]/70',
-  [ChannelPlatform.Ergonomic]:
-    'bg-[#4F46E5]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#6366F1]/35 dark:border-[#818CF8]/40 group-hover:border-[#2563EB]/65 dark:group-hover:border-[#818CF8]/70',
+  [ChannelPlatform.Food]:
+    'bg-[#EA580C]/[0.09] dark:bg-[#EA580C]/[0.16] border-[#EA580C]/35 dark:border-[#FB923C]/40 group-hover:border-[#EA580C]/65',
   [ChannelPlatform.Lunch]:
     'bg-[#10B981]/[0.09] dark:bg-[#10B981]/[0.16] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#059669]/65 dark:group-hover:border-[#34D399]/70',
+  [ChannelPlatform.Kitchen]:
+    'bg-[#D97706]/[0.09] dark:bg-[#F59E0B]/[0.16] border-[#D97706]/35 dark:border-[#FBBF24]/40 group-hover:border-[#D97706]/65',
+  [ChannelPlatform.Drinkware]:
+    'bg-[#0284C7]/[0.09] dark:bg-[#0284C7]/[0.16] border-[#0284C7]/35 dark:border-[#38BDF8]/40 group-hover:border-[#0284C7]/65',
+
+  // Fashion & Beauty Niches
+  [ChannelPlatform.Fashion]:
+    'bg-[#DB2777]/[0.08] dark:bg-[#DB2777]/[0.16] border-[#DB2777]/35 dark:border-[#F472B6]/40 group-hover:border-[#DB2777]/65',
+  [ChannelPlatform.Beauty]:
+    'bg-[#E11D48]/[0.08] dark:bg-[#E11D48]/[0.16] border-[#E11D48]/35 dark:border-[#FB7185]/40 group-hover:border-[#E11D48]/65',
+  [ChannelPlatform.Skincare]:
+    'bg-[#0D9488]/[0.09] dark:bg-[#14B8A6]/[0.16] border-[#0D9488]/35 dark:border-[#2DD4BF]/40 group-hover:border-[#0D9488]/65',
+  [ChannelPlatform.Jewelry]:
+    'bg-[#9333EA]/[0.08] dark:bg-[#9333EA]/[0.16] border-[#9333EA]/35 dark:border-[#C084FC]/40 group-hover:border-[#9333EA]/65',
+  [ChannelPlatform.Shoes]:
+    'bg-[#EA580C]/[0.08] dark:bg-[#EA580C]/[0.16] border-[#EA580C]/35 dark:border-[#FB923C]/40 group-hover:border-[#EA580C]/65',
+  [ChannelPlatform.Watches]:
+    'bg-[#475569]/[0.08] dark:bg-[#94A3B8]/[0.16] border-[#475569]/30 dark:border-[#CBD5E1]/35 group-hover:border-[#475569]/60',
+  [ChannelPlatform.Bags]:
+    'bg-[#B45309]/[0.09] dark:bg-[#D97706]/[0.16] border-[#B45309]/35 dark:border-[#F59E0B]/40 group-hover:border-[#B45309]/65',
+  [ChannelPlatform.Eyewear]:
+    'bg-[#2563EB]/[0.08] dark:bg-[#2563EB]/[0.16] border-[#2563EB]/35 dark:border-[#60A5FA]/40 group-hover:border-[#2563EB]/65',
+
+  // Home, Living & DIY Niches
+  [ChannelPlatform.Home]:
+    'bg-[#C2410C]/[0.08] dark:bg-[#EA580C]/[0.16] border-[#C2410C]/35 dark:border-[#FB923C]/40 group-hover:border-[#C2410C]/65',
+  [ChannelPlatform.Lighting]:
+    'bg-[#CA8A04]/[0.10] dark:bg-[#EAB308]/[0.16] border-[#CA8A04]/40 dark:border-[#FACC15]/40 group-hover:border-[#CA8A04]/70',
+  [ChannelPlatform.Garden]:
+    'bg-[#16A34A]/[0.09] dark:bg-[#22C55E]/[0.16] border-[#16A34A]/35 dark:border-[#4ADE80]/40 group-hover:border-[#16A34A]/65',
+  [ChannelPlatform.Cleaning]:
+    'bg-[#0284C7]/[0.08] dark:bg-[#0EA5E9]/[0.16] border-[#0284C7]/35 dark:border-[#38BDF8]/40 group-hover:border-[#0284C7]/65',
+  [ChannelPlatform.Tools]:
+    'bg-[#475569]/[0.08] dark:bg-[#94A3B8]/[0.16] border-[#475569]/30 dark:border-[#CBD5E1]/35 group-hover:border-[#475569]/60',
+  [ChannelPlatform.Bedding]:
+    'bg-[#6366F1]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#6366F1]/35 dark:border-[#A5B4FC]/40 group-hover:border-[#6366F1]/65',
+
+  // Tech, Desk & Gaming Niches
+  [ChannelPlatform.Tech]:
+    'bg-[#2563EB]/[0.08] dark:bg-[#3B82F6]/[0.16] border-[#2563EB]/35 dark:border-[#60A5FA]/40 group-hover:border-[#2563EB]/65',
+  [ChannelPlatform.Desk]:
+    'bg-[#4F46E5]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#4F46E5]/35 dark:border-[#818CF8]/40 group-hover:border-[#4F46E5]/65',
+  [ChannelPlatform.Gaming]:
+    'bg-[#7C3AED]/[0.09] dark:bg-[#8B5CF6]/[0.18] border-[#7C3AED]/35 dark:border-[#A78BFA]/40 group-hover:border-[#7C3AED]/65',
+  [ChannelPlatform.Audio]:
+    'bg-[#E11D48]/[0.08] dark:bg-[#F43F5E]/[0.16] border-[#E11D48]/35 dark:border-[#FB7185]/40 group-hover:border-[#E11D48]/65',
+  [ChannelPlatform.Camera]:
+    'bg-[#0891B2]/[0.09] dark:bg-[#06B6D4]/[0.16] border-[#0891B2]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0891B2]/65',
+  [ChannelPlatform.SmartHome]:
+    'bg-[#059669]/[0.09] dark:bg-[#10B981]/[0.16] border-[#059669]/35 dark:border-[#34D399]/40 group-hover:border-[#059669]/65',
+
+  // Health, Fitness & Outdoors Niches
+  [ChannelPlatform.Fitness]:
+    'bg-[#06B6D4]/[0.09] dark:bg-[#06B6D4]/[0.16] border-[#06B6D4]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0D9488]/65 dark:group-hover:border-[#22D3EE]/70',
+  [ChannelPlatform.Health]:
+    'bg-[#EF4444]/[0.08] dark:bg-[#EF4444]/[0.16] border-[#EF4444]/35 dark:border-[#F87171]/40 group-hover:border-[#EF4444]/65',
+  [ChannelPlatform.Sports]:
+    'bg-[#D97706]/[0.09] dark:bg-[#F59E0B]/[0.16] border-[#D97706]/35 dark:border-[#FBBF24]/40 group-hover:border-[#D97706]/65',
+  [ChannelPlatform.Outdoor]:
+    'bg-[#15803D]/[0.09] dark:bg-[#22C55E]/[0.16] border-[#15803D]/35 dark:border-[#4ADE80]/40 group-hover:border-[#15803D]/65',
+  [ChannelPlatform.Travel]:
+    'bg-[#0284C7]/[0.09] dark:bg-[#0EA5E9]/[0.16] border-[#0284C7]/35 dark:border-[#38BDF8]/40 group-hover:border-[#0284C7]/65',
+  [ChannelPlatform.Ergonomic]:
+    'bg-[#4F46E5]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#6366F1]/35 dark:border-[#818CF8]/40 group-hover:border-[#2563EB]/65 dark:group-hover:border-[#818CF8]/70',
+
+  // Hobbies, Family & Lifestyle Niches
+  [ChannelPlatform.Craft]:
+    'bg-[#E11D48]/[0.08] dark:bg-[#FB7185]/[0.15] border-[#FB7185]/40 dark:border-[#FDA4AF]/40 group-hover:border-[#E11D48]/65 dark:group-hover:border-[#FDA4AF]/70',
+  [ChannelPlatform.Art]:
+    'bg-[#C026D3]/[0.08] dark:bg-[#D946EF]/[0.16] border-[#C026D3]/35 dark:border-[#E879F9]/40 group-hover:border-[#C026D3]/65',
+  [ChannelPlatform.Pets]:
+    'bg-[#EA580C]/[0.09] dark:bg-[#F97316]/[0.16] border-[#EA580C]/35 dark:border-[#FB923C]/40 group-hover:border-[#EA580C]/65',
+  [ChannelPlatform.Baby]:
+    'bg-[#EC4899]/[0.08] dark:bg-[#EC4899]/[0.16] border-[#EC4899]/35 dark:border-[#F472B6]/40 group-hover:border-[#EC4899]/65',
+  [ChannelPlatform.Toys]:
+    'bg-[#F59E0B]/[0.10] dark:bg-[#F59E0B]/[0.16] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#F59E0B]/65',
+  [ChannelPlatform.Books]:
+    'bg-[#0F766E]/[0.09] dark:bg-[#14B8A6]/[0.16] border-[#0F766E]/35 dark:border-[#2DD4BF]/40 group-hover:border-[#0F766E]/65',
+  [ChannelPlatform.Music]:
+    'bg-[#9333EA]/[0.08] dark:bg-[#A855F7]/[0.16] border-[#9333EA]/35 dark:border-[#C084FC]/40 group-hover:border-[#9333EA]/65',
+  [ChannelPlatform.Auto]:
+    'bg-[#DC2626]/[0.08] dark:bg-[#EF4444]/[0.16] border-[#DC2626]/35 dark:border-[#F87171]/40 group-hover:border-[#DC2626]/65',
+
+  // Digital, Services & Deals Niches
+  [ChannelPlatform.Digital]:
+    'bg-[#4F46E5]/[0.08] dark:bg-[#6366F1]/[0.16] border-[#4F46E5]/35 dark:border-[#818CF8]/40 group-hover:border-[#4F46E5]/65',
+  [ChannelPlatform.Education]:
+    'bg-[#1D4ED8]/[0.08] dark:bg-[#3B82F6]/[0.16] border-[#1D4ED8]/35 dark:border-[#60A5FA]/40 group-hover:border-[#1D4ED8]/65',
+  [ChannelPlatform.Finance]:
+    'bg-[#047857]/[0.09] dark:bg-[#10B981]/[0.16] border-[#047857]/35 dark:border-[#34D399]/40 group-hover:border-[#047857]/65',
+  [ChannelPlatform.Gift]:
+    'bg-[#E11D48]/[0.08] dark:bg-[#F43F5E]/[0.16] border-[#E11D48]/35 dark:border-[#FB7185]/40 group-hover:border-[#E11D48]/65',
+  [ChannelPlatform.Deals]:
+    'bg-[#EF4444]/[0.09] dark:bg-[#EF4444]/[0.16] border-[#EF4444]/35 dark:border-[#FB7185]/40 group-hover:border-[#EF4444]/65',
+  [ChannelPlatform.RealEstate]:
+    'bg-[#0F766E]/[0.09] dark:bg-[#14B8A6]/[0.16] border-[#0F766E]/35 dark:border-[#2DD4BF]/40 group-hover:border-[#0F766E]/65',
 };
 
 const SOCIAL_PILL_BORDER_STYLES: Partial<Record<ChannelPlatform, string>> = {
