@@ -3,7 +3,7 @@
 import {
   ConversionDonutChart,
   ConversionFunnelChart,
-  GlassCustomDatePopover,
+  GlassDateRangeDropdown,
   GlassShopDropdown,
   PeakHoursChart,
   RetentionCohortPanel,
@@ -77,7 +77,12 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
-type DashboardTab = "overview" | "shops_links" | "audience" | "health" | "activity";
+type DashboardTab =
+  | "overview"
+  | "shops_links"
+  | "audience"
+  | "health"
+  | "activity";
 type ActivityFilter = "all" | "views" | "engaged" | "actions" | "issues";
 
 const GRANULARITY_OPTIONS: Array<{
@@ -87,20 +92,6 @@ const GRANULARITY_OPTIONS: Array<{
   { value: "day", label: "Ngày" },
   { value: "week", label: "Tuần" },
   { value: "month", label: "Tháng" },
-];
-
-const PRESET_OPTIONS: Array<{
-  value: Exclude<AnalyticsDatePreset, "custom">;
-  label: string;
-}> = [
-  { value: "today", label: "Hôm nay" },
-  { value: "yesterday", label: "Hôm qua" },
-  { value: "7d", label: "7 ngày" },
-  { value: "this_week", label: "Tuần này" },
-  { value: "30d", label: "30 ngày" },
-  { value: "this_month", label: "Tháng này" },
-  { value: "90d", label: "90 ngày" },
-  { value: "12m", label: "12 tháng" },
 ];
 
 const BROWSER_LABELS: Record<string, string> = {
@@ -351,7 +342,14 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   );
   for (const c of data.channels) {
     lines.push(
-      [c.channel, c.sessions, c.bounces, c.bounceRatePct, c.avgDurationSec, c.pageviews]
+      [
+        c.channel,
+        c.sessions,
+        c.bounces,
+        c.bounceRatePct,
+        c.avgDurationSec,
+        c.pageviews,
+      ]
         .map(escapeCsvCell)
         .join(","),
     );
@@ -727,12 +725,24 @@ export function AnalyticsDashboardClient() {
   const lcpP75 = data?.webVitals.lcp.p75 ?? null;
   const lcpBadge =
     lcpP75 === null
-      ? { text: "--", color: "text-light-on-surface-variant dark:text-[#9EB5AA]" }
+      ? {
+          text: "--",
+          color: "text-light-on-surface-variant dark:text-[#9EB5AA]",
+        }
       : lcpP75 <= 2500
-        ? { text: `${(lcpP75 / 1000).toFixed(2)}s`, color: "text-[#16A34A] dark:text-[#34D399]" }
+        ? {
+            text: `${(lcpP75 / 1000).toFixed(2)}s`,
+            color: "text-[#16A34A] dark:text-[#34D399]",
+          }
         : lcpP75 <= 4000
-          ? { text: `${(lcpP75 / 1000).toFixed(2)}s`, color: "text-[#D97706] dark:text-[#FBBF24]" }
-          : { text: `${(lcpP75 / 1000).toFixed(2)}s`, color: "text-rose-600 dark:text-rose-400" };
+          ? {
+              text: `${(lcpP75 / 1000).toFixed(2)}s`,
+              color: "text-[#D97706] dark:text-[#FBBF24]",
+            }
+          : {
+              text: `${(lcpP75 / 1000).toFixed(2)}s`,
+              color: "text-rose-600 dark:text-rose-400",
+            };
 
   const tabs: Array<{
     id: DashboardTab;
@@ -756,7 +766,7 @@ export function AnalyticsDashboardClient() {
       id: "audience",
       label: "Traffic & Khán giả",
       icon: <Globe className="w-3.5 h-3.5" />,
-      badge: data?.channels.length ? `${data.channels.length} kênh` : undefined,
+      badge: data?.channels.length ? data.channels.length : undefined,
     },
     {
       id: "health",
@@ -767,7 +777,7 @@ export function AnalyticsDashboardClient() {
     },
     {
       id: "activity",
-      label: "Hoạt động gần đây",
+      label: "Hoạt động",
       icon: <Radio className="w-3.5 h-3.5" />,
       badge: data?.liveEvents.length || undefined,
       badgeTone: (data?.realtime.active30m ?? 0) > 0 ? "live" : "default",
@@ -789,130 +799,225 @@ export function AnalyticsDashboardClient() {
       </div>
 
       <div className="relative z-10 max-w-6xl mx-auto flex flex-col gap-4">
-        {/* Top Header */}
-        <header className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/82 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <Link
-              href="/"
-              className="mt-0.5 inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors shrink-0"
-              aria-label="Quay lại trang chủ"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </Link>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-7 h-7 rounded-lg bg-[#10B981]/15 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
-                  <BarChart3 className="w-4 h-4" />
-                </span>
-                <h1 className="font-headline text-headline-lg text-light-primary dark:text-[#86E6BF]">
-                  Bio Analytics
-                </h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
-                  <Clock className="w-3 h-3" />
-                  GMT+7
-                </span>
-                {data?.configured && (
-                  <span
-                    className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 text-[#2563EB] dark:text-[#60A5FA]"
-                    title={`5 phút qua: ${data.realtime.active5m} · 30 phút qua: ${data.realtime.active30m} · 24 giờ qua: ${data.realtime.active24h}`}
-                  >
+        {/* Unified Top Header + Divider + Segmented Tabs & Selectors */}
+        <header className="relative z-30 liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/82 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3.5">
+          {/* Top Row: Brand, Status Pills & Compact Action Controls */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <Link
+                href="/"
+                className="mt-0.5 inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors shrink-0"
+                aria-label="Quay lại trang chủ"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </Link>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-7 h-7 rounded-lg bg-[#10B981]/15 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                    <BarChart3 className="w-4 h-4" />
+                  </span>
+                  <h1 className="font-headline text-headline-lg text-light-primary dark:text-[#86E6BF]">
+                    Bio Analytics
+                  </h1>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                    <Clock className="w-3 h-3" />
+                    GMT+7
+                  </span>
+                  {data?.configured && (
                     <span
-                      className={`w-2 h-2 rounded-full ${
-                        data.realtime.active30m > 0
-                          ? "bg-[#10B981] animate-pulse"
-                          : "bg-[#60A5FA]/70"
-                      }`}
-                    />
-                    {data.realtime.active30m > 0
-                      ? `${data.realtime.active30m} online (30p)`
-                      : `${fmtNum(data.realtime.active24h)} khách / 24h`}
-                  </span>
-                )}
-                {data?.dateRange && (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-light-on-surface-variant dark:text-[#9EB5AA]">
-                    <CalendarRange className="w-3.5 h-3.5 opacity-70" />
-                    {data.dateRange.startDate} → {data.dateRange.endDate}
-                  </span>
-                )}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 text-[#2563EB] dark:text-[#60A5FA]"
+                      title={`5 phút qua: ${data.realtime.active5m} · 30 phút qua: ${data.realtime.active30m} · 24 giờ qua: ${data.realtime.active24h}`}
+                    >
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          data.realtime.active30m > 0
+                            ? "bg-[#10B981] animate-pulse"
+                            : "bg-[#60A5FA]/70"
+                        }`}
+                      />
+                      {data.realtime.active30m > 0
+                        ? `${data.realtime.active30m} online (30p)`
+                        : `${fmtNum(data.realtime.active24h)} khách / 24h`}
+                    </span>
+                  )}
+                  {data?.dateRange && (
+                    <span className="inline-flex items-center gap-1 text-xs font-mono text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <CalendarRange className="w-3.5 h-3.5 opacity-70" />
+                      {data.dateRange.startDate} → {data.dateRange.endDate}
+                    </span>
+                  )}
+                </div>
+                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] mt-0.5">
+                  Phân tích toàn diện: Traffic/Web Vitals/Retention
+                </p>
               </div>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] mt-0.5">
-                Phân tích toàn diện từ PostHog: Traffic, Phễu chuyển đổi, Kênh
-                thu hút, Web Vitals, Retention &amp; Hoạt động thực tế
-              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                title={
+                  isDark
+                    ? "Chuyển sang giao diện sáng"
+                    : "Chuyển sang giao diện tối"
+                }
+                aria-label={
+                  isDark
+                    ? "Chuyển sang giao diện sáng"
+                    : "Chuyển sang giao diện tối"
+                }
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
+              >
+                {isDark ? (
+                  <Sun className="w-4 h-4" />
+                ) : (
+                  <Moon className="w-4 h-4" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setForceFresh(false);
+                  setExcludeDev((prev) => !prev);
+                }}
+                title={
+                  excludeDev
+                    ? "Đang lọc: Chỉ Production (nhấn để gồm cả Localhost)"
+                    : "Đang gồm Localhost (nhấn để chỉ xem Production)"
+                }
+                aria-label={
+                  excludeDev
+                    ? "Chỉ Production — nhấn để gồm Localhost"
+                    : "Gồm Localhost — nhấn để chỉ xem Production"
+                }
+                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-all cursor-pointer border ${
+                  excludeDev
+                    ? "bg-light-surface-container dark:bg-white/[0.08] border-transparent text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white"
+                    : "bg-amber-500/15 dark:bg-amber-500/20 border-amber-500/35 text-amber-700 dark:text-amber-300"
+                }`}
+              >
+                <FlaskConical className="w-4 h-4" />
+              </button>
+
+              {data?.posthogAppUrl && (
+                <a
+                  href={data.posthogAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Mở PostHog"
+                  aria-label="Mở PostHog"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+              )}
+
+              {data?.configured && (
+                <button
+                  type="button"
+                  onClick={() => downloadAnalyticsCsv(data)}
+                  title="Tải xuống báo cáo CSV"
+                  aria-label="Tải xuống báo cáo CSV"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleRefresh}
+                disabled={loading}
+                title="Làm mới dữ liệu"
+                aria-label="Làm mới dữ liệu"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                />
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label={
-                isDark
-                  ? "Chuyển sang giao diện sáng"
-                  : "Chuyển sang giao diện tối"
-              }
-              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
-            >
-              {isDark ? (
-                <Sun className="w-4 h-4" />
-              ) : (
-                <Moon className="w-4 h-4" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setLoading(true);
-                setForceFresh(false);
-                setExcludeDev((prev) => !prev);
-              }}
-              title="Bật/tắt lọc lượt truy cập thử nghiệm từ localhost"
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-label-sm transition-all cursor-pointer border ${
-                excludeDev
-                  ? "bg-light-surface-container dark:bg-white/[0.08] border-transparent text-light-on-surface-variant dark:text-[#B4C7BE]"
-                  : "bg-amber-500/15 dark:bg-amber-500/20 border-amber-500/35 text-amber-700 dark:text-amber-300 font-semibold"
-              }`}
-            >
-              <FlaskConical className="w-3.5 h-3.5" />
-              <span>{excludeDev ? "Chỉ Production" : "Gồm Localhost"}</span>
-            </button>
-
-            {data?.configured && (
-              <button
-                type="button"
-                onClick={() => downloadAnalyticsCsv(data)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-label-sm text-light-on-surface dark:text-[#E5F2EC] hover:opacity-85 transition-opacity cursor-pointer"
+          {/* Divider + Single-Row Segmented Tabs + Time Select & Shop Select */}
+          {!requiresAuth && (
+            <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5">
+              {/* Segmented Pill Tab Control (exact h-10 matching select buttons) */}
+              <div
+                role="tablist"
+                aria-label="Mục thống kê"
+                className="inline-flex items-center gap-1 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] overflow-x-auto max-w-full"
               >
-                <Download className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
-                <span>Export CSV</span>
-              </button>
-            )}
+                {tabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
+                        isActive
+                          ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
+                          : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+                      }`}
+                    >
+                      {tab.icon}
+                      <span>{tab.label}</span>
+                      {tab.badge !== undefined && (
+                        <span
+                          className={`inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none font-bold tabular-nums ${
+                            tab.badgeTone === "alert"
+                              ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                              : tab.badgeTone === "live"
+                                ? "bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7]"
+                                : isActive
+                                  ? "bg-[#10B981]/14 dark:bg-[#10B981]/22 text-[#047857] dark:text-[#6EE7B7]"
+                                  : "bg-light-surface-container-high/80 dark:bg-white/[0.09] text-light-on-surface-variant dark:text-[#B4C7BE]"
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
 
-            {data?.posthogAppUrl && (
-              <a
-                href={data.posthogAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-label-sm text-light-on-surface dark:text-[#E5F2EC] hover:opacity-85 transition-opacity"
-              >
-                <span>PostHog</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            )}
+              {/* Right Selectors: Time Range Select + Shop Select */}
+              <div className="flex items-center gap-2 shrink-0">
+                <GlassDateRangeDropdown
+                  preset={preset}
+                  fromDate={customFrom || data?.dateRange.startDate || ""}
+                  toDate={customTo || data?.dateRange.endDate || ""}
+                  onSelectPreset={handleSelectPreset}
+                  onApplyCustom={(from, to) => {
+                    setLoading(true);
+                    setForceFresh(false);
+                    setCustomFrom(from);
+                    setCustomTo(to);
+                    setPreset("custom");
+                  }}
+                />
 
-            <button
-              type="button"
-              onClick={handleRefresh}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              <span>Làm mới</span>
-            </button>
-          </div>
+                <GlassShopDropdown
+                  shops={data?.availableShops ?? []}
+                  selectedShop={selectedShop}
+                  onChange={(next) => {
+                    setLoading(true);
+                    setForceFresh(false);
+                    setShopPage(1);
+                    setLinkPage(1);
+                    setSelectedShop(next);
+                  }}
+                />
+              </div>
+            </div>
+          )}
         </header>
 
         {/* Auth Lock Screen */}
@@ -954,92 +1059,6 @@ export function AnalyticsDashboardClient() {
           </section>
         ) : (
           <>
-            {/* Filter Toolbar + Section Navigation Tabs */}
-            <section className="relative z-30 liquid-glass-card rounded-2xl p-3 sm:px-4 sm:py-3 bg-light-surface-container-lowest/78 dark:bg-[#111B17]/74 border border-light-surface-container-lowest/88 dark:border-white/[0.11] flex flex-col gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                {/* Date Presets + Custom Date Range */}
-                <div className="flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
-                  {PRESET_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => handleSelectPreset(opt.value)}
-                      className={`px-2.5 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
-                        preset === opt.value
-                          ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
-                          : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-
-                  <GlassCustomDatePopover
-                    active={preset === "custom"}
-                    fromDate={customFrom || data?.dateRange.startDate || ""}
-                    toDate={customTo || data?.dateRange.endDate || ""}
-                    onApply={(from, to) => {
-                      setLoading(true);
-                      setForceFresh(false);
-                      setCustomFrom(from);
-                      setCustomTo(to);
-                      setPreset("custom");
-                    }}
-                  />
-                </div>
-
-                {/* Custom Glass Shop Selector */}
-                <GlassShopDropdown
-                  shops={data?.availableShops ?? []}
-                  selectedShop={selectedShop}
-                  onChange={(next) => {
-                    setLoading(true);
-                    setForceFresh(false);
-                    setShopPage(1);
-                    setLinkPage(1);
-                    setSelectedShop(next);
-                  }}
-                />
-              </div>
-
-              {/* PostHog-style Dashboard Tabs */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pt-1 border-t border-light-outline-variant/25 dark:border-white/[0.07]">
-                {tabs.map((tab) => {
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-label-sm whitespace-nowrap transition-all cursor-pointer ${
-                        isActive
-                          ? "bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] font-semibold shadow-xs"
-                          : "text-light-on-surface-variant dark:text-[#A4B9AE] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.06] hover:text-light-on-surface dark:hover:text-white"
-                      }`}
-                    >
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                      {tab.badge !== undefined && (
-                        <span
-                          className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
-                            isActive
-                              ? "bg-white/20 dark:bg-black/20 text-white dark:text-[#052E20]"
-                              : tab.badgeTone === "alert"
-                                ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                                : tab.badgeTone === "live"
-                                  ? "bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7]"
-                                  : "bg-light-surface-container dark:bg-white/[0.09] text-light-on-surface-variant dark:text-[#B4C7BE]"
-                          }`}
-                        >
-                          {tab.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
             {/* Setup Notice when Personal API Key or Project ID is missing */}
             {data && !data.configured && (
               <section className="liquid-glass-card rounded-2xl p-5 bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-500/30 flex flex-col gap-3">
@@ -1157,7 +1176,10 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                         <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
                           <DeltaBadge value={data?.deltas.sessionsPct} />
                           <span>
-                            TB {fmtDuration(data?.overview.avgSessionDurationSec ?? 0)}
+                            TB{" "}
+                            {fmtDuration(
+                              data?.overview.avgSessionDurationSec ?? 0,
+                            )}
                           </span>
                         </div>
                       </article>
@@ -1186,7 +1208,8 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                             suffix="đ%"
                           />
                           <span>
-                            Cuộn TB {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
+                            Cuộn TB{" "}
+                            {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
                           </span>
                         </div>
                       </article>
@@ -1279,7 +1302,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           </span>
                         </div>
                         <div className="flex items-baseline gap-2">
-                          <span className={`font-headline text-2xl font-bold tabular-nums ${lcpBadge.color}`}>
+                          <span
+                            className={`font-headline text-2xl font-bold tabular-nums ${lcpBadge.color}`}
+                          >
                             LCP {lcpBadge.text}
                           </span>
                         </div>
@@ -1408,13 +1433,19 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       </div>
                     </div>
                     <ConversionFunnelChart
-                      uniqueVisitors={data?.overview.effectiveUniqueVisitors ?? 0}
+                      uniqueVisitors={
+                        data?.overview.effectiveUniqueVisitors ?? 0
+                      }
                       uniqueEngaged={data?.overview.uniqueEngagedVisitors ?? 0}
-                      uniqueAnyLinkActors={data?.overview.uniqueAnyLinkActors ?? 0}
+                      uniqueAnyLinkActors={
+                        data?.overview.uniqueAnyLinkActors ?? 0
+                      }
                       uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
                       uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
                       engagedDwellCount={data?.overview.engagedDwellCount ?? 0}
-                      engagedScrollCount={data?.overview.engagedScrollCount ?? 0}
+                      engagedScrollCount={
+                        data?.overview.engagedScrollCount ?? 0
+                      }
                     />
                   </article>
 
@@ -1434,7 +1465,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       </div>
                     </div>
                     <ConversionDonutChart
-                      uniqueVisitors={data?.overview.effectiveUniqueVisitors ?? 0}
+                      uniqueVisitors={
+                        data?.overview.effectiveUniqueVisitors ?? 0
+                      }
                       uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
                       uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
                       conversionRate={data?.overview.copyLinkVisitorRate ?? 0}
@@ -1859,7 +1892,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                                         {link.linkDomain || link.linkUrl}
                                         {link.avgTimeToCopySec > 0 && (
                                           <span className="ml-2 text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                            · TB {fmtDuration(link.avgTimeToCopySec)} để copy
+                                            · TB{" "}
+                                            {fmtDuration(link.avgTimeToCopySec)}{" "}
+                                            để copy
                                           </span>
                                         )}
                                       </div>
@@ -1953,7 +1988,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           <th className="py-2 px-3 text-right">Sessions</th>
                           <th className="py-2 px-3 text-right">Pageviews</th>
                           <th className="py-2 px-3 text-right">Bounce Rate</th>
-                          <th className="py-2 pl-3 text-right">Thời lượng TB</th>
+                          <th className="py-2 pl-3 text-right">
+                            Thời lượng TB
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2251,7 +2288,10 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           techMode === "browsers"
                             ? (data?.webBrowsers ?? [])
                             : (data?.operatingSystems ?? []);
-                        const totalTech = list.reduce((s, x) => s + x.visits, 0);
+                        const totalTech = list.reduce(
+                          (s, x) => s + x.visits,
+                          0,
+                        );
                         if (list.length === 0) {
                           return (
                             <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
@@ -2262,10 +2302,14 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                         return list.map((item) => {
                           const share =
                             totalTech > 0
-                              ? Math.round((item.visits / totalTech) * 1000) / 10
+                              ? Math.round((item.visits / totalTech) * 1000) /
+                                10
                               : 0;
                           return (
-                            <div key={item.name} className="flex flex-col gap-1">
+                            <div
+                              key={item.name}
+                              className="flex flex-col gap-1"
+                            >
                               <div className="flex items-center justify-between text-body-sm">
                                 <span className="font-medium text-light-on-surface dark:text-white truncate">
                                   {item.name}
@@ -2434,10 +2478,30 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     webVitals={
                       data?.webVitals ?? {
                         samples: 0,
-                        lcp: { p75: null, good: 0, needsImprovement: 0, poor: 0 },
-                        fcp: { p75: null, good: 0, needsImprovement: 0, poor: 0 },
-                        inp: { p75: null, good: 0, needsImprovement: 0, poor: 0 },
-                        cls: { p75: null, good: 0, needsImprovement: 0, poor: 0 },
+                        lcp: {
+                          p75: null,
+                          good: 0,
+                          needsImprovement: 0,
+                          poor: 0,
+                        },
+                        fcp: {
+                          p75: null,
+                          good: 0,
+                          needsImprovement: 0,
+                          poor: 0,
+                        },
+                        inp: {
+                          p75: null,
+                          good: 0,
+                          needsImprovement: 0,
+                          poor: 0,
+                        },
+                        cls: {
+                          p75: null,
+                          good: 0,
+                          needsImprovement: 0,
+                          poor: 0,
+                        },
                         byPath: [],
                       }
                     }
@@ -2470,7 +2534,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     {(data?.exceptions ?? []).length === 0 ? (
                       <div className="py-6 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-[#047857] dark:text-[#6EE7B7]">
                         <CheckCircle2 className="w-6 h-6" />
-                        <p>Không ghi nhận ngoại lệ JavaScript nào trong kỳ này.</p>
+                        <p>
+                          Không ghi nhận ngoại lệ JavaScript nào trong kỳ này.
+                        </p>
                       </div>
                     ) : (
                       <div className="flex flex-col gap-2">
@@ -2574,7 +2640,10 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       <div className="font-headline text-xl font-bold text-[#0891B2] dark:text-[#22D3EE] mt-0.5 tabular-nums">
                         {fmtDuration(data?.overview.avgSessionDurationSec ?? 0)}{" "}
                         <span className="text-xs font-normal text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          / {fmtDuration(data?.overview.medianSessionDurationSec ?? 0)}
+                          /{" "}
+                          {fmtDuration(
+                            data?.overview.medianSessionDurationSec ?? 0,
+                          )}
                         </span>
                       </div>
                     </div>

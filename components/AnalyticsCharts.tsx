@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  AnalyticsDatePreset,
   HourlyTrafficPoint,
   ReferrerStatRow,
   RetentionSummary,
@@ -94,7 +95,7 @@ export function GlassShopDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`liquid-glass-pill inline-flex items-center gap-2 pl-3 pr-3 py-2 rounded-full border text-label-sm transition-all cursor-pointer max-w-[260px] ${
+        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[260px] ${
           open
             ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
             : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
@@ -105,7 +106,7 @@ export function GlassShopDropdown({
           {activeShop ? activeShop.shopName : "Tất cả Shop (Toàn Web)"}
         </span>
         {shops.length > 0 && !activeShop && (
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7] shrink-0">
+          <span className="inline-flex items-center justify-center h-5 px-1.5 rounded-full text-[10px] leading-none font-semibold bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7] shrink-0">
             {shops.length}
           </span>
         )}
@@ -233,20 +234,37 @@ export function GlassShopDropdown({
 }
 
 // ============================================================================
-// 2. Custom Liquid Glass Date Range Popover (GMT+7)
+// 2. Custom Liquid Glass Date Range Select Dropdown (Presets + Custom GMT+7)
 // ============================================================================
-export function GlassCustomDatePopover({
-  active,
+const DATE_PRESET_OPTIONS: Array<{
+  value: Exclude<AnalyticsDatePreset, "custom">;
+  label: string;
+}> = [
+  { value: "today", label: "Hôm nay" },
+  { value: "yesterday", label: "Hôm qua" },
+  { value: "7d", label: "7 ngày" },
+  { value: "this_week", label: "Tuần này" },
+  { value: "30d", label: "30 ngày" },
+  { value: "this_month", label: "Tháng này" },
+  { value: "90d", label: "90 ngày" },
+  { value: "12m", label: "12 tháng" },
+];
+
+export function GlassDateRangeDropdown({
+  preset,
   fromDate,
   toDate,
-  onApply,
+  onSelectPreset,
+  onApplyCustom,
 }: {
-  active: boolean;
+  preset: AnalyticsDatePreset;
   fromDate: string;
   toDate: string;
-  onApply: (from: string, to: string) => void;
+  onSelectPreset: (nextPreset: Exclude<AnalyticsDatePreset, "custom">) => void;
+  onApplyCustom: (from: string, to: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [showCustom, setShowCustom] = useState(preset === "custom");
   const [draftFrom, setDraftFrom] = useState(fromDate);
   const [draftTo, setDraftTo] = useState(toDate);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -272,9 +290,22 @@ export function GlassCustomDatePopover({
     };
   }, [open]);
 
-  const handleOpen = () => {
-    setDraftFrom(fromDate);
-    setDraftTo(toDate);
+  const activeLabel = useMemo(() => {
+    if (preset === "custom" && fromDate && toDate) {
+      return `${fromDate.slice(5)} → ${toDate.slice(5)}`;
+    }
+    return (
+      DATE_PRESET_OPTIONS.find((opt) => opt.value === preset)?.label ??
+      "30 ngày"
+    );
+  }, [preset, fromDate, toDate]);
+
+  const handleToggle = () => {
+    if (!open) {
+      setDraftFrom(fromDate);
+      setDraftTo(toDate);
+      setShowCustom(preset === "custom");
+    }
     setOpen((prev) => !prev);
   };
 
@@ -282,33 +313,37 @@ export function GlassCustomDatePopover({
     <div ref={containerRef} className="relative">
       <button
         type="button"
-        onClick={handleOpen}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-label-sm transition-all cursor-pointer ${
-          active
-            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
-            : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+        onClick={handleToggle}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer whitespace-nowrap ${
+          open
+            ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
+            : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
         }`}
       >
-        <Calendar className="w-3.5 h-3.5" />
-        <span>
-          {active && fromDate && toDate
-            ? `${fromDate.slice(5)} → ${toDate.slice(5)}`
-            : "Tuỳ chọn"}
-        </span>
+        <Calendar className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
+        <span className="font-medium">{activeLabel}</span>
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-light-on-surface-variant dark:text-[#9EB5AA] shrink-0 transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
       </button>
 
       <AnimatePresence>
         {open && (
           <motion.div
+            role="listbox"
             initial={{ opacity: 0, y: 6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.98 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-            className="liquid-glass-card absolute left-0 sm:left-auto sm:right-0 mt-2 w-72 rounded-2xl bg-white/96 dark:bg-[#101C18]/96 border border-light-outline-variant/60 dark:border-white/[0.14] p-4 z-50 shadow-xl flex flex-col gap-3"
+            className="liquid-glass-card absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white/96 dark:bg-[#101C18]/96 border border-light-outline-variant/60 dark:border-white/[0.14] p-3 z-50 shadow-xl flex flex-col gap-2.5"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between px-1">
               <span className="text-label-sm font-semibold text-light-on-surface dark:text-white">
-                Chọn khoảng ngày (GMT+7)
+                Khoảng thời gian (GMT+7)
               </span>
               <button
                 type="button"
@@ -320,43 +355,97 @@ export function GlassCustomDatePopover({
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5">
-              <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
-                <span>Từ ngày</span>
-                <input
-                  type="date"
-                  value={draftFrom}
-                  max={draftTo || undefined}
-                  onChange={(e) => setDraftFrom(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-body-sm text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
-                <span>Đến ngày</span>
-                <input
-                  type="date"
-                  value={draftTo}
-                  min={draftFrom || undefined}
-                  onChange={(e) => setDraftTo(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-body-sm text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
-                />
-              </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {DATE_PRESET_OPTIONS.map((opt) => {
+                const isSelected = preset === opt.value && !showCustom;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onSelectPreset(opt.value);
+                      setShowCustom(false);
+                      setOpen(false);
+                    }}
+                    className={`flex items-center justify-between gap-1.5 px-3 py-2 rounded-xl text-left text-label-sm transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                        : "text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    {isSelected && (
+                      <Check className="w-3.5 h-3.5 shrink-0 text-[#10B981]" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            <button
-              type="button"
-              disabled={!draftFrom || !draftTo}
-              onClick={() => {
-                if (draftFrom && draftTo) {
-                  onApply(draftFrom, draftTo);
-                  setOpen(false);
-                }
-              }}
-              className="w-full py-2 rounded-full bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
-            >
-              Áp dụng khoảng thời gian
-            </button>
+            <div className="border-t border-light-outline-variant/30 dark:border-white/[0.08] pt-2">
+              <button
+                type="button"
+                onClick={() => setShowCustom((prev) => !prev)}
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-label-sm transition-colors cursor-pointer ${
+                  showCustom || preset === "custom"
+                    ? "bg-[#10B981]/12 dark:bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                    : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5" />
+                  Tuỳ chọn ngày cụ thể
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    showCustom ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {showCustom && (
+                <div className="mt-2.5 px-1 flex flex-col gap-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <span>Từ ngày</span>
+                      <input
+                        type="date"
+                        value={draftFrom}
+                        max={draftTo || undefined}
+                        onChange={(e) => setDraftFrom(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-xs text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
+                      />
+                    </label>
+                    <label className="flex flex-col gap-1 text-[11px] font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <span>Đến ngày</span>
+                      <input
+                        type="date"
+                        value={draftTo}
+                        min={draftFrom || undefined}
+                        onChange={(e) => setDraftTo(e.target.value)}
+                        className="w-full px-2.5 py-1.5 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/60 dark:border-white/[0.12] text-xs text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
+                      />
+                    </label>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!draftFrom || !draftTo}
+                    onClick={() => {
+                      if (draftFrom && draftTo) {
+                        onApplyCustom(draftFrom, draftTo);
+                        setOpen(false);
+                      }
+                    }}
+                    className="w-full py-2 rounded-full bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-50"
+                  >
+                    Áp dụng khoảng ngày
+                  </button>
+                </div>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1301,51 +1390,69 @@ export function PeakHoursChart({
       )}
 
       <div
-        className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 items-end h-32 pt-2"
+        className="w-full overflow-x-auto"
         onMouseLeave={() => setHoveredHour(null)}
       >
-        {data.map((d) => {
-          const pct = d.visits > 0 ? Math.max(8, Math.round((d.visits / maxVisits) * 100)) : 3;
-          const isPeak = peakPoint && d.hour === peakPoint.hour && d.visits > 0;
-          const isActive = activePoint?.hour === d.hour;
-          const hasActions = d.linkCopies + d.linkClicks > 0;
-          return (
-            <button
-              key={d.hour}
-              type="button"
-              onMouseEnter={() => setHoveredHour(d.hour)}
-              onClick={() => setHoveredHour(d.hour)}
-              className="group flex flex-col items-center justify-end h-full gap-1 cursor-pointer focus:outline-none"
-              title={`${String(d.hour).padStart(2, "0")}:00 — ${d.visits} views, ${d.uniqueVisitors} visitors`}
-            >
-              <div className="w-full flex-1 flex items-end justify-center">
-                <div
-                  className={`w-full max-w-[16px] rounded-t-md transition-all ${
-                    isPeak
-                      ? "bg-gradient-to-t from-[#059669] to-[#34D399]"
-                      : hasActions
-                        ? "bg-gradient-to-t from-[#EA580C] to-[#FBBF24]"
-                        : d.visits > 0
-                          ? isActive
-                            ? "bg-[#2563EB] dark:bg-[#60A5FA]"
-                            : "bg-[#3B82F6]/65 dark:bg-[#3B82F6]/55 group-hover:bg-[#2563EB]"
-                          : "bg-light-surface-container dark:bg-white/[0.06]"
+        <div className="min-w-[360px] flex flex-col">
+          {/* Uniform-baseline 24-hour bars */}
+          <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 items-end h-28 pt-2 border-b border-light-outline-variant/35 dark:border-white/[0.10]">
+            {data.map((d) => {
+              const pct =
+                d.visits > 0
+                  ? Math.max(8, Math.round((d.visits / maxVisits) * 100))
+                  : 4;
+              const isPeak =
+                peakPoint && d.hour === peakPoint.hour && d.visits > 0;
+              const isActive = activePoint?.hour === d.hour;
+              const hasActions = d.linkCopies + d.linkClicks > 0;
+              return (
+                <button
+                  key={d.hour}
+                  type="button"
+                  onMouseEnter={() => setHoveredHour(d.hour)}
+                  onClick={() => setHoveredHour(d.hour)}
+                  className="group h-full flex items-end justify-center cursor-pointer focus:outline-none"
+                  title={`${String(d.hour).padStart(2, "0")}:00 — ${d.visits} views, ${d.uniqueVisitors} visitors`}
+                >
+                  <div
+                    className={`w-full max-w-[14px] rounded-t-md transition-all ${
+                      isPeak
+                        ? "bg-gradient-to-t from-[#059669] to-[#34D399]"
+                        : hasActions
+                          ? "bg-gradient-to-t from-[#EA580C] to-[#FBBF24]"
+                          : d.visits > 0
+                            ? isActive
+                              ? "bg-[#2563EB] dark:bg-[#60A5FA]"
+                              : "bg-[#3B82F6]/65 dark:bg-[#3B82F6]/55 group-hover:bg-[#2563EB]"
+                            : "bg-light-surface-container dark:bg-white/[0.06]"
+                    }`}
+                    style={{ height: `${pct}%` }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Dedicated aligned X-axis label row below baseline */}
+          <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-1 pt-1.5">
+            {data.map((d) => {
+              const isActive = activePoint?.hour === d.hour;
+              const showLabel = d.hour % 3 === 0 || d.hour === 23;
+              return (
+                <span
+                  key={`lbl-${d.hour}`}
+                  className={`h-4 leading-4 text-center text-[9px] font-mono tabular-nums select-none ${
+                    isActive
+                      ? "text-light-on-surface dark:text-white font-bold"
+                      : "text-light-on-surface-variant/80 dark:text-[#8DA599]"
                   }`}
-                  style={{ height: `${pct}%` }}
-                />
-              </div>
-              <span
-                className={`text-[9px] font-mono tabular-nums ${
-                  isActive
-                    ? "text-light-on-surface dark:text-white font-bold"
-                    : "text-light-on-surface-variant/80 dark:text-[#8DA599]"
-                }`}
-              >
-                {d.hour % 3 === 0 ? `${d.hour}h` : ""}
-              </span>
-            </button>
-          );
-        })}
+                >
+                  {showLabel ? `${d.hour}h` : "\u00A0"}
+                </span>
+              );
+            })}
+          </div>
+        </div>
       </div>
     </div>
   );
