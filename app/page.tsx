@@ -1,11 +1,7 @@
-import { MintifyHubClient } from "@/components/MintifyHubClient";
-import {
-  fetchShopDataFromSheet,
-  resolveShopIdentifier,
-} from "@/lib/google-sheets";
-import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
+import { HomeGatewayClient } from "@/components/HomeGatewayClient";
+import { resolveShopIdentifier } from "@/lib/google-sheets";
+import { PROFILE } from "@/lib/mintify-data";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 interface HomePageProps {
@@ -32,31 +28,18 @@ async function extractLegacyId(
   return trimmed ? trimmed : null;
 }
 
-async function loadHomeShopContext(
-  searchParams: HomePageProps["searchParams"],
-) {
-  const rawId = await extractLegacyId(searchParams);
-  const reqHeaders = await headers();
-  const hostHeader =
-    reqHeaders.get("x-forwarded-host") || reqHeaders.get("host");
-
-  const identifier = resolveShopIdentifier({
-    idParam: rawId,
-    hostHeader,
-  });
-
-  const shopData = await fetchShopDataFromSheet(identifier);
-  const canonicalPath = rawId ? `/${encodeURIComponent(rawId)}` : "/";
-
-  return { shopData, canonicalPath, rawId };
-}
-
-export async function generateMetadata({
-  searchParams,
-}: HomePageProps): Promise<Metadata> {
-  const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
-  return buildShopMetadata(shopData, canonicalPath);
-}
+export const metadata: Metadata = {
+  title: `${PROFILE.name} — Official Store Link Hub`,
+  description:
+    "Bio Store link hub gateway. Enter a store ID or open a creator's direct bio link to view their official store links.",
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 export default async function HomePage({ searchParams }: HomePageProps) {
   const rawId = await extractLegacyId(searchParams);
@@ -68,16 +51,5 @@ export default async function HomePage({ searchParams }: HomePageProps) {
     }
   }
 
-  const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);
-  const safeJsonLd = buildShopJsonLd(shopData, canonicalPath);
-
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: safeJsonLd }}
-      />
-      <MintifyHubClient shopData={shopData} />
-    </>
-  );
+  return <HomeGatewayClient />;
 }
