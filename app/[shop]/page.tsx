@@ -7,6 +7,15 @@ import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+// Enable Incremental Static Regeneration (on-demand) so shop pages are cached as HTML
+// at the edge/server for 60s instead of running full dynamic SSR on every visitor.
+export const revalidate = 60;
+export const dynamicParams = true;
+
+export function generateStaticParams() {
+  return [];
+}
+
 interface ShopRoutePageProps {
   params: Promise<{ shop: string }>;
 }

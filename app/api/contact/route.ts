@@ -1,7 +1,9 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { flushPostHogLogs, getPostHogLogger, SeverityNumber } from '@/lib/posthog-logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_BODY_BYTES = 16_384;
 
 const ALLOWED_TOPICS = new Set([
   'Brand Partnership',
@@ -24,9 +26,74 @@ function logContact(
   after(flushPostHogLogs);
 }
 
-export async function POST(req: NextRequest) {
+function isSameOrigin(req: NextRequest): boolean {
+  const origin = req.headers.get('origin');
+  if (!origin) return true;
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  if (!host) return false;
   try {
-    const body = await req.json();
+    return new URL(origin).host.toLowerCase() === host;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(req: NextRequest) {
+  if (!isSameOrigin(req)) {
+    return NextResponse.json(
+      { error: 'Invalid request origin.' },
+      { status: 403 }
+    );
+  }
+
+  const ip = getClientIp(req);
+  const limit = checkRateLimit({
+    namespace: 'contact-api',
+    key: ip,
+    limit: 5,
+    windowMs: 10 * 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many inquiries sent recently. Please try again later.' },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(limit.retryAfterSec) },
+      }
+    );
+  }
+
+  const contentLength = Number(req.headers.get('content-length') || '0');
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+    return NextResponse.json(
+      { error: 'Request payload is too large.' },
+      { status: 413 }
+    );
+  }
+
+  try {
+    const rawText = await req.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {
+      return NextResponse.json(
+        { error: 'Request payload is too large.' },
+        { status: 413 }
+      );
+    }
+
+    const body = JSON.parse(rawText) as Record<string, unknown>;
+
+    // Silently discard automated bot submissions that fill the hidden honeypot field
+    if (typeof body?.website === 'string' && body.website.trim().length > 0) {
+      return NextResponse.json({
+        ok: true,
+        referenceId: `MS-${Date.now().toString(36).toUpperCase()}`,
+        receivedAt: new Date().toISOString(),
+      });
+    }
+
     const name = typeof body?.name === 'string' ? body.name.trim() : '';
     const email = typeof body?.email === 'string' ? body.email.trim() : '';
     const topic = typeof body?.topic === 'string' ? body.topic.trim() : 'Brand Partnership';
@@ -35,10 +102,6 @@ export async function POST(req: NextRequest) {
     const shopTab = typeof body?.shopTab === 'string' ? body.shopTab.trim().slice(0, 120) : 'unknown';
 
     if (name.length < 2 || name.length > 100) {
-      logContact(SeverityNumber.WARN, 'Contact inquiry rejected', {
-        reason: 'invalid_name',
-        shop_domain: shopDomain,
-      });
       return NextResponse.json(
         { error: 'Please enter your name (at least 2 characters).' },
         { status: 400 }
@@ -46,10 +109,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (!EMAIL_REGEX.test(email) || email.length > 160) {
-      logContact(SeverityNumber.WARN, 'Contact inquiry rejected', {
-        reason: 'invalid_email',
-        shop_domain: shopDomain,
-      });
       return NextResponse.json(
         { error: 'Please provide a valid email address.' },
         { status: 400 }
@@ -57,10 +116,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (!ALLOWED_TOPICS.has(topic)) {
-      logContact(SeverityNumber.WARN, 'Contact inquiry rejected', {
-        reason: 'invalid_topic',
-        shop_domain: shopDomain,
-      });
       return NextResponse.json(
         { error: 'Please select a valid inquiry topic.' },
         { status: 400 }
@@ -68,10 +123,6 @@ export async function POST(req: NextRequest) {
     }
 
     if (message.length < 10 || message.length > 2000) {
-      logContact(SeverityNumber.WARN, 'Contact inquiry rejected', {
-        reason: 'invalid_message_length',
-        shop_domain: shopDomain,
-      });
       return NextResponse.json(
         { error: 'Please write a brief message (at least 10 characters).' },
         { status: 400 }

@@ -1,15 +1,12 @@
-"use client";
-
-import { ChromeBrowserIcon, SafariBrowserIcon } from "@/components/BrandIcons";
+import {
+  ChromeBrowserIcon,
+  SafariBrowserIcon,
+} from "@/components/BrowserIcons";
 import { Globe } from "lucide-react";
-import { motion } from "motion/react";
 
 export function ShoppingGuideCard() {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+    <section
       aria-labelledby="shopping-guide-heading"
       className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/80 dark:bg-[#111B17]/72 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-2"
     >
@@ -49,6 +46,6 @@ export function ShoppingGuideCard() {
           Copy Link → Open Chrome or Safari → Paste &amp; Shop!
         </p>
       </div>
-    </motion.section>
+    </section>
   );
 }

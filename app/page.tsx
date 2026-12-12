@@ -61,7 +61,11 @@ export async function generateMetadata({
 export default async function HomePage({ searchParams }: HomePageProps) {
   const rawId = await extractLegacyId(searchParams);
   if (rawId) {
-    redirect(`/${encodeURIComponent(rawId)}`);
+    const validated = resolveShopIdentifier({ idParam: rawId });
+    const safeSegment = validated.gid || validated.tabName;
+    if (safeSegment) {
+      redirect(`/${encodeURIComponent(safeSegment)}`);
+    }
   }
 
   const { shopData, canonicalPath } = await loadHomeShopContext(searchParams);

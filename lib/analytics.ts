@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChannelLinkItem, ShopData, ShopProfile } from "@/lib/mintify-data";
-import posthog from "posthog-js";
+import { withPostHog } from "@/lib/posthog-client";
 
 export type InAppBrowserType =
   | "tiktok"
@@ -271,20 +271,21 @@ function captureSafe(
   properties: Record<string, unknown>,
   options?: { sendInstantly?: boolean },
 ) {
-  try {
-    posthog.capture(
-      eventName,
-      properties,
-      options?.sendInstantly ? { transport: "sendBeacon" } : undefined,
-    );
-  } catch {
-    // Analytics must never interrupt user flows
-  }
+  withPostHog(
+    (posthog) => {
+      posthog.capture(
+        eventName,
+        properties,
+        options?.sendInstantly ? { transport: "sendBeacon" } : undefined,
+      );
+    },
+    { urgent: Boolean(options?.sendInstantly) },
+  );
 }
 
 export function registerShopSessionContext(shopCtx: ShopAnalyticsContext) {
-  try {
-    const env = getVisitorEnvironment();
+  const env = getVisitorEnvironment();
+  withPostHog((posthog) => {
     posthog.register_for_session({
       shop_id: shopCtx.shop_id,
       shop_tab: shopCtx.shop_tab,
@@ -295,9 +296,7 @@ export function registerShopSessionContext(shopCtx: ShopAnalyticsContext) {
       is_in_app_browser: env.is_in_app_browser,
       device_category: env.device_category,
     });
-  } catch {
-    // Ignore when PostHog is uninitialized
-  }
+  });
 }
 
 export function trackShopViewed(

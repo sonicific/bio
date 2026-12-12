@@ -271,6 +271,11 @@ export function buildShopJsonLd(shopData: ShopData, pathname = "/"): string {
     ],
   };
 
-  // Escape "<" so untrusted sheet text can never close the script tag
-  return JSON.stringify(graph).replace(/</g, "\\u003c");
+  // Escape HTML-sensitive & JS line-separator characters so untrusted sheet text can never break out of <script>
+  return JSON.stringify(graph)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
 }

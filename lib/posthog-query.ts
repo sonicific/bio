@@ -490,6 +490,7 @@ async function runHogQL(
   query: string,
   values?: Record<string, unknown>,
   attempt = 0,
+  forceFresh = false,
 ): Promise<unknown[][]> {
   const cfg = getPostHogQueryConfig();
   if (!cfg.configured) {
@@ -511,14 +512,15 @@ async function runHogQL(
         query,
         ...(values && Object.keys(values).length > 0 ? { values } : {}),
       },
-      refresh: "force_blocking",
+      refresh: forceFresh ? "force_blocking" : "blocking",
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
 
   if (res.status === 429 && attempt < 1) {
     await new Promise((r) => setTimeout(r, 650));
-    return runHogQL(query, values, attempt + 1);
+    return runHogQL(query, values, attempt + 1, forceFresh);
   }
 
   const payload = (await res.json().catch(() => ({}))) as HogQLResponse;
@@ -536,9 +538,10 @@ async function runHogQL(
 async function safeRunHogQL(
   query: string,
   values?: Record<string, unknown>,
+  forceFresh = false,
 ): Promise<unknown[][]> {
   try {
-    return await runHogQL(query, values);
+    return await runHogQL(query, values, 0, forceFresh);
   } catch {
     return [];
   }
@@ -916,6 +919,7 @@ export async function fetchAnalyticsDashboard({
   to,
   selectedShop,
   excludeDev,
+  forceFresh = false,
 }: {
   preset: AnalyticsDatePreset;
   granularity: AnalyticsGranularity;
@@ -923,6 +927,7 @@ export async function fetchAnalyticsDashboard({
   to?: string | null;
   selectedShop: string | null;
   excludeDev: boolean;
+  forceFresh?: boolean;
 }): Promise<AnalyticsDashboardResponse> {
   const cfg = getPostHogQueryConfig();
   const posthogAppUrl = cfg.projectId
@@ -1579,26 +1584,31 @@ export async function fetchAnalyticsDashboard({
     liveEventRows,
   ] = await runWithConcurrency<unknown[][]>(
     [
-      () => runHogQL(buildOverviewSql(), currentValues),
-      () => runHogQL(buildOverviewSql(), prevValues),
-      () => runHogQL(timeseriesSql, currentValues),
-      () => runHogQL(shopsSql, allShopsValues),
-      () => runHogQL(linksSql, currentValues),
-      () => runHogQL(browsersSql, currentValues),
-      () => runHogQL(referrersSql, currentValues),
-      () => runHogQL(techStackSql, currentValues),
-      () => runHogQL(geoSql, currentValues),
-      () => safeRunHogQL(sessionsChannelsSql, currentValues),
-      () => safeRunHogQL(sessionsPathsSql, currentValues),
-      () => safeRunHogQL(webVitalsOverallSql, currentValues),
-      () => safeRunHogQL(webVitalsByPathSql, currentValues),
-      () => safeRunHogQL(hourlySql, currentValues),
-      () => safeRunHogQL(returningUsersSql, currentValues),
-      () => safeRunHogQL(retentionCohortsSql, currentValues),
-      () => safeRunHogQL(exceptionsSql, currentValues),
-      () => safeRunHogQL(frictionSql, currentValues),
-      () => safeRunHogQL(realtimePulseSql, normalizedShop ? { shop: normalizedShop } : undefined),
-      () => safeRunHogQL(liveEventsSql, currentValues),
+      () => runHogQL(buildOverviewSql(), currentValues, 0, forceFresh),
+      () => runHogQL(buildOverviewSql(), prevValues, 0, forceFresh),
+      () => runHogQL(timeseriesSql, currentValues, 0, forceFresh),
+      () => runHogQL(shopsSql, allShopsValues, 0, forceFresh),
+      () => runHogQL(linksSql, currentValues, 0, forceFresh),
+      () => runHogQL(browsersSql, currentValues, 0, forceFresh),
+      () => runHogQL(referrersSql, currentValues, 0, forceFresh),
+      () => runHogQL(techStackSql, currentValues, 0, forceFresh),
+      () => runHogQL(geoSql, currentValues, 0, forceFresh),
+      () => safeRunHogQL(sessionsChannelsSql, currentValues, forceFresh),
+      () => safeRunHogQL(sessionsPathsSql, currentValues, forceFresh),
+      () => safeRunHogQL(webVitalsOverallSql, currentValues, forceFresh),
+      () => safeRunHogQL(webVitalsByPathSql, currentValues, forceFresh),
+      () => safeRunHogQL(hourlySql, currentValues, forceFresh),
+      () => safeRunHogQL(returningUsersSql, currentValues, forceFresh),
+      () => safeRunHogQL(retentionCohortsSql, currentValues, forceFresh),
+      () => safeRunHogQL(exceptionsSql, currentValues, forceFresh),
+      () => safeRunHogQL(frictionSql, currentValues, forceFresh),
+      () =>
+        safeRunHogQL(
+          realtimePulseSql,
+          normalizedShop ? { shop: normalizedShop } : undefined,
+          forceFresh,
+        ),
+      () => safeRunHogQL(liveEventsSql, currentValues, forceFresh),
     ],
     6,
   );

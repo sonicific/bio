@@ -1,8 +1,6 @@
 "use client";
 
-import { ContactModal } from "@/components/ContactModal";
 import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
-import { QrCodeModal } from "@/components/QrCodeModal";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
 import {
   ANALYTICS_EVENTS,
@@ -19,11 +17,44 @@ import {
 } from "@/lib/analytics";
 import { ChannelLinkItem, ShopData } from "@/lib/mintify-data";
 import { ArrowDown, Check, Copy } from "lucide-react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+const QrCodeModal = dynamic(
+  () => import("@/components/QrCodeModal").then((m) => m.QrCodeModal),
+  { ssr: false },
+);
+
+const ContactModal = dynamic(
+  () => import("@/components/ContactModal").then((m) => m.ContactModal),
+  { ssr: false },
+);
+
+const EXPLORE_HEADING_CHARS = Array.from("Explore Our Stores");
+const OPTIMIZABLE_IMAGE_HOSTS = new Set(["lh3.googleusercontent.com"]);
 
 let lastTrackedShopVisit: { key: string; at: number } | null = null;
+
+function isNextImageOptimizable(url: string): boolean {
+  if (!url) return false;
+  if (url.startsWith("/")) return true;
+  try {
+    const parsed = new URL(url);
+    return (
+      parsed.protocol === "https:" &&
+      OPTIMIZABLE_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
+}
 
 function subscribeTheme(callback: () => void) {
   const observer = new MutationObserver(callback);
@@ -122,11 +153,13 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const [justShared, setJustShared] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [bgLoaded, setBgLoaded] = useState(false);
   const [bgError, setBgError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shareTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const shopCtx = useMemo(() => buildShopContext(shopData), [shopData]);
   const visitStartRef = useRef<number>(0);
@@ -137,13 +170,23 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const summarySentRef = useRef(false);
 
   const getElapsedMs = () =>
-    visitStartRef.current > 0 ? Math.max(0, Date.now() - visitStartRef.current) : 0;
+    visitStartRef.current > 0
+      ? Math.max(0, Date.now() - visitStartRef.current)
+      : 0;
 
   const markEngaged = (trigger: "dwell_5s" | "scroll" | "interaction") => {
     if (engagedRef.current) return;
     engagedRef.current = true;
     trackShopEngaged(shopCtx, trigger, getElapsedMs());
   };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     visitStartRef.current = Date.now();
@@ -273,7 +316,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           share_url: shareUrl,
         });
         setJustShared(true);
-        setTimeout(() => setJustShared(false), 1600);
+        if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = setTimeout(() => setJustShared(false), 1600);
         return;
       } catch {
         // Fallback to clipboard when native share sheet is dismissed
@@ -289,7 +333,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
       });
       setJustShared(true);
       showToast("Profile link copied to clipboard");
-      setTimeout(() => setJustShared(false), 1600);
+      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = setTimeout(() => setJustShared(false), 1600);
     } else {
       trackShopEvent(ANALYTICS_EVENTS.PROFILE_SHARED, shopCtx, {
         method: "fallback_toast",
@@ -349,343 +394,309 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     .map((part) => part[0]?.toUpperCase() || "")
     .join("");
 
+  const canOptimizeWallpaper = isNextImageOptimizable(profile.wallpaperUrl);
+  const canOptimizeAvatar = isNextImageOptimizable(profile.avatarUrl);
+
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="relative min-h-[100dvh] w-full flex flex-col items-center px-4 sm:px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden">
-        {/* Strictly Viewport-Fixed Liquid Glass Ambient Background Stack */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#EFF7F1] dark:bg-[#070D0B]"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_#9FFDD3_0%,_#E5F4EC_45%,_#F6FBF5_100%)] dark:bg-[radial-gradient(ellipse_at_top_left,_#0A3B2C_0%,_#091411_48%,_#050A08_100%)]" />
+    <div className="relative min-h-[100dvh] w-full flex flex-col items-center px-4 sm:px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden">
+      {/* Strictly Viewport-Fixed Liquid Glass Ambient Background Stack with instant fallback color */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#E5F4EC] dark:bg-[#070D0B]"
+      >
+        {/* Solid + Gradient Fallback Layer rendered immediately before wallpaper finishes loading */}
+        <div className="absolute inset-0 bg-[#E5F4EC] dark:bg-[#070D0B]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_#9FFDD3_0%,_#E5F4EC_45%,_#F6FBF5_100%)] dark:bg-[radial-gradient(ellipse_at_top_left,_#0A3B2C_0%,_#091411_48%,_#050A08_100%)]" />
 
-          {!bgError && (
-            <Image
-              src={profile.wallpaperUrl}
-              alt=""
-              fill
-              priority
-              unoptimized
-              sizes="100vw"
-              referrerPolicy="no-referrer"
-              onError={() => setBgError(true)}
-              aria-hidden="true"
-              className="select-none object-cover opacity-85 dark:opacity-35 dark:saturate-125"
-            />
-          )}
-
-          {/* Soft Obsidian-Emerald Aurora Pools for rich Dark Mode glass refraction */}
-          <div className="hidden dark:block absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#10B981]/20 blur-[110px]" />
-          <div className="hidden dark:block absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#0EA5E9]/14 blur-[120px]" />
-          <div className="hidden dark:block absolute -bottom-28 left-1/4 w-[400px] h-[400px] rounded-full bg-[#047857]/22 blur-[120px]" />
-
-          <div className="absolute inset-0 bg-light-surface/30 dark:bg-[#070D0B]/58" />
-        </div>
-
-        {/* Mobile-First Centered Liquid Glass Shell */}
-        <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col gap-4 sm:gap-5">
-          <LiquidGlassHeader
-            domain={profile.domain}
-            isDark={isDark}
-            onToggleTheme={handleToggleTheme}
-            onOpenQr={() => {
-              markEngaged("interaction");
-              trackShopEvent(ANALYTICS_EVENTS.QR_OPENED, shopCtx);
-              setQrOpen(true);
-            }}
-            onShare={handleShare}
-            onCopyDomain={handleCopyDomain}
-            justShared={justShared}
+        {!bgError && profile.wallpaperUrl && (
+          <Image
+            src={profile.wallpaperUrl}
+            alt=""
+            fill
+            loading="lazy"
+            fetchPriority="low"
+            quality={65}
+            unoptimized={!canOptimizeWallpaper}
+            sizes="100vw"
+            referrerPolicy="no-referrer"
+            onLoad={() => setBgLoaded(true)}
+            onError={() => setBgError(true)}
+            aria-hidden="true"
+            className={`select-none object-cover transition-opacity duration-500 ease-out dark:saturate-125 ${
+              bgLoaded ? "opacity-85 dark:opacity-35" : "opacity-0"
+            }`}
           />
+        )}
 
-          <main className="flex-1 flex flex-col gap-4">
-            {/* Profile Identity Card */}
-            <section aria-labelledby="profile-heading">
-              <motion.div
-                initial={{ opacity: 0, y: 10, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.11] flex items-center gap-4"
-              >
-                <motion.div
-                  whileHover={{ scale: 1.04 }}
-                  transition={{ type: "spring", stiffness: 360, damping: 24 }}
-                  className="liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden"
-                >
-                  {!avatarError ? (
-                    <Image
-                      src={profile.avatarUrl}
-                      alt={`${profile.name} official logo`}
-                      width={75}
-                      height={75}
-                      priority
-                      unoptimized
-                      referrerPolicy="no-referrer"
-                      onError={() => setAvatarError(true)}
-                      className="w-full h-full rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">
-                      {initials || "MS"}
-                    </span>
-                  )}
-                </motion.div>
+        {/* Soft Obsidian-Emerald Aurora Pools for rich Dark Mode glass refraction */}
+        <div className="hidden dark:block absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#10B981]/20 blur-[110px]" />
+        <div className="hidden dark:block absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#0EA5E9]/14 blur-[120px]" />
+        <div className="hidden dark:block absolute -bottom-28 left-1/4 w-[400px] h-[400px] rounded-full bg-[#047857]/22 blur-[120px]" />
 
-                <div className="min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
-                  <a
-                    href={profile.fullUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => {
-                      markEngaged("interaction");
-                      trackShopEvent(
-                        ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED,
-                        shopCtx,
-                        { destination_url: profile.fullUrl },
-                      );
-                    }}
-                    className="group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
-                  >
-                    <h1
-                      id="profile-heading"
-                      className="font-headline text-display-md-mobile sm:text-display-md text-shadow-shop bg-gradient-to-r from-light-primary via-light-primary-container to-accent dark:from-[#ECFFF7] dark:via-[#86E6BF] dark:to-[#34D399] bg-clip-text text-transparent truncate"
-                    >
-                      {profile.name}
-                    </h1>
-                  </a>
-                  <p className="font-body text-body-md text-light-on-surface-variant dark:text-[#A8BEB3] text-pretty">
-                    {profile.tagline}
-                  </p>
-                </div>
-              </motion.div>
-            </section>
+        <div className="absolute inset-0 bg-light-surface/30 dark:bg-[#070D0B]/58" />
+      </div>
 
-            {/* Chrome / Safari Shopping Experience Guide Card */}
-            <ShoppingGuideCard />
+      {/* Mobile-First Centered Liquid Glass Shell */}
+      <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col gap-4 sm:gap-5">
+        <LiquidGlassHeader
+          domain={profile.domain}
+          isDark={isDark}
+          onToggleTheme={handleToggleTheme}
+          onOpenQr={() => {
+            markEngaged("interaction");
+            trackShopEvent(ANALYTICS_EVENTS.QR_OPENED, shopCtx);
+            setQrOpen(true);
+          }}
+          onShare={handleShare}
+          onCopyDomain={handleCopyDomain}
+          justShared={justShared}
+        />
 
-            {/* Store Web Links Stack from Sheet */}
-            <section
-              aria-labelledby="store-links-heading"
-              className="flex flex-col gap-3"
-            >
-              <div className="flex items-center justify-center py-0.5">
-                <h2
-                  id="store-links-heading"
-                  className="inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
-                >
-                  <span className="sr-only">Explore Our Stores</span>
-                  <motion.span
-                    aria-hidden="true"
-                    animate={{
-                      opacity: [0.84, 1, 0.84],
-                      scale: [0.985, 1.03, 0.985],
-                    }}
-                    transition={{
-                      duration: 2.13,
-                      repeat: Infinity,
-                      ease: "easeInOut",
-                    }}
-                    className="inline-flex items-center"
-                  >
-                    {Array.from("Explore Our Stores").map((char, charIdx) =>
-                      char === " " ? (
-                        <span
-                          key={`space-${charIdx}`}
-                          className="inline-block w-[0.32em]"
-                        />
-                      ) : (
-                        <motion.span
-                          key={`${char}-${charIdx}`}
-                          animate={{ y: [0, -4.5, 0], scale: [1, 1.1, 1] }}
-                          transition={{
-                            duration: 0.48,
-                            delay: charIdx * 0.045,
-                            repeat: Infinity,
-                            repeatDelay: 1.65,
-                            ease: "easeInOut",
-                          }}
-                          className="inline-block"
-                        >
-                          {char}
-                        </motion.span>
-                      ),
-                    )}
-                    <motion.span
-                      animate={{ y: [0, -4.5, 1.5, 0], scale: [1, 1.18, 1] }}
-                      transition={{
-                        duration: 0.56,
-                        delay: 18 * 0.045,
-                        repeat: Infinity,
-                        repeatDelay: 1.57,
-                        ease: "easeInOut",
-                      }}
-                      className="inline-flex items-center ml-1.5"
-                    >
-                      <ArrowDown
-                        className="w-3.5 h-3.5 text-accent"
-                        strokeWidth={2.4}
-                      />
-                    </motion.span>
-                  </motion.span>
-                </h2>
+        <main className="flex-1 flex flex-col gap-4">
+          {/* Profile Identity Card — immediately visible in SSR for fast FCP/LCP */}
+          <section aria-labelledby="profile-heading">
+            <div className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.11] flex items-center gap-4">
+              <div className="liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out hover:scale-[1.04]">
+                {!avatarError ? (
+                  <Image
+                    src={profile.avatarUrl}
+                    alt={`${profile.name} official logo`}
+                    width={75}
+                    height={75}
+                    sizes="75px"
+                    priority
+                    fetchPriority="high"
+                    unoptimized={!canOptimizeAvatar}
+                    referrerPolicy="no-referrer"
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                ) : (
+                  <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">
+                    {initials || "MS"}
+                  </span>
+                )}
               </div>
-              <ul className="flex flex-col gap-3">
-                {channels.map((channel, index) => {
-                  const isCopied = copiedId === channel.id;
-                  const badgeTheme = getOrdinalBadgeTheme(
-                    profile.domain || profile.name,
-                    index,
-                  );
 
-                  return (
-                    <motion.li
-                      key={channel.id}
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.3,
-                        delay: 0.13 + Math.min(index, 8) * 0.045,
-                        ease: [0.16, 1, 0.3, 1],
-                      }}
-                    >
-                      <article className="relative liquid-glass-card group w-full p-3.5 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation">
-                        {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
-                        <div className="flex items-start gap-3">
-                          <div
-                            aria-hidden="true"
-                            className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
+              <div className="min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
+                <a
+                  href={profile.fullUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => {
+                    markEngaged("interaction");
+                    trackShopEvent(
+                      ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED,
+                      shopCtx,
+                      { destination_url: profile.fullUrl },
+                    );
+                  }}
+                  className="group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                >
+                  <h1
+                    id="profile-heading"
+                    className="font-headline text-display-md-mobile sm:text-display-md text-shadow-shop bg-gradient-to-r from-light-primary via-light-primary-container to-accent dark:from-[#ECFFF7] dark:via-[#86E6BF] dark:to-[#34D399] bg-clip-text text-transparent truncate"
+                  >
+                    {profile.name}
+                  </h1>
+                </a>
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-[#A8BEB3] text-pretty">
+                  {profile.tagline}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* Chrome / Safari Shopping Experience Guide Card */}
+          <ShoppingGuideCard />
+
+          {/* Store Web Links Stack from Sheet */}
+          <section
+            aria-labelledby="store-links-heading"
+            className="flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-center py-0.5">
+              <h2
+                id="store-links-heading"
+                className="inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
+              >
+                <span className="sr-only">Explore Our Stores</span>
+                <span
+                  aria-hidden="true"
+                  className="animate-explore-pulse inline-flex items-center"
+                >
+                  {EXPLORE_HEADING_CHARS.map((char, charIdx) =>
+                    char === " " ? (
+                      <span
+                        key={`space-${charIdx}`}
+                        className="inline-block w-[0.32em]"
+                      />
+                    ) : (
+                      <span
+                        key={`${char}-${charIdx}`}
+                        style={{ animationDelay: `${charIdx * 45}ms` }}
+                        className="animate-explore-char inline-block"
+                      >
+                        {char}
+                      </span>
+                    ),
+                  )}
+                  <span
+                    style={{ animationDelay: `${18 * 45}ms` }}
+                    className="animate-explore-arrow inline-flex items-center ml-1.5"
+                  >
+                    <ArrowDown
+                      className="w-3.5 h-3.5 text-accent"
+                      strokeWidth={2.4}
+                    />
+                  </span>
+                </span>
+              </h2>
+            </div>
+
+            <ul className="flex flex-col gap-3">
+              {channels.map((channel, index) => {
+                const isCopied = copiedId === channel.id;
+                const badgeTheme = getOrdinalBadgeTheme(
+                  profile.domain || profile.name,
+                  index,
+                );
+
+                return (
+                  <li key={channel.id}>
+                    <article className="relative liquid-glass-card group w-full p-3.5 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation">
+                      {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
+                      <div className="flex items-start gap-3">
+                        <div
+                          aria-hidden="true"
+                          className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
+                        >
+                          <span
+                            className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
                           >
-                            <span
-                              className={`font-headline text-[15px] leading-none font-bold tabular-nums text-shadow-title ${badgeTheme.text}`}
-                            >
-                              {index + 1}
-                            </span>
-                          </div>
-
-                          <div className="min-w-0 flex-1 text-left">
-                            <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
-                              {channel.actionType === "contact" ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    markEngaged("interaction");
-                                    trackShopEvent(
-                                      ANALYTICS_EVENTS.CONTACT_OPENED,
-                                      shopCtx,
-                                      {
-                                        channel_id: channel.id,
-                                        link_position: index + 1,
-                                      },
-                                    );
-                                    setContactOpen(true);
-                                  }}
-                                  className="text-left max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm cursor-pointer"
-                                >
-                                  {channel.title}
-                                </button>
-                              ) : (
-                                <a
-                                  href={channel.href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  onClick={() => {
-                                    markEngaged("interaction");
-                                    clicksInVisitRef.current += 1;
-                                    trackLinkClicked(
-                                      shopCtx,
-                                      channel,
-                                      index + 1,
-                                      {
-                                        timeToActionMs: getElapsedMs(),
-                                        isFirstClickInVisit:
-                                          clicksInVisitRef.current === 1,
-                                        clicksInVisit: clicksInVisitRef.current,
-                                      },
-                                    );
-                                  }}
-                                  className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
-                                >
-                                  {channel.title}
-                                </a>
-                              )}
-                            </h3>
-                            {channel.displayDomain && (
-                              <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
-                                {channel.displayDomain}
-                              </p>
-                            )}
-                          </div>
-
-                          {/* Top-Aligned Copy link Button */}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleCopyChannelUrl(channel, index + 1)
-                            }
-                            aria-label={`Copy link for ${channel.title}`}
-                            title={`Copy ${channel.displayDomain || channel.href}`}
-                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
-                              isCopied
-                                ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
-                                : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
-                            }`}
-                          >
-                            {isCopied ? (
-                              <>
-                                <Check
-                                  className="w-3.5 h-3.5 text-accent"
-                                  aria-hidden="true"
-                                />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy
-                                  className="w-3.5 h-3.5"
-                                  aria-hidden="true"
-                                />
-                                <span>Copy link</span>
-                              </>
-                            )}
-                          </button>
+                            {index + 1}
+                          </span>
                         </div>
 
-                        {/* Full-Width Link Description */}
-                        <p className="w-full font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty leading-relaxed text-left">
-                          {channel.subtitle}
-                        </p>
-                      </article>
-                    </motion.li>
-                  );
-                })}
-              </ul>
-            </section>
-          </main>
-        </div>
+                        <div className="min-w-0 flex-1 text-left">
+                          <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
+                            {channel.actionType === "contact" ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  markEngaged("interaction");
+                                  trackShopEvent(
+                                    ANALYTICS_EVENTS.CONTACT_OPENED,
+                                    shopCtx,
+                                    {
+                                      channel_id: channel.id,
+                                      link_position: index + 1,
+                                    },
+                                  );
+                                  setContactOpen(true);
+                                }}
+                                className="text-left max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm cursor-pointer"
+                              >
+                                {channel.title}
+                              </button>
+                            ) : (
+                              <a
+                                href={channel.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => {
+                                  markEngaged("interaction");
+                                  clicksInVisitRef.current += 1;
+                                  trackLinkClicked(
+                                    shopCtx,
+                                    channel,
+                                    index + 1,
+                                    {
+                                      timeToActionMs: getElapsedMs(),
+                                      isFirstClickInVisit:
+                                        clicksInVisitRef.current === 1,
+                                      clicksInVisit: clicksInVisitRef.current,
+                                    },
+                                  );
+                                }}
+                                className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                              >
+                                {channel.title}
+                              </a>
+                            )}
+                          </h3>
+                          {channel.displayDomain && (
+                            <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
+                              {channel.displayDomain}
+                            </p>
+                          )}
+                        </div>
 
-        {/* Accessible Live Toast Notification */}
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4"
-        >
-          <AnimatePresence>
-            {toastMessage && (
-              <motion.div
-                key={toastMessage}
-                initial={{ opacity: 0, y: 10, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: 8, scale: 0.96 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                className="liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap"
-              >
-                {toastMessage}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+                        {/* Top-Aligned Copy link Button */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyChannelUrl(channel, index + 1)
+                          }
+                          aria-label={`Copy link for ${channel.title}`}
+                          title={`Copy ${channel.displayDomain || channel.href}`}
+                          className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                            isCopied
+                              ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
+                              : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
+                          }`}
+                        >
+                          {isCopied ? (
+                            <>
+                              <Check
+                                className="w-3.5 h-3.5 text-accent"
+                                aria-hidden="true"
+                              />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy
+                                className="w-3.5 h-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Copy link</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
-        {/* Mobile-First Bottom Sheet Modals */}
+                      {/* Full-Width Link Description */}
+                      <p className="w-full font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty leading-relaxed text-left">
+                        {channel.subtitle}
+                      </p>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </main>
+      </div>
+
+      {/* Accessible Live Toast Notification */}
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4"
+      >
+        {toastMessage && (
+          <div
+            key={toastMessage}
+            className="animate-toast-in liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap"
+          >
+            {toastMessage}
+          </div>
+        )}
+      </div>
+
+      {/* Lazy-Loaded Mobile-First Bottom Sheet Modals */}
+      {qrOpen && (
         <QrCodeModal
           open={qrOpen}
           shopName={profile.name}
@@ -695,6 +706,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           onClose={() => setQrOpen(false)}
           onNotify={showToast}
         />
+      )}
+      {contactOpen && (
         <ContactModal
           open={contactOpen}
           shopName={profile.name}
@@ -703,7 +716,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           onClose={() => setContactOpen(false)}
           onNotify={showToast}
         />
-      </div>
-    </MotionConfig>
+      )}
+    </div>
   );
 }

@@ -1,14 +1,36 @@
 import { after, NextRequest, NextResponse } from 'next/server';
 import { fetchShopDataFromSheet, resolveShopIdentifier } from '@/lib/google-sheets';
 import { flushPostHogLogs, getPostHogLogger, SeverityNumber } from '@/lib/posthog-logger';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req);
+  const limit = checkRateLimit({
+    namespace: 'shop-api',
+    key: ip,
+    limit: 120,
+    windowMs: 60_000,
+  });
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many requests.' },
+      {
+        status: 429,
+        headers: {
+          'Retry-After': String(limit.retryAfterSec),
+          'Cache-Control': 'private, no-store',
+        },
+      }
+    );
+  }
+
   const idParam =
     req.nextUrl.searchParams.get('id') ||
     req.nextUrl.searchParams.get('gid') ||
     req.nextUrl.searchParams.get('tab') ||
     req.nextUrl.searchParams.get('shop');
-  const hostHeader = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  // Use the authoritative Host header to avoid spoofed X-Forwarded-Host cache poisoning
+  const hostHeader = req.headers.get('host');
 
   const identifier = resolveShopIdentifier({
     idParam,
@@ -35,6 +57,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(shopData, {
     headers: {
       'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+      Vary: 'Host',
     },
   });
 }

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import {
   type AnalyticsDashboardResponse,
@@ -6,6 +6,11 @@ import {
   type AnalyticsGranularity,
   fetchAnalyticsDashboard,
 } from "@/lib/posthog-query";
+import {
+  checkRateLimit,
+  clearRateLimit,
+  getClientIp,
+} from "@/lib/rate-limit";
 
 const VALID_GRANULARITIES = new Set<AnalyticsGranularity>([
   "day",
@@ -25,32 +30,110 @@ const VALID_PRESETS = new Set<AnalyticsDatePreset>([
 ]);
 
 const CACHE_TTL_MS = 30_000;
+const FRESH_COOLDOWN_MS = 8_000;
 const MAX_CACHE_ENTRIES = 40;
-const responseCache = new Map<
-  string,
-  { expiresAt: number; payload: AnalyticsDashboardResponse }
->();
 
-function isAuthorized(req: NextRequest): boolean {
+interface CacheEntry {
+  fetchedAt: number;
+  expiresAt: number;
+  payload: AnalyticsDashboardResponse;
+}
+
+const responseCache = new Map<string, CacheEntry>();
+const inFlightRequests = new Map<string, Promise<AnalyticsDashboardResponse>>();
+
+function sha256(value: string): Buffer {
+  return createHash("sha256").update(value, "utf8").digest();
+}
+
+function checkAuthorization(req: NextRequest):
+  | { ok: true }
+  | { ok: false; status: 401 | 503; error: string } {
   const configuredKey = process.env.ANALYTICS_ACCESS_KEY?.trim();
-  if (!configuredKey) return true;
+
+  // Fail closed in production so /api/analytics is never accidentally exposed publicly
+  if (!configuredKey) {
+    if (process.env.NODE_ENV === "production") {
+      return {
+        ok: false,
+        status: 503,
+        error:
+          "ANALYTICS_ACCESS_KEY chưa được cấu hình trên môi trường production.",
+      };
+    }
+    return { ok: true };
+  }
 
   const provided = req.headers.get("x-analytics-key")?.trim() || "";
-  if (!provided) return false;
+  if (!provided) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
 
-  const a = Buffer.from(configuredKey, "utf8");
-  const b = Buffer.from(provided, "utf8");
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  // Compare fixed-length SHA-256 digests so key byte length is never leaked via timing
+  const ok = timingSafeEqual(sha256(configuredKey), sha256(provided));
+  return ok
+    ? { ok: true }
+    : { ok: false, status: 401, error: "Unauthorized" };
 }
 
 export async function GET(req: NextRequest) {
-  if (!isAuthorized(req)) {
+  const ip = getClientIp(req);
+
+  const generalLimit = checkRateLimit({
+    namespace: "analytics-api",
+    key: ip,
+    limit: 60,
+    windowMs: 60_000,
+  });
+  if (!generalLimit.allowed) {
     return NextResponse.json(
-      { error: "Unauthorized", requiresAuth: true },
-      { status: 401 },
+      { error: "Quá nhiều yêu cầu. Vui lòng thử lại sau ít giây." },
+      {
+        status: 429,
+        headers: {
+          "Retry-After": String(generalLimit.retryAfterSec),
+          "Cache-Control": "private, no-store",
+        },
+      },
     );
   }
+
+  const auth = checkAuthorization(req);
+  if (!auth.ok) {
+    if (auth.status === 401 && req.headers.get("x-analytics-key")) {
+      const failLimit = checkRateLimit({
+        namespace: "analytics-auth-fail",
+        key: ip,
+        limit: 10,
+        windowMs: 5 * 60_000,
+      });
+      if (!failLimit.allowed) {
+        return NextResponse.json(
+          {
+            error: "Quá nhiều lần nhập sai mã truy cập. Vui lòng thử lại sau.",
+            requiresAuth: true,
+          },
+          {
+            status: 429,
+            headers: {
+              "Retry-After": String(failLimit.retryAfterSec),
+              "Cache-Control": "private, no-store",
+            },
+          },
+        );
+      }
+    }
+
+    return NextResponse.json(
+      { error: auth.error, requiresAuth: auth.status === 401 },
+      {
+        status: auth.status,
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
+  }
+
+  clearRateLimit("analytics-auth-fail", ip);
 
   const sp = req.nextUrl.searchParams;
   const rawGranularity = (
@@ -81,7 +164,7 @@ export async function GET(req: NextRequest) {
     excludeDevParam === null
       ? true
       : excludeDevParam === "1" || excludeDevParam === "true";
-  const bypassCache = sp.get("fresh") === "1";
+  const wantsFresh = sp.get("fresh") === "1";
 
   const cacheKey = JSON.stringify({
     preset,
@@ -92,45 +175,70 @@ export async function GET(req: NextRequest) {
     excludeDev,
   });
 
-  if (!bypassCache) {
-    const cached = responseCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) {
+  const now = Date.now();
+  const cached = responseCache.get(cacheKey);
+  if (cached) {
+    // Allow explicit manual refresh after a short 8s cooldown; otherwise serve warm cache
+    const withinCooldown = now - cached.fetchedAt < FRESH_COOLDOWN_MS;
+    const withinTtl = cached.expiresAt > now;
+    if ((!wantsFresh && withinTtl) || (wantsFresh && withinCooldown)) {
       return NextResponse.json(
         { ...cached.payload, cached: true },
-        { headers: { "Cache-Control": "private, max-age=30" } },
+        { headers: { "Cache-Control": "private, max-age=15" } },
       );
     }
   }
 
   try {
-    const data = await fetchAnalyticsDashboard({
-      preset,
-      granularity,
-      from,
-      to,
-      selectedShop,
-      excludeDev,
-    });
+    // Deduplicate concurrent in-flight requests for the exact same dashboard query
+    let pending = inFlightRequests.get(cacheKey);
+    if (!pending) {
+      pending = fetchAnalyticsDashboard({
+        preset,
+        granularity,
+        from,
+        to,
+        selectedShop,
+        excludeDev,
+        forceFresh: wantsFresh,
+      });
+      inFlightRequests.set(cacheKey, pending);
+    }
+
+    let data: AnalyticsDashboardResponse;
+    try {
+      data = await pending;
+    } finally {
+      if (inFlightRequests.get(cacheKey) === pending) {
+        inFlightRequests.delete(cacheKey);
+      }
+    }
 
     if (data.configured) {
       if (responseCache.size >= MAX_CACHE_ENTRIES) {
         const firstKey = responseCache.keys().next().value;
         if (firstKey) responseCache.delete(firstKey);
       }
+      const completedAt = Date.now();
       responseCache.set(cacheKey, {
-        expiresAt: Date.now() + CACHE_TTL_MS,
+        fetchedAt: completedAt,
+        expiresAt: completedAt + CACHE_TTL_MS,
         payload: data,
       });
     }
 
     return NextResponse.json(data, {
       headers: {
-        "Cache-Control": "private, max-age=30",
+        "Cache-Control": "private, max-age=15",
       },
     });
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Failed to query PostHog analytics";
-    return NextResponse.json({ error: message }, { status: 502 });
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[/api/analytics] Query error:", err);
+    }
+    return NextResponse.json(
+      { error: "Không thể truy vấn dữ liệu PostHog lúc này. Vui lòng thử lại." },
+      { status: 502, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import posthog from "posthog-js";
+import { withPostHog } from "@/lib/posthog-client";
 import NextError from "next/error";
 import { useEffect } from "react";
 
@@ -11,7 +11,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    posthog.captureException(error);
+    withPostHog((posthog) => posthog.captureException(error), { urgent: true });
   }, [error]);
 
   return (

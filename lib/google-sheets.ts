@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { cache } from 'react';
 import {
   ChannelPlatform,
   enrichDomainEntry,
@@ -20,8 +21,13 @@ const NUMERIC_GID_REGEX = /^[0-9]{1,20}$/;
 const URL_OR_DOMAIN_REGEX = /^(?:https?:\/\/)?(?:www\.)?[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+(?:\/[^\s]*)?$/i;
 const EMAIL_REGEX = /^(?:mailto:)?[^\s@]+@[^\s@]+\.[^\s@]+$/i;
 
-const ATTACHED_SHEET_DIR = path.resolve(process.cwd(), 'public', 'assets', 'aistudio');
+// Store any local fallback sheet export outside `public/` so it is never exposed over HTTP
+const ATTACHED_SHEET_DIR = path.resolve(process.cwd(), 'data');
 const ATTACHED_SHEET_FILENAME = 'Facebook_account_test_7093ebe1';
+const SHEET_FETCH_TIMEOUT_MS = 4500;
+
+const PRIVATE_OR_LOCAL_HOST_REGEX =
+  /^(?:localhost|127\.|10\.|192\.168\.|169\.254\.|0\.0\.0\.0|\[::1\]|::1|172\.(?:1[6-9]|2\d|3[0-1])\.)/i;
 
 const PLATFORM_HOSTS = [
   'localhost',
@@ -197,12 +203,17 @@ function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
 
   try {
     const parsed = new URL(withProtocol);
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    // Require HTTPS to prevent mixed-content warnings and insecure loads
+    if (parsed.protocol !== 'https:') {
+      return undefined;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    if (!host || PRIVATE_OR_LOCAL_HOST_REGEX.test(host) || host.endsWith('.local')) {
       return undefined;
     }
 
     // Convenience: convert Google Drive share links into direct image URLs
-    const host = parsed.hostname.toLowerCase();
     if (host === 'drive.google.com') {
       const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
       const idParam = parsed.searchParams.get('id');
@@ -435,50 +446,56 @@ async function readAttachedSheetData(resolvedTabName: string | null): Promise<Sh
   }
 }
 
-export async function fetchShopDataFromSheet(identifier: ShopIdentifier): Promise<ShopData> {
-  const { tabName, gid } = identifier;
-  const sheetId = extractSheetIdFromEnv();
-  const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
-  const revalidate =
-    Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
-      ? Math.floor(cacheSecondsRaw)
-      : 60;
+const fetchShopDataCached = cache(
+  async (tabName: string | null, gid: string | null): Promise<ShopData> => {
+    const sheetId = extractSheetIdFromEnv();
+    const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
+    const revalidate =
+      Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
+        ? Math.floor(cacheSecondsRaw)
+        : 60;
 
-  // 1. Fetch directly from Shared Google Sheet ("Anyone with the link can view")
-  if (sheetId) {
-    try {
-      const targetGid = gid ?? (!tabName ? '0' : null);
-      const csvUrl = targetGid
-        ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`
-        : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName!)}`;
+    // 1. Fetch directly from Shared Google Sheet ("Anyone with the link can view")
+    if (sheetId) {
+      try {
+        const targetGid = gid ?? (!tabName ? '0' : null);
+        const csvUrl = targetGid
+          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`
+          : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName!)}`;
 
-      const csvRes = await fetch(csvUrl, {
-        next: { revalidate },
-        redirect: 'follow',
-      });
+        const csvRes = await fetch(csvUrl, {
+          next: { revalidate },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
+        });
 
-      if (csvRes.ok) {
-        const contentType = csvRes.headers.get('content-type') || '';
-        const text = await csvRes.text();
-        if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
-          const detectedTabName =
-            tabName ||
-            extractTabNameFromContentDisposition(csvRes.headers.get('content-disposition'));
-          const matrix = parseCsvRows(text);
-          const parsed = parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
-          if (parsed) return parsed;
+        if (csvRes.ok) {
+          const contentType = csvRes.headers.get('content-type') || '';
+          const text = await csvRes.text();
+          if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
+            const detectedTabName =
+              tabName ||
+              extractTabNameFromContentDisposition(csvRes.headers.get('content-disposition'));
+            const matrix = parseCsvRows(text);
+            const parsed = parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
+            if (parsed) return parsed;
+          }
         }
+      } catch {
+        // Fall through cleanly on timeout or network error to attached sheet / defaults
       }
-    } catch {
-      // Fall through cleanly to attached sheet / defaults
     }
-  }
 
-  // 2. Attached workspace sheet export (Facebook_account_test_7093ebe1)
-  const attachedData = await readAttachedSheetData(tabName);
-  if (attachedData) {
-    return attachedData;
-  }
+    // 2. Local workspace sheet export fallback (stored outside public/)
+    const attachedData = await readAttachedSheetData(tabName);
+    if (attachedData) {
+      return attachedData;
+    }
 
-  return getDefaultShopData(tabName || undefined);
+    return getDefaultShopData(tabName || undefined);
+  }
+);
+
+export async function fetchShopDataFromSheet(identifier: ShopIdentifier): Promise<ShopData> {
+  return fetchShopDataCached(identifier.tabName, identifier.gid);
 }

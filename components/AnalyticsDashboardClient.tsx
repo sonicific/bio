@@ -308,7 +308,14 @@ function SortIcon({ active, dir }: { active: boolean; dir: "asc" | "desc" }) {
 }
 
 function escapeCsvCell(value: string | number | null | undefined): string {
-  const s = String(value ?? "");
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : "";
+  }
+  let s = String(value ?? "");
+  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR) on untrusted string fields
+  if (/^\s*[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }

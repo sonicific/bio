@@ -6,7 +6,7 @@ import "./globals.css";
 
 const roboto = Roboto({
   subsets: ["latin", "vietnamese"],
-  style: ["normal", "italic"],
+  style: ["normal"],
   variable: "--font-roboto",
   display: "swap",
 });
@@ -107,13 +107,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning className={roboto.variable}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${roboto.variable} bg-[#E5F4EC] dark:bg-[#070D0B]`}
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body
         suppressHydrationWarning
-        className="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-150 ease-out"
+        className="bg-[#E5F4EC] dark:bg-[#070D0B] text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-150 ease-out"
       >
         {children}
         <Analytics />

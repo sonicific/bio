@@ -16,7 +16,18 @@ export async function onRequestError(
     const { cookies } = await import("next/headers");
     const token = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN?.trim();
     const raw = token ? (await cookies()).get(`ph_${token}_posthog`)?.value : undefined;
-    if (raw) distinctId = JSON.parse(decodeURIComponent(raw)).distinct_id;
+    if (raw) {
+      const parsed = JSON.parse(decodeURIComponent(raw)) as {
+        distinct_id?: unknown;
+      };
+      if (
+        typeof parsed?.distinct_id === "string" &&
+        parsed.distinct_id.trim().length > 0 &&
+        parsed.distinct_id.length <= 200
+      ) {
+        distinctId = parsed.distinct_id;
+      }
+    }
   } catch {
     // cookies() is unavailable outside a request scope; fall back to an anonymous id
   }
