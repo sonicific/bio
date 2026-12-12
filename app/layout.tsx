@@ -1,5 +1,5 @@
 import { VercelAnalyticsGate } from "@/components/VercelAnalyticsGate";
-import { PROFILE } from "@/lib/mintify-data";
+import { PROFILE, getAppBaseUrl } from "@/lib/mintify-data";
 import type { Metadata, Viewport } from "next";
 import { Roboto } from "next/font/google";
 import "./globals.css";
@@ -11,8 +11,7 @@ const roboto = Roboto({
   display: "swap",
 });
 
-const appUrl = process.env.APP_URL || PROFILE.fullUrl;
-const safeBaseUrl = appUrl.startsWith("http") ? appUrl : `https://${appUrl}`;
+const safeBaseUrl = getAppBaseUrl();
 
 export const viewport: Viewport = {
   themeColor: [
@@ -33,19 +32,17 @@ export const metadata: Metadata = {
     email: false,
     address: false,
   },
-  title: "Bio Store – Curated Store Links & Official Deals",
+  title: "Bio Store – Official Store Links & Curated Picks",
   description:
-    "Explore Bio Store for curated official online stores, product reviews, and exclusive deals. Copy and open your favorite store safely in your browser.",
+    "Explore Bio Store for curated official online stores and verified shopping links. Copy and open your favorite store safely in Chrome or Safari.",
   keywords: [
     "Bio Store",
     "Curated Online Stores",
     "Official Store Links",
-    "Affiliate Marketing",
-    "Curated Deals",
-    "Product Unboxings",
-    "mintifystore.com",
+    "Verified Shopping Links",
+    "Curated Picks",
   ],
-  authors: [{ name: "Bio Store", url: PROFILE.fullUrl }],
+  authors: [{ name: "Bio Store", url: safeBaseUrl }],
   creator: "Bio Store",
   publisher: "Bio Store",
   alternates: {
@@ -63,28 +60,28 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: "Bio Store — Affiliate, MMO & Dropship Hub",
+    title: "Bio Store – Official Store Links & Curated Picks",
     description:
-      "Explore Bio Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
+      "Explore curated official online stores and verified shopping links. Copy and open your favorite store safely in Chrome or Safari.",
     type: "website",
     url: "/",
     siteName: "Bio Store",
     locale: "en_US",
     images: [
       {
-        url: PROFILE.avatarUrl,
-        width: 800,
-        height: 800,
-        alt: "Bio Store — Curated Affiliate, MMO & Dropship Hub",
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Bio Store — Official Store Links & Curated Picks",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Bio Store — Affiliate, MMO & Dropship Hub",
+    title: "Bio Store – Official Store Links & Curated Picks",
     description:
-      "Explore Bio Store for curated affiliate products, MMO playbooks, dropshipping guides, video reviews, and brand partnerships.",
-    images: [PROFILE.avatarUrl],
+      "Explore curated official online stores and verified shopping links. Copy and open your favorite store safely in Chrome or Safari.",
+    images: ["/opengraph-image"],
   },
 };
 

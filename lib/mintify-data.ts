@@ -47,12 +47,45 @@ export const DEFAULT_WALLPAPER_URL =
 export const DEFAULT_AVATAR_URL =
   "https://lh3.googleusercontent.com/aida/ALJJyrDcvE8PqRHl5v1uad7dQITwbersGF26quJOmVoAXFdHOgfV5rPZDo0jDaLn82I_0Iaop3lsFXNYeTb5UnYILoof1r7-18qtUITyDgc5oOKSbCcFBEVzcWdE-UtAJWQbvKGJaqOH71C55erN51renno8_jzFRGHpMNE2NStWGyPnPDinBDuB6aSopNwAaUATvV0z6rhNY43A5aQ2ClRm8gvKNN3cvklbGoiUOOgBoupP26W9wjwkEs80Rk94";
 
+export const CONTACT_EMAIL = "thuongtruongofficial@gmail.com";
+
+export function getAppBaseUrl(): string {
+  const raw = (
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ""
+  ).trim();
+  if (raw && !raw.includes("MY_APP_URL")) {
+    const withProtocol = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+    try {
+      return new URL(withProtocol).origin;
+    } catch {
+      // Fall through to safe local fallback
+    }
+  }
+  return "http://localhost:3000";
+}
+
+function getDefaultDisplayDomain(baseUrl: string): string {
+  try {
+    const host = new URL(baseUrl).hostname.replace(/^www\./i, "");
+    if (host && host !== "localhost" && host !== "127.0.0.1") {
+      return host;
+    }
+  } catch {
+    // Ignore parse errors
+  }
+  return "biostore";
+}
+
+const DEFAULT_APP_URL = getAppBaseUrl();
+
 export const PROFILE: ShopProfile = {
-  tabName: "mintifystore.com",
+  tabName: "",
   name: "Bio Store",
-  domain: "mintifystore.com",
-  fullUrl: "https://mintifystore.com",
-  email: "hello@mintifystore.com",
+  domain: getDefaultDisplayDomain(DEFAULT_APP_URL),
+  fullUrl: DEFAULT_APP_URL,
+  email: CONTACT_EMAIL,
   tagline: "Curated Stores · Lifestyle · Essentials",
   bio: "Discover our curated collection of specialty stores — home espresso tools, cozy crochet kits, compact fitness gear, ergonomic accessories, and bento meal-prep essentials.",
   wallpaperUrl: DEFAULT_WALLPAPER_URL,

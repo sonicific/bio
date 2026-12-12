@@ -1,16 +1,7 @@
 import type { MetadataRoute } from 'next';
-import { PROFILE } from '@/lib/mintify-data';
 
+// Root "/" is a non-shop gateway marked noindex, so do not submit it in sitemap.xml
+// to avoid Google Search Console "Submitted URL marked 'noindex'" warnings.
 export default function sitemap(): MetadataRoute.Sitemap {
-  const baseUrl = process.env.APP_URL || PROFILE.fullUrl;
-  const normalizedBase = baseUrl.startsWith('http') ? baseUrl : `https://${baseUrl}`;
-
-  return [
-    {
-      url: normalizedBase.replace(/\/$/, ''),
-      lastModified: new Date(),
-      changeFrequency: 'weekly',
-      priority: 1,
-    },
-  ];
+  return [];
 }

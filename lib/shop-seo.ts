@@ -1,4 +1,4 @@
-import { ShopData } from "@/lib/mintify-data";
+import { PROFILE, ShopData, getAppBaseUrl } from "@/lib/mintify-data";
 import type { Metadata } from "next";
 
 function trimAtWordBoundary(text: string, maxLength: number): string {
@@ -76,17 +76,18 @@ function buildSeoKeywords(shopData: ShopData): string[] {
   return result.slice(0, 18);
 }
 
+function isCrawlerBlockedGoogleImage(url: string | undefined): boolean {
+  if (!url) return true;
+  return url.includes("lh3.googleusercontent.com/aida/");
+}
+
 function resolveAbsolutePageUrl(
-  shopData: ShopData,
   pathname = "/",
 ): {
   originUrl: string;
   pageUrl: string;
 } {
-  const envBase = (process.env.APP_URL || shopData.profile.fullUrl)
-    .trim()
-    .replace(/\/$/, "");
-  const originUrl = envBase.startsWith("http") ? envBase : `https://${envBase}`;
+  const originUrl = getAppBaseUrl().replace(/\/$/, "");
   const cleanPath = pathname.startsWith("/") ? pathname : `/${pathname}`;
   const pageUrl = cleanPath === "/" ? originUrl : `${originUrl}${cleanPath}`;
   return { originUrl, pageUrl };
@@ -100,16 +101,31 @@ export function buildShopMetadata(
   const title = buildSeoTitle(shopData);
   const description = buildSeoDescription(shopData);
   const keywords = buildSeoKeywords(shopData);
-  const { pageUrl } = resolveAbsolutePageUrl(shopData, pathname);
+  const { originUrl, pageUrl } = resolveAbsolutePageUrl(pathname);
+
+  const hasCustomCrawlerFriendlyAvatar = !isCrawlerBlockedGoogleImage(
+    profile.avatarUrl,
+  );
+  const ogImage = hasCustomCrawlerFriendlyAvatar
+    ? {
+        url: profile.avatarUrl,
+        alt: `${profile.name} — Official Store Links`,
+      }
+    : {
+        url: `${originUrl}/opengraph-image`,
+        width: 1200,
+        height: 630,
+        alt: `${profile.name} — Official Store Links`,
+      };
 
   return {
     title,
     description,
     keywords,
-    applicationName: profile.name,
+    applicationName: PROFILE.name,
     authors: [{ name: profile.name, url: profile.fullUrl }],
     creator: profile.name,
-    publisher: profile.name,
+    publisher: PROFILE.name,
     category: "shopping",
     referrer: "origin-when-cross-origin",
     formatDetection: {
@@ -138,29 +154,28 @@ export function buildShopMetadata(
       url: pageUrl,
       siteName: profile.name,
       locale: "en_US",
-      images: [
-        {
-          url: profile.avatarUrl,
-          width: 800,
-          height: 800,
-          alt: `${profile.name} — Official Store Links`,
-        },
-      ],
+      images: [ogImage],
     },
     twitter: {
-      card: "summary_large_image",
+      card: hasCustomCrawlerFriendlyAvatar ? "summary" : "summary_large_image",
       title,
       description,
-      images: [profile.avatarUrl],
+      images: [ogImage.url],
     },
   };
 }
 
 export function buildShopJsonLd(shopData: ShopData, pathname = "/"): string {
   const { profile, socials, channels } = shopData;
-  const { originUrl, pageUrl } = resolveAbsolutePageUrl(shopData, pathname);
+  const { originUrl, pageUrl } = resolveAbsolutePageUrl(pathname);
   const seoTitle = buildSeoTitle(shopData);
   const seoDescription = buildSeoDescription(shopData);
+  const crawlerSafeLogo = isCrawlerBlockedGoogleImage(profile.avatarUrl)
+    ? `${originUrl}/icon.svg`
+    : profile.avatarUrl;
+  const crawlerSafeImage = isCrawlerBlockedGoogleImage(profile.avatarUrl)
+    ? `${originUrl}/opengraph-image`
+    : profile.avatarUrl;
 
   const sameAsLinks = Array.from(
     new Set([
@@ -195,7 +210,7 @@ export function buildShopJsonLd(shopData: ShopData, pathname = "/"): string {
         "@type": "WebSite",
         "@id": `${originUrl}/#website`,
         url: originUrl,
-        name: profile.name,
+        name: PROFILE.name,
         description: seoDescription,
         inLanguage: "en",
       },
@@ -217,8 +232,8 @@ export function buildShopJsonLd(shopData: ShopData, pathname = "/"): string {
         "@id": `${pageUrl}#organization`,
         name: profile.name,
         url: profile.fullUrl,
-        logo: profile.avatarUrl,
-        image: profile.avatarUrl,
+        logo: crawlerSafeLogo,
+        image: crawlerSafeImage,
         description: seoDescription,
         email: profile.email,
         sameAs: sameAsLinks,

@@ -1,16 +1,15 @@
 import type { MetadataRoute } from 'next';
-import { PROFILE } from '@/lib/mintify-data';
+import { getAppBaseUrl } from '@/lib/mintify-data';
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.APP_URL || PROFILE.fullUrl;
-  const normalizedBase = baseUrl.startsWith('http') ? baseUrl : `https://${baseUrl}`;
+  const baseUrl = getAppBaseUrl().replace(/\/$/, '');
 
   return {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/analytics', '/api/'],
+      disallow: ['/analytics', '/api/', '/ingest/'],
     },
-    sitemap: `${normalizedBase.replace(/\/$/, '')}/sitemap.xml`,
+    sitemap: `${baseUrl}/sitemap.xml`,
   };
 }

@@ -1,4 +1,5 @@
 import { after, NextRequest, NextResponse } from 'next/server';
+import { CONTACT_EMAIL } from '@/lib/mintify-data';
 import { flushPostHogLogs, getPostHogLogger, SeverityNumber } from '@/lib/posthog-logger';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
@@ -151,7 +152,7 @@ export async function POST(req: NextRequest) {
   } catch {
     logContact(SeverityNumber.ERROR, 'Contact inquiry failed to process', { reason: 'unparseable_request' });
     return NextResponse.json(
-      { error: 'Unable to process inquiry right now. Please email hello@mintifystore.com directly.' },
+      { error: `Unable to process inquiry right now. Please email ${CONTACT_EMAIL} directly.` },
       { status: 400 }
     );
   }

@@ -6,12 +6,14 @@ import {
   enrichDomainEntry,
 } from '@/lib/channel-platforms';
 import {
+  CONTACT_EMAIL,
   ChannelLinkItem,
   DEFAULT_AVATAR_URL,
   DEFAULT_WALLPAPER_URL,
   PROFILE,
   ShopData,
   ShopProfile,
+  getAppBaseUrl,
   getDefaultShopData,
 } from '@/lib/mintify-data';
 
@@ -39,7 +41,7 @@ const PLATFORM_HOSTS = [
 ];
 
 export interface ShopIdentifier {
-  /** Tab name (e.g. "mintifystore.com") when provided by name or custom domain */
+  /** Tab name (e.g. "yourstore.com") when provided by name or custom domain */
   tabName: string | null;
   /** Numeric Google Sheet tab gid (e.g. "0", "1847291042") when provided as numeric ID */
   gid: string | null;
@@ -249,14 +251,14 @@ function buildProfileFromTab(
   const displayDomain = cleanTab.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
   const fullUrl = displayDomain.includes('.')
     ? `https://${displayDomain}`
-    : PROFILE.fullUrl;
+    : `${getAppBaseUrl()}/${encodeURIComponent(displayDomain)}`;
 
   return {
     tabName: displayDomain,
     name: formatShopNameFromTab(displayDomain),
     domain: displayDomain,
     fullUrl,
-    email: PROFILE.email,
+    email: CONTACT_EMAIL,
     tagline: shopDesc || PROFILE.tagline,
     bio: shopDesc || PROFILE.bio,
     wallpaperUrl: DEFAULT_WALLPAPER_URL,

@@ -15,7 +15,7 @@ import {
   trackShopSessionSummary,
   trackShopViewed,
 } from "@/lib/analytics";
-import { ChannelLinkItem, ShopData } from "@/lib/mintify-data";
+import { CONTACT_EMAIL, ChannelLinkItem, ShopData } from "@/lib/mintify-data";
 import { ArrowDown, Check, Copy } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -29,11 +29,6 @@ import {
 
 const QrCodeModal = dynamic(
   () => import("@/components/QrCodeModal").then((m) => m.QrCodeModal),
-  { ssr: false },
-);
-
-const ContactModal = dynamic(
-  () => import("@/components/ContactModal").then((m) => m.ContactModal),
   { ssr: false },
 );
 
@@ -140,7 +135,6 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     getThemeServerSnapshot,
   );
   const [qrOpen, setQrOpen] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
   const [justShared, setJustShared] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -571,8 +565,12 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                         <div className="min-w-0 flex-1 text-left">
                           <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
                             {channel.actionType === "contact" ? (
-                              <button
-                                type="button"
+                              <a
+                                href={
+                                  channel.href.startsWith("mailto:")
+                                    ? channel.href
+                                    : `mailto:${CONTACT_EMAIL}`
+                                }
                                 onClick={() => {
                                   markEngaged("interaction");
                                   trackShopEvent(
@@ -583,12 +581,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                       link_position: index + 1,
                                     },
                                   );
-                                  setContactOpen(true);
                                 }}
-                                className="text-left max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm cursor-pointer"
+                                className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
                               >
                                 {channel.title}
-                              </button>
+                              </a>
                             ) : (
                               <a
                                 href={channel.href}
@@ -685,7 +682,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         )}
       </div>
 
-      {/* Lazy-Loaded Mobile-First Bottom Sheet Modals */}
+      {/* Lazy-Loaded Mobile-First Bottom Sheet Modal */}
       {qrOpen && (
         <QrCodeModal
           open={qrOpen}
@@ -694,16 +691,6 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           shopUrl={profile.fullUrl}
           shopContext={shopCtx}
           onClose={() => setQrOpen(false)}
-          onNotify={showToast}
-        />
-      )}
-      {contactOpen && (
-        <ContactModal
-          open={contactOpen}
-          shopName={profile.name}
-          shopEmail={profile.email}
-          shopContext={shopCtx}
-          onClose={() => setContactOpen(false)}
           onNotify={showToast}
         />
       )}

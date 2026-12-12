@@ -437,7 +437,7 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `mintify-analytics-${data.dateRange.startDate}_to_${data.dateRange.endDate}.csv`;
+  a.download = `biostore-analytics-${data.dateRange.startDate}_to_${data.dateRange.endDate}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

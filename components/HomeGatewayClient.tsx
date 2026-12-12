@@ -1,6 +1,6 @@
 "use client";
 
-import { DEFAULT_WALLPAPER_URL, PROFILE } from "@/lib/mintify-data";
+import { CONTACT_EMAIL, DEFAULT_WALLPAPER_URL, PROFILE } from "@/lib/mintify-data";
 import {
   AlertTriangle,
   ArrowRight,
@@ -12,15 +12,9 @@ import {
   ShieldAlert,
   Sun,
 } from "lucide-react";
-import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-
-const ContactModal = dynamic(
-  () => import("@/components/ContactModal").then((m) => m.ContactModal),
-  { ssr: false },
-);
+import { useState, useSyncExternalStore } from "react";
 
 const VALID_SHEET_TAB_ID_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
 
@@ -73,24 +67,8 @@ export function HomeGatewayClient() {
   const [tabIdInput, setTabIdInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [contactOpen, setContactOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bgLoaded, setBgLoaded] = useState(false);
   const [bgError, setBgError] = useState(false);
-
-  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    };
-  }, []);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMessage(null), 2400);
-  };
 
   const handleToggleTheme = () => {
     const nextDark = !isDark;
@@ -153,16 +131,6 @@ export function HomeGatewayClient() {
       );
       setChecking(false);
     }
-  };
-
-  const homeShopCtx = {
-    shop_id: "home-gateway",
-    shop_tab: "home",
-    shop_name: PROFILE.name,
-    shop_domain: PROFILE.domain,
-    shop_url: PROFILE.fullUrl,
-    shop_source: "fallback" as const,
-    shop_link_count: 0,
   };
 
   return (
@@ -247,7 +215,7 @@ export function HomeGatewayClient() {
       <main className="relative z-10 w-full max-w-[460px] flex flex-col gap-4">
         {/* Compact Top Bar */}
         <header className="flex items-center justify-between gap-2">
-          <div className="liquid-glass-pill inline-flex items-center gap-2 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container-lowest/80 dark:bg-[#111B17]/80 border border-light-surface-container-lowest/90 dark:border-white/[0.12]">
+          <div className="liquid-glass-pill inline-flex items-center gap-2 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container-lowest/70 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/80 dark:border-white/[0.11]">
             <span
               aria-hidden="true"
               className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0"
@@ -262,7 +230,7 @@ export function HomeGatewayClient() {
             onClick={handleToggleTheme}
             aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
             aria-pressed={isDark}
-            className="liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/80 dark:bg-[#111B17]/80 border border-light-surface-container-lowest/90 dark:border-white/[0.12] text-light-on-surface-variant dark:text-[#A4B9AE] hover:text-light-on-surface dark:hover:text-[#F2F8F5] active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+            className="liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/45 dark:bg-[#111B17]/45 border border-light-surface-container-lowest/60 dark:border-white/[0.08] text-light-on-surface-variant/50 dark:text-[#A4B9AE]/55 hover:text-light-on-surface/85 dark:hover:text-[#F2F8F5]/85 hover:bg-light-surface-container-lowest/75 dark:hover:bg-[#182621]/75 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
           >
             {isDark ? (
               <Sun className="w-4 h-4" aria-hidden="true" />
@@ -394,50 +362,22 @@ export function HomeGatewayClient() {
             </div>
           </div>
 
-          {/* Secondary CTA */}
+          {/* Secondary CTA: Direct Mailto Contact */}
           <div className="flex items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/35 dark:border-white/[0.08]">
             <span className="text-label-sm text-light-on-surface-variant dark:text-[#8FA89C]">
               Need help or partnership info?
             </span>
-            <button
-              type="button"
-              onClick={() => setContactOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container/80 dark:bg-white/[0.07] border border-light-outline-variant/50 dark:border-white/[0.12] text-label-sm text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container dark:hover:bg-white/[0.12] transition-colors touch-manipulation cursor-pointer"
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              title={`Email ${CONTACT_EMAIL}`}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container/80 dark:bg-white/[0.07] border border-light-outline-variant/50 dark:border-white/[0.12] text-label-sm text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container dark:hover:bg-white/[0.12] transition-colors touch-manipulation"
             >
               <Mail className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Contact Us</span>
-            </button>
+            </a>
           </div>
         </section>
       </main>
-
-      {/* Accessible Live Toast */}
-      <div
-        role="status"
-        aria-live="polite"
-        className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none px-4"
-      >
-        {toastMessage && (
-          <div
-            key={toastMessage}
-            className="animate-toast-in liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap"
-          >
-            {toastMessage}
-          </div>
-        )}
-      </div>
-
-      {/* Lazy-Loaded Contact Modal */}
-      {contactOpen && (
-        <ContactModal
-          open={contactOpen}
-          shopName={PROFILE.name}
-          shopEmail={PROFILE.email}
-          shopContext={homeShopCtx}
-          onClose={() => setContactOpen(false)}
-          onNotify={showToast}
-        />
-      )}
     </div>
   );
 }
