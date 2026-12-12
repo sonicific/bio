@@ -19,6 +19,16 @@ export interface AnalyticsOverview {
   effectiveVisits: number;
   effectiveUniqueVisitors: number;
   totalSessions: number;
+  totalEngagedEvents: number;
+  uniqueEngagedVisitors: number;
+  engagedVisitorRate: number;
+  engagedDwellCount: number;
+  engagedScrollCount: number;
+  bounceRatePct: number;
+  avgSessionDurationSec: number;
+  medianSessionDurationSec: number;
+  avgPagesPerSession: number;
+  multiPageSessions: number;
   totalLinkCopies: number;
   uniqueLinkCopiers: number;
   totalLinkClicks: number;
@@ -28,12 +38,22 @@ export interface AnalyticsOverview {
   clickLinkVisitorRate: number;
   anyLinkActionRate: number;
   copiesPerVisitRate: number;
+  avgTimeToCopySec: number;
+  copyClipboardApiCount: number;
+  copyExecCommandCount: number;
   totalShares: number;
   totalQrOpens: number;
   totalQrDownloads: number;
   totalDomainCopies: number;
   totalContactSubmits: number;
+  totalContactFailures: number;
   totalCopyFailures: number;
+  totalExceptions: number;
+  totalDeadClicks: number;
+  totalRageClicks: number;
+  themeLightVisitors: number;
+  themeDarkVisitors: number;
+  themeToggleCount: number;
   avgTimeSpentSec: number;
   avgScrollDepthPct: number;
 }
@@ -45,7 +65,14 @@ export interface AnalyticsGrowthDeltas {
   linkCopiesPct: number | null;
   uniqueCopiersPct: number | null;
   conversionRateDiffPts: number | null;
+  engagedRateDiffPts: number | null;
   linkClicksPct: number | null;
+}
+
+export interface RealtimePulse {
+  active5m: number;
+  active30m: number;
+  active24h: number;
 }
 
 export interface TimeSeriesPoint {
@@ -54,6 +81,7 @@ export interface TimeSeriesPoint {
   shopViews: number;
   visits: number;
   uniqueVisitors: number;
+  engagedVisitors: number;
   sessions: number;
   linkCopies: number;
   uniqueCopiers: number;
@@ -67,6 +95,8 @@ export interface ShopStatRow {
   shopTab: string;
   visits: number;
   uniqueVisitors: number;
+  uniqueEngaged: number;
+  engagedRatePct: number;
   sessions: number;
   linkCopies: number;
   uniqueCopiers: number;
@@ -75,6 +105,7 @@ export interface ShopStatRow {
   copyRatePct: number;
   shares: number;
   qrOpens: number;
+  avgTimeSpentSec: number;
 }
 
 export interface LinkStatRow {
@@ -90,6 +121,7 @@ export interface LinkStatRow {
   uniqueClickers: number;
   totalActions: number;
   copyRateOfShopVisitorsPct: number;
+  avgTimeToCopySec: number;
 }
 
 export interface BrowserStatRow {
@@ -99,6 +131,14 @@ export interface BrowserStatRow {
   linkCopies: number;
   uniqueCopiers: number;
   linkClicks: number;
+  copyRatePct: number;
+}
+
+export interface TechBreakdownRow {
+  name: string;
+  visits: number;
+  uniqueVisitors: number;
+  linkCopies: number;
   copyRatePct: number;
 }
 
@@ -127,6 +167,115 @@ export interface CountryStatRow {
   copyRatePct: number;
 }
 
+export interface CityStatRow {
+  countryName: string;
+  countryCode: string;
+  regionName: string;
+  cityName: string;
+  visits: number;
+  uniqueVisitors: number;
+  linkCopies: number;
+  copyRatePct: number;
+}
+
+export interface ChannelStatRow {
+  channel: string;
+  sessions: number;
+  bounces: number;
+  bounceRatePct: number;
+  multiPageSessions: number;
+  avgDurationSec: number;
+  medianDurationSec: number;
+  pageviews: number;
+}
+
+export interface PagePathStatRow {
+  entryPath: string;
+  exitPath: string;
+  sessions: number;
+  bounces: number;
+  bounceRatePct: number;
+  avgDurationSec: number;
+  pageviews: number;
+}
+
+export interface WebVitalMetricScore {
+  p75: number | null;
+  good: number;
+  needsImprovement: number;
+  poor: number;
+}
+
+export interface WebVitalsPathRow {
+  path: string;
+  samples: number;
+  lcpP75: number | null;
+  fcpP75: number | null;
+  inpP75: number | null;
+  clsP75: number | null;
+}
+
+export interface WebVitalsSummary {
+  samples: number;
+  lcp: WebVitalMetricScore;
+  fcp: WebVitalMetricScore;
+  inp: WebVitalMetricScore;
+  cls: WebVitalMetricScore;
+  byPath: WebVitalsPathRow[];
+}
+
+export interface RetentionCohortRow {
+  cohortDay: string;
+  size: number;
+  days: Array<{ day: number; users: number; pct: number }>;
+}
+
+export interface RetentionSummary {
+  newVisitors: number;
+  returningVisitors: number;
+  returningRatePct: number;
+  cohorts: RetentionCohortRow[];
+}
+
+export interface HourlyTrafficPoint {
+  hour: number;
+  visits: number;
+  uniqueVisitors: number;
+  engagedVisitors: number;
+  linkCopies: number;
+  linkClicks: number;
+}
+
+export interface ExceptionStatRow {
+  type: string;
+  message: string;
+  path: string;
+  browser: string;
+  os: string;
+  count: number;
+  lastSeen: string;
+}
+
+export interface FrictionStatRow {
+  event: "$dead_click" | "$rageclick";
+  path: string;
+  elementText: string;
+  count: number;
+  lastSeen: string;
+}
+
+export interface LiveEventRow {
+  timestamp: string;
+  event: string;
+  shopDomain: string;
+  path: string;
+  linkTitle: string;
+  location: string;
+  device: string;
+  browser: string;
+  inAppBrowser: string;
+}
+
 export interface AnalyticsDashboardResponse {
   configured: boolean;
   missingEnvVars?: string[];
@@ -146,16 +295,28 @@ export interface AnalyticsDashboardResponse {
   availableShops: Array<{ shopDomain: string; shopName: string }>;
   generatedAt: string;
   cached?: boolean;
+  realtime: RealtimePulse;
   overview: AnalyticsOverview;
   previousOverview: AnalyticsOverview;
   deltas: AnalyticsGrowthDeltas;
   timeseries: TimeSeriesPoint[];
+  hourlyPattern: HourlyTrafficPoint[];
   shops: ShopStatRow[];
   links: LinkStatRow[];
+  channels: ChannelStatRow[];
+  pagePaths: PagePathStatRow[];
   browsers: BrowserStatRow[];
+  webBrowsers: TechBreakdownRow[];
+  operatingSystems: TechBreakdownRow[];
   referrers: ReferrerStatRow[];
   devices: DeviceStatRow[];
   countries: CountryStatRow[];
+  cities: CityStatRow[];
+  webVitals: WebVitalsSummary;
+  retention: RetentionSummary;
+  exceptions: ExceptionStatRow[];
+  friction: FrictionStatRow[];
+  liveEvents: LiveEventRow[];
 }
 
 const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -312,6 +473,7 @@ interface HogQLResponse {
 async function runHogQL(
   query: string,
   values?: Record<string, unknown>,
+  attempt = 0,
 ): Promise<unknown[][]> {
   const cfg = getPostHogQueryConfig();
   if (!cfg.configured) {
@@ -338,6 +500,11 @@ async function runHogQL(
     cache: "no-store",
   });
 
+  if (res.status === 429 && attempt < 1) {
+    await new Promise((r) => setTimeout(r, 650));
+    return runHogQL(query, values, attempt + 1);
+  }
+
   const payload = (await res.json().catch(() => ({}))) as HogQLResponse;
   if (!res.ok) {
     const reason =
@@ -350,9 +517,48 @@ async function runHogQL(
   return Array.isArray(payload.results) ? payload.results : [];
 }
 
+async function safeRunHogQL(
+  query: string,
+  values?: Record<string, unknown>,
+): Promise<unknown[][]> {
+  try {
+    return await runHogQL(query, values);
+  } catch {
+    return [];
+  }
+}
+
+async function runWithConcurrency<T>(
+  tasks: Array<() => Promise<T>>,
+  limit = 6,
+): Promise<T[]> {
+  const results = new Array<T>(tasks.length);
+  let nextIdx = 0;
+
+  async function worker() {
+    while (nextIdx < tasks.length) {
+      const idx = nextIdx++;
+      results[idx] = await tasks[idx]();
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(limit, tasks.length) },
+    () => worker(),
+  );
+  await Promise.all(workers);
+  return results;
+}
+
 function toNum(v: unknown): number {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? n : 0;
+}
+
+function toNullableNum(v: unknown): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }
 
 function toStr(v: unknown, fallback = ""): string {
@@ -372,6 +578,23 @@ function calcGrowthPct(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
+function emptyWebVitals(): WebVitalsSummary {
+  const emptyMetric = (): WebVitalMetricScore => ({
+    p75: null,
+    good: 0,
+    needsImprovement: 0,
+    poor: 0,
+  });
+  return {
+    samples: 0,
+    lcp: emptyMetric(),
+    fcp: emptyMetric(),
+    inp: emptyMetric(),
+    cls: emptyMetric(),
+    byPath: [],
+  };
+}
+
 function emptyOverview(): AnalyticsOverview {
   return {
     totalWebPageviews: 0,
@@ -381,6 +604,16 @@ function emptyOverview(): AnalyticsOverview {
     effectiveVisits: 0,
     effectiveUniqueVisitors: 0,
     totalSessions: 0,
+    totalEngagedEvents: 0,
+    uniqueEngagedVisitors: 0,
+    engagedVisitorRate: 0,
+    engagedDwellCount: 0,
+    engagedScrollCount: 0,
+    bounceRatePct: 0,
+    avgSessionDurationSec: 0,
+    medianSessionDurationSec: 0,
+    avgPagesPerSession: 0,
+    multiPageSessions: 0,
     totalLinkCopies: 0,
     uniqueLinkCopiers: 0,
     totalLinkClicks: 0,
@@ -390,12 +623,22 @@ function emptyOverview(): AnalyticsOverview {
     clickLinkVisitorRate: 0,
     anyLinkActionRate: 0,
     copiesPerVisitRate: 0,
+    avgTimeToCopySec: 0,
+    copyClipboardApiCount: 0,
+    copyExecCommandCount: 0,
     totalShares: 0,
     totalQrOpens: 0,
     totalQrDownloads: 0,
     totalDomainCopies: 0,
     totalContactSubmits: 0,
+    totalContactFailures: 0,
     totalCopyFailures: 0,
+    totalExceptions: 0,
+    totalDeadClicks: 0,
+    totalRageClicks: 0,
+    themeLightVisitors: 0,
+    themeDarkVisitors: 0,
+    themeToggleCount: 0,
     avgTimeSpentSec: 0,
     avgScrollDepthPct: 0,
   };
@@ -420,6 +663,12 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
   const totalSessions =
     rawSessions > 0 ? rawSessions : effectiveUniqueVisitors;
 
+  const totalEngagedEvents = toNum(row[18]);
+  const uniqueEngagedVisitors = toNum(row[19]);
+  const engagedDwellCount = toNum(row[20]);
+  const engagedScrollCount = toNum(row[21]);
+  const avgTimeSpentSec = toNum(row[16]);
+
   return {
     totalWebPageviews,
     uniqueWebVisitors,
@@ -428,6 +677,22 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
     effectiveVisits,
     effectiveUniqueVisitors,
     totalSessions,
+    totalEngagedEvents,
+    uniqueEngagedVisitors,
+    engagedVisitorRate: calcRate(
+      uniqueEngagedVisitors,
+      effectiveUniqueVisitors,
+    ),
+    engagedDwellCount,
+    engagedScrollCount,
+    bounceRatePct: 0,
+    avgSessionDurationSec: avgTimeSpentSec,
+    medianSessionDurationSec: 0,
+    avgPagesPerSession:
+      totalSessions > 0
+        ? Math.round((effectiveVisits / totalSessions) * 100) / 100
+        : 0,
+    multiPageSessions: 0,
     totalLinkCopies,
     uniqueLinkCopiers,
     totalLinkClicks,
@@ -437,14 +702,52 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
     clickLinkVisitorRate: calcRate(uniqueLinkClickers, effectiveUniqueVisitors),
     anyLinkActionRate: calcRate(uniqueAnyLinkActors, effectiveUniqueVisitors),
     copiesPerVisitRate: calcRate(totalLinkCopies, effectiveVisits),
+    avgTimeToCopySec: Math.round((toNum(row[22]) / 1000) * 10) / 10,
+    copyClipboardApiCount: toNum(row[23]),
+    copyExecCommandCount: toNum(row[24]),
     totalShares: toNum(row[10]),
     totalQrOpens: toNum(row[11]),
     totalQrDownloads: toNum(row[12]),
     totalDomainCopies: toNum(row[13]),
     totalContactSubmits: toNum(row[14]),
+    totalContactFailures: toNum(row[25]),
     totalCopyFailures: toNum(row[15]),
-    avgTimeSpentSec: toNum(row[16]),
+    totalExceptions: toNum(row[26]),
+    totalDeadClicks: toNum(row[27]),
+    totalRageClicks: toNum(row[28]),
+    themeLightVisitors: toNum(row[29]),
+    themeDarkVisitors: toNum(row[30]),
+    themeToggleCount: toNum(row[31]),
+    avgTimeSpentSec,
     avgScrollDepthPct: toNum(row[17]),
+  };
+}
+
+function parseExceptionList(
+  rawList: unknown,
+  fallbackType: string,
+  fallbackMsg: string,
+): { type: string; message: string } {
+  if (typeof rawList === "string" && rawList.trim().startsWith("[")) {
+    try {
+      const parsed = JSON.parse(rawList) as Array<{
+        type?: string;
+        value?: string;
+      }>;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return {
+          type: parsed[0]?.type?.trim() || fallbackType || "Error",
+          message:
+            parsed[0]?.value?.trim() || fallbackMsg || "Unhandled exception",
+        };
+      }
+    } catch {
+      // Ignore malformed JSON
+    }
+  }
+  return {
+    type: fallbackType || "Error",
+    message: fallbackMsg || "Unhandled exception",
   };
 }
 
@@ -460,6 +763,7 @@ const LINK_POS_EXPR = `coalesce(toInt64OrNull(toString(properties.link_position)
 
 const ADMIN_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString(properties.$pathname), ''), '/analytics')`;
 const DEV_EXCLUDE_CLAUSE = `lower(coalesce(toString(properties.$host), '')) NOT LIKE 'localhost%' AND lower(coalesce(toString(properties.$host), '')) NOT LIKE '127.0.0.1%' AND coalesce(toString(properties.app_environment), 'production') != 'development'`;
+const SESSIONS_DEV_EXCLUDE_CLAUSE = `lower(coalesce(toString($entry_current_url), '')) NOT LIKE '%localhost%' AND lower(coalesce(toString($entry_current_url), '')) NOT LIKE '%127.0.0.1%'`;
 
 export async function fetchAnalyticsDashboard({
   preset,
@@ -514,6 +818,7 @@ export async function fetchAnalyticsDashboard({
       selectedShop,
       availableShops: [],
       generatedAt: new Date().toISOString(),
+      realtime: { active5m: 0, active30m: 0, active24h: 0 },
       overview: emptyOverview(),
       previousOverview: emptyOverview(),
       deltas: {
@@ -523,21 +828,41 @@ export async function fetchAnalyticsDashboard({
         linkCopiesPct: null,
         uniqueCopiersPct: null,
         conversionRateDiffPts: null,
+        engagedRateDiffPts: null,
         linkClicksPct: null,
       },
       timeseries: [],
+      hourlyPattern: [],
       shops: [],
       links: [],
+      channels: [],
+      pagePaths: [],
       browsers: [],
+      webBrowsers: [],
+      operatingSystems: [],
       referrers: [],
       devices: [],
       countries: [],
+      cities: [],
+      webVitals: emptyWebVitals(),
+      retention: {
+        newVisitors: 0,
+        returningVisitors: 0,
+        returningRatePct: 0,
+        cohorts: [],
+      },
+      exceptions: [],
+      friction: [],
+      liveEvents: [],
     };
   }
 
   const normalizedShop = selectedShop?.trim().toLowerCase() || null;
   const shopWhere = normalizedShop ? `AND ${SHOP_DOMAIN_EXPR} = {shop}` : "";
   const envWhere = excludeDev ? `AND ${DEV_EXCLUDE_CLAUSE}` : "";
+  const sessionsEnvWhere = excludeDev
+    ? `AND ${SESSIONS_DEV_EXCLUDE_CLAUSE}`
+    : "";
 
   const startIso = new Date(win.startMs).toISOString();
   const endIso = new Date(win.endMs).toISOString();
@@ -560,6 +885,18 @@ export async function fetchAnalyticsDashboard({
     start: startIso,
     end: endIso,
   };
+
+  const sessionShopWhere = normalizedShop
+    ? `AND session_id IN (
+        SELECT DISTINCT nullIf(toString(properties.$session_id), '')
+        FROM events
+        WHERE timestamp >= parseDateTimeBestEffort({start})
+          AND timestamp < parseDateTimeBestEffort({end})
+          AND ${ADMIN_EXCLUDE_CLAUSE}
+          ${envWhere}
+          AND ${SHOP_DOMAIN_EXPR} = {shop}
+      )`
+    : "";
 
   const localTs = `toTimeZone(timestamp, 'Asia/Ho_Chi_Minh')`;
   const bucketExpr =
@@ -590,7 +927,21 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'contact_inquiry_submitted') AS total_contact_submits,
       countIf(event = 'store_channel_link_copy_failed') AS total_copy_failures,
       round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec,
-      round(avgIf(toFloat64OrNull(toString(properties.max_scroll_depth_pct)), event = 'shop_session_summary'), 1) AS avg_scroll_depth_pct
+      round(avgIf(toFloat64OrNull(toString(properties.max_scroll_depth_pct)), event = 'shop_session_summary'), 1) AS avg_scroll_depth_pct,
+      countIf(event = 'shop_engaged') AS total_engaged_events,
+      uniqExactIf(distinct_id, event = 'shop_engaged') AS unique_engaged_visitors,
+      countIf(event = 'shop_engaged' AND toString(properties.engagement_trigger) = 'dwell_5s') AS engaged_dwell,
+      countIf(event = 'shop_engaged' AND toString(properties.engagement_trigger) = 'scroll') AS engaged_scroll,
+      round(avgIf(toFloat64OrNull(toString(properties.time_to_action_ms)), event = 'store_channel_link_copied'), 0) AS avg_time_to_copy_ms,
+      countIf(event = 'store_channel_link_copied' AND toString(properties.copy_method) = 'clipboard_api') AS copy_clipboard_api,
+      countIf(event = 'store_channel_link_copied' AND toString(properties.copy_method) = 'exec_command') AS copy_exec_command,
+      countIf(event = 'contact_inquiry_failed') AS total_contact_failures,
+      countIf(event = '$exception') AS total_exceptions,
+      countIf(event = '$dead_click') AS total_dead_clicks,
+      countIf(event = '$rageclick') AS total_rage_clicks,
+      uniqExactIf(distinct_id, event = 'shop_viewed' AND toString(properties.theme) = 'light') AS theme_light_visitors,
+      uniqExactIf(distinct_id, event = 'shop_viewed' AND toString(properties.theme) = 'dark') AS theme_dark_visitors,
+      countIf(event = 'theme_toggled') AS theme_toggle_count
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
@@ -600,6 +951,7 @@ export async function fetchAnalyticsDashboard({
       AND event IN (
         '$pageview',
         'shop_viewed',
+        'shop_engaged',
         'store_channel_link_copied',
         'store_channel_link_copy_failed',
         'store_channel_clicked',
@@ -608,7 +960,12 @@ export async function fetchAnalyticsDashboard({
         'qr_code_downloaded',
         'profile_domain_copied',
         'contact_inquiry_submitted',
-        'shop_session_summary'
+        'contact_inquiry_failed',
+        'shop_session_summary',
+        'theme_toggled',
+        '$exception',
+        '$dead_click',
+        '$rageclick'
       )
   `;
 
@@ -622,14 +979,15 @@ export async function fetchAnalyticsDashboard({
       uniqExactIf(nullIf(toString(properties.$session_id), ''), event IN ('shop_viewed', '$pageview')) AS sessions,
       countIf(event = 'store_channel_link_copied') AS link_copies,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
-      countIf(event = 'store_channel_clicked') AS link_clicks
+      countIf(event = 'store_channel_clicked') AS link_clicks,
+      uniqExactIf(distinct_id, event = 'shop_engaged') AS engaged_visitors
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
-      AND event IN ('$pageview', 'shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
+      AND event IN ('$pageview', 'shop_viewed', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY bucket
     ORDER BY bucket ASC
   `;
@@ -649,13 +1007,15 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'store_channel_clicked') AS link_clicks,
       uniqExactIf(distinct_id, event = 'store_channel_clicked') AS unique_clickers,
       countIf(event = 'profile_shared') AS shares,
-      countIf(event = 'qr_code_opened') AS qr_opens
+      countIf(event = 'qr_code_opened') AS qr_opens,
+      uniqExactIf(distinct_id, event = 'shop_engaged') AS unique_engaged,
+      round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
-      AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied', 'store_channel_clicked', 'profile_shared', 'qr_code_opened')
+      AND event IN ('shop_viewed', '$pageview', 'shop_engaged', 'shop_session_summary', 'store_channel_link_copied', 'store_channel_clicked', 'profile_shared', 'qr_code_opened')
       AND ${SHOP_DOMAIN_EXPR} != ''
     GROUP BY shop_domain
     ORDER BY link_copies DESC, greatest(shop_views, web_views) DESC
@@ -673,7 +1033,8 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'store_channel_link_copied') AS copy_count,
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS click_count,
-      uniqExactIf(distinct_id, event = 'store_channel_clicked') AS unique_clickers
+      uniqExactIf(distinct_id, event = 'store_channel_clicked') AS unique_clickers,
+      round(avgIf(toFloat64OrNull(toString(properties.time_to_action_ms)), event = 'store_channel_link_copied'), 0) AS avg_time_to_copy_ms
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
@@ -706,24 +1067,14 @@ export async function fetchAnalyticsDashboard({
     LIMIT 20
   `;
 
+  // Fix referrer shadowing: treat 'direct' / '$direct' as fallback so $referring_domain shines through
   const referrersSql = `
     SELECT
-      if(
-        lower(
-          coalesce(
-            nullIf(toString(properties.utm_source), ''),
-            nullIf(toString(properties.referrer_domain), ''),
-            nullIf(toString(properties.$referring_domain), ''),
-            'direct'
-          )
-        ) IN ('$direct', 'direct', ''),
-        'direct',
-        coalesce(
-          nullIf(toString(properties.utm_source), ''),
-          nullIf(toString(properties.referrer_domain), ''),
-          nullIf(toString(properties.$referring_domain), ''),
-          'direct'
-        )
+      coalesce(
+        nullIf(toString(properties.utm_source), ''),
+        nullIf(nullIf(lower(toString(properties.referrer_domain)), ''), 'direct'),
+        nullIf(nullIf(nullIf(lower(toString(properties.$referring_domain)), ''), '$direct'), 'direct'),
+        'direct'
       ) AS source,
       countIf(event = 'shop_viewed') AS shop_views,
       countIf(event = '$pageview') AS web_views,
@@ -743,13 +1094,16 @@ export async function fetchAnalyticsDashboard({
     LIMIT 15
   `;
 
-  const devicesSql = `
+  // Single consolidated query for Devices, Web Browsers ($browser), and Operating Systems ($os)
+  const techStackSql = `
     SELECT
       coalesce(
         nullIf(toString(properties.$device_type), ''),
         nullIf(toString(properties.device_category), ''),
         'Unknown'
       ) AS device_type,
+      coalesce(nullIf(toString(properties.$browser), ''), 'Unknown') AS web_browser,
+      coalesce(nullIf(toString(properties.$os), ''), 'Unknown') AS os_name,
       countIf(event = 'shop_viewed') AS shop_views,
       countIf(event = '$pageview') AS web_views,
       uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
@@ -763,15 +1117,18 @@ export async function fetchAnalyticsDashboard({
       ${envWhere}
       ${shopWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
-    GROUP BY device_type
+    GROUP BY device_type, web_browser, os_name
     ORDER BY greatest(shop_views, web_views) DESC
-    LIMIT 10
+    LIMIT 60
   `;
 
-  const countriesSql = `
+  // Single consolidated query for Countries + Regions + Cities
+  const geoSql = `
     SELECT
       coalesce(nullIf(toString(properties.$geoip_country_name), ''), 'Unknown') AS country_name,
       coalesce(nullIf(toString(properties.$geoip_country_code), ''), '--') AS country_code,
+      coalesce(nullIf(toString(properties.$geoip_subdivision_1_name), ''), '') AS region_name,
+      coalesce(nullIf(toString(properties.$geoip_city_name), ''), '') AS city_name,
       countIf(event = 'shop_viewed') AS shop_views,
       countIf(event = '$pageview') AS web_views,
       uniqExactIf(distinct_id, event = 'shop_viewed') AS unique_shop_visitors,
@@ -785,11 +1142,275 @@ export async function fetchAnalyticsDashboard({
       ${envWhere}
       ${shopWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
-    GROUP BY country_name, country_code
+    GROUP BY country_name, country_code, region_name, city_name
     ORDER BY greatest(shop_views, web_views) DESC
+    LIMIT 80
+  `;
+
+  // PostHog Web Analytics Sessions: Channels + Bounce Rate + Avg/Median Session Duration
+  const sessionsChannelsSql = `
+    SELECT
+      coalesce(nullIf(toString($channel_type), ''), 'Direct') AS channel,
+      count() AS sessions,
+      countIf($is_bounce = 1) AS bounces,
+      countIf($pageview_count > 1) AS multi_page,
+      round(avg($session_duration), 1) AS avg_dur,
+      round(quantile(0.5)($session_duration), 1) AS med_dur,
+      sum($pageview_count) AS total_pvs
+    FROM sessions
+    WHERE $start_timestamp >= parseDateTimeBestEffort({start})
+      AND $start_timestamp < parseDateTimeBestEffort({end})
+      AND NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics')
+      ${sessionsEnvWhere}
+      ${sessionShopWhere}
+    GROUP BY channel
+    ORDER BY sessions DESC
+    LIMIT 15
+  `;
+
+  // PostHog Web Analytics Entry & Exit Paths
+  const sessionsPathsSql = `
+    SELECT
+      coalesce(nullIf(toString($entry_pathname), ''), '/') AS entry_path,
+      coalesce(nullIf(toString($end_pathname), ''), '/') AS exit_path,
+      count() AS sessions,
+      countIf($is_bounce = 1) AS bounces,
+      round(avg($session_duration), 1) AS avg_dur,
+      sum($pageview_count) AS total_pvs
+    FROM sessions
+    WHERE $start_timestamp >= parseDateTimeBestEffort({start})
+      AND $start_timestamp < parseDateTimeBestEffort({end})
+      AND NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics')
+      ${sessionsEnvWhere}
+      ${sessionShopWhere}
+    GROUP BY entry_path, exit_path
+    ORDER BY sessions DESC
+    LIMIT 20
+  `;
+
+  // Core Web Vitals overall + Good/Needs Improvement/Poor distribution
+  const webVitalsOverallSql = `
+    SELECT
+      count() AS samples,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_LCP_value))), 0) AS lcp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_FCP_value))), 0) AS fcp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_INP_value))), 0) AS inp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_CLS_value))), 4) AS cls_p75,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_LCP_value)) <= 2500) AS lcp_good,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_LCP_value)) > 2500 AND toFloat64OrNull(toString(properties.$web_vitals_LCP_value)) <= 4000) AS lcp_warn,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_LCP_value)) > 4000) AS lcp_poor,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_FCP_value)) <= 1800) AS fcp_good,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_FCP_value)) > 1800 AND toFloat64OrNull(toString(properties.$web_vitals_FCP_value)) <= 3000) AS fcp_warn,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_FCP_value)) > 3000) AS fcp_poor,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_INP_value)) <= 200) AS inp_good,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_INP_value)) > 200 AND toFloat64OrNull(toString(properties.$web_vitals_INP_value)) <= 500) AS inp_warn,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_INP_value)) > 500) AS inp_poor,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_CLS_value)) <= 0.1) AS cls_good,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_CLS_value)) > 0.1 AND toFloat64OrNull(toString(properties.$web_vitals_CLS_value)) <= 0.25) AS cls_warn,
+      countIf(toFloat64OrNull(toString(properties.$web_vitals_CLS_value)) > 0.25) AS cls_poor
+    FROM events
+    WHERE event = '$web_vitals'
+      AND timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+  `;
+
+  // Core Web Vitals broken down by pathname
+  const webVitalsByPathSql = `
+    SELECT
+      coalesce(nullIf(toString(properties.$pathname), ''), '/') AS path,
+      count() AS samples,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_LCP_value))), 0) AS lcp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_FCP_value))), 0) AS fcp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_INP_value))), 0) AS inp_p75,
+      round(quantile(0.75)(toFloat64OrNull(toString(properties.$web_vitals_CLS_value))), 4) AS cls_p75
+    FROM events
+    WHERE event = '$web_vitals'
+      AND timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+    GROUP BY path
+    ORDER BY samples DESC
     LIMIT 12
   `;
 
+  // Peak Hours distribution (0..23 in Asia/Ho_Chi_Minh)
+  const hourlySql = `
+    SELECT
+      toHour(${localTs}) AS hr,
+      countIf(event = 'shop_viewed') AS shop_views,
+      countIf(event = '$pageview') AS web_views,
+      uniqExactIf(distinct_id, event IN ('shop_viewed', '$pageview')) AS unique_visitors,
+      uniqExactIf(distinct_id, event = 'shop_engaged') AS engaged_visitors,
+      countIf(event = 'store_channel_link_copied') AS link_copies,
+      countIf(event = 'store_channel_clicked') AS link_clicks
+    FROM events
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+      AND event IN ('shop_viewed', '$pageview', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
+    GROUP BY hr
+    ORDER BY hr ASC
+  `;
+
+  // Returning vs New visitors in window
+  const returningUsersSql = `
+    SELECT
+      countIf(sessions_cnt <= 1) AS one_time,
+      countIf(sessions_cnt > 1) AS returning_users
+    FROM (
+      SELECT
+        distinct_id,
+        uniqExact(nullIf(toString(properties.$session_id), '')) AS sessions_cnt
+      FROM events
+      WHERE timestamp >= parseDateTimeBestEffort({start})
+        AND timestamp < parseDateTimeBestEffort({end})
+        AND ${ADMIN_EXCLUDE_CLAUSE}
+        ${envWhere}
+        ${shopWhere}
+        AND event IN ('shop_viewed', '$pageview')
+      GROUP BY distinct_id
+    )
+  `;
+
+  // Daily cohort retention (up to last 7 cohort days, Day 0..Day 7)
+  const retentionCohortsSql = `
+    WITH first_seen AS (
+      SELECT
+        distinct_id,
+        toDate(toTimeZone(min(timestamp), 'Asia/Ho_Chi_Minh')) AS cohort_day
+      FROM events
+      WHERE timestamp >= parseDateTimeBestEffort({start})
+        AND timestamp < parseDateTimeBestEffort({end})
+        AND ${ADMIN_EXCLUDE_CLAUSE}
+        ${envWhere}
+        ${shopWhere}
+        AND event IN ('shop_viewed', '$pageview')
+      GROUP BY distinct_id
+      HAVING cohort_day >= toDate(toTimeZone(parseDateTimeBestEffort({end}), 'Asia/Ho_Chi_Minh')) - INTERVAL 14 DAY
+    )
+    SELECT
+      formatDateTime(f.cohort_day, '%Y-%m-%d') AS cohort_day,
+      dateDiff('day', f.cohort_day, toDate(toTimeZone(e.timestamp, 'Asia/Ho_Chi_Minh'))) AS day_num,
+      uniqExact(e.distinct_id) AS users
+    FROM events e
+    INNER JOIN first_seen f ON e.distinct_id = f.distinct_id
+    WHERE e.timestamp >= parseDateTimeBestEffort({start})
+      AND e.timestamp < parseDateTimeBestEffort({end})
+      AND NOT startsWith(coalesce(toString(e.properties.$pathname), ''), '/analytics')
+      ${excludeDev ? `AND lower(coalesce(toString(e.properties.$host), '')) NOT LIKE 'localhost%' AND lower(coalesce(toString(e.properties.$host), '')) NOT LIKE '127.0.0.1%' AND coalesce(toString(e.properties.app_environment), 'production') != 'development'` : ""}
+      AND e.event IN ('shop_viewed', '$pageview')
+    GROUP BY cohort_day, day_num
+    HAVING day_num >= 0 AND day_num <= 7
+    ORDER BY cohort_day DESC, day_num ASC
+    LIMIT 100
+  `;
+
+  // Exceptions + Dead/Rage clicks
+  const exceptionsSql = `
+    SELECT
+      coalesce(nullIf(toString(properties.$pathname), ''), '/') AS path,
+      coalesce(nullIf(toString(properties.$browser), ''), 'Unknown') AS browser,
+      coalesce(nullIf(toString(properties.$os), ''), 'Unknown') AS os,
+      coalesce(nullIf(toString(properties.$exception_type), ''), '') AS exc_type,
+      coalesce(nullIf(toString(properties.$exception_message), ''), '') AS exc_msg,
+      any(toString(properties.$exception_list)) AS exc_list,
+      count() AS cnt,
+      max(timestamp) AS last_seen
+    FROM events
+    WHERE event = '$exception'
+      AND timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+    GROUP BY path, browser, os, exc_type, exc_msg
+    ORDER BY cnt DESC, last_seen DESC
+    LIMIT 20
+  `;
+
+  const frictionSql = `
+    SELECT
+      event,
+      coalesce(nullIf(toString(properties.$pathname), ''), '/') AS path,
+      coalesce(nullIf(toString(properties.$el_text), ''), '(Không có nhãn)') AS el_text,
+      count() AS cnt,
+      max(timestamp) AS last_seen
+    FROM events
+    WHERE event IN ('$dead_click', '$rageclick')
+      AND timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+    GROUP BY event, path, el_text
+    ORDER BY cnt DESC, last_seen DESC
+    LIMIT 20
+  `;
+
+  // Live pulse (5m / 30m / 24h) + Recent activity stream
+  const realtimePulseSql = `
+    SELECT
+      uniqExactIf(distinct_id, timestamp >= now() - INTERVAL 5 MINUTE) AS active_5m,
+      uniqExactIf(distinct_id, timestamp >= now() - INTERVAL 30 MINUTE) AS active_30m,
+      uniqExactIf(distinct_id, timestamp >= now() - INTERVAL 24 HOUR) AS active_24h
+    FROM events
+    WHERE timestamp >= now() - INTERVAL 24 HOUR
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+      AND event IN ('$pageview', 'shop_viewed', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
+  `;
+
+  const liveEventsSql = `
+    SELECT
+      timestamp,
+      event,
+      ${SHOP_DOMAIN_EXPR} AS shop_domain,
+      coalesce(nullIf(toString(properties.$pathname), ''), '/') AS path,
+      coalesce(nullIf(toString(properties.link_title), ''), nullIf(toString(properties.channel_title), ''), '') AS link_title,
+      coalesce(
+        nullIf(toString(properties.$geoip_city_name), ''),
+        nullIf(toString(properties.$geoip_subdivision_1_name), ''),
+        nullIf(toString(properties.$geoip_country_name), ''),
+        'Unknown'
+      ) AS location,
+      coalesce(nullIf(toString(properties.$device_type), ''), nullIf(toString(properties.device_category), ''), 'Unknown') AS device,
+      coalesce(nullIf(toString(properties.$browser), ''), 'Unknown') AS browser,
+      coalesce(nullIf(toString(properties.in_app_browser), ''), 'none') AS in_app_browser
+    FROM events
+    WHERE timestamp >= parseDateTimeBestEffort({start})
+      AND timestamp < parseDateTimeBestEffort({end})
+      AND ${ADMIN_EXCLUDE_CLAUSE}
+      ${envWhere}
+      ${shopWhere}
+      AND event IN (
+        'shop_viewed',
+        'shop_engaged',
+        'store_channel_link_copied',
+        'store_channel_link_copy_failed',
+        'store_channel_clicked',
+        'profile_shared',
+        'qr_code_opened',
+        'qr_code_downloaded',
+        'profile_domain_copied',
+        'contact_inquiry_submitted',
+        'theme_toggled',
+        '$exception',
+        '$dead_click',
+        '$rageclick'
+      )
+    ORDER BY timestamp DESC
+    LIMIT 40
+  `;
+
+  // Run all queries with concurrency cap of 6 so PostHog Cloud never returns 429
   const [
     overviewRows,
     prevOverviewRows,
@@ -798,22 +1419,103 @@ export async function fetchAnalyticsDashboard({
     linkRows,
     browserRows,
     referrerRows,
-    deviceRows,
-    countryRows,
-  ] = await Promise.all([
-    runHogQL(buildOverviewSql(), currentValues),
-    runHogQL(buildOverviewSql(), prevValues),
-    runHogQL(timeseriesSql, currentValues),
-    runHogQL(shopsSql, allShopsValues),
-    runHogQL(linksSql, currentValues),
-    runHogQL(browsersSql, currentValues),
-    runHogQL(referrersSql, currentValues),
-    runHogQL(devicesSql, currentValues),
-    runHogQL(countriesSql, currentValues),
-  ]);
+    techStackRows,
+    geoRows,
+    sessionsChannelRows,
+    sessionsPathRows,
+    webVitalsOverallRows,
+    webVitalsByPathRows,
+    hourlyRows,
+    returningRows,
+    retentionCohortRows,
+    exceptionRows,
+    frictionRows,
+    realtimeRows,
+    liveEventRows,
+  ] = await runWithConcurrency<unknown[][]>(
+    [
+      () => runHogQL(buildOverviewSql(), currentValues),
+      () => runHogQL(buildOverviewSql(), prevValues),
+      () => runHogQL(timeseriesSql, currentValues),
+      () => runHogQL(shopsSql, allShopsValues),
+      () => runHogQL(linksSql, currentValues),
+      () => runHogQL(browsersSql, currentValues),
+      () => runHogQL(referrersSql, currentValues),
+      () => runHogQL(techStackSql, currentValues),
+      () => runHogQL(geoSql, currentValues),
+      () => safeRunHogQL(sessionsChannelsSql, currentValues),
+      () => safeRunHogQL(sessionsPathsSql, currentValues),
+      () => safeRunHogQL(webVitalsOverallSql, currentValues),
+      () => safeRunHogQL(webVitalsByPathSql, currentValues),
+      () => safeRunHogQL(hourlySql, currentValues),
+      () => safeRunHogQL(returningUsersSql, currentValues),
+      () => safeRunHogQL(retentionCohortsSql, currentValues),
+      () => safeRunHogQL(exceptionsSql, currentValues),
+      () => safeRunHogQL(frictionSql, currentValues),
+      () => safeRunHogQL(realtimePulseSql, normalizedShop ? { shop: normalizedShop } : undefined),
+      () => safeRunHogQL(liveEventsSql, currentValues),
+    ],
+    6,
+  );
 
   const overview = parseOverviewRow(overviewRows[0] || []);
   const previousOverview = parseOverviewRow(prevOverviewRows[0] || []);
+
+  // Merge PostHog sessions table stats into overview & channels
+  const channels: ChannelStatRow[] = sessionsChannelRows.map((row) => {
+    const sessions = toNum(row[1]);
+    const bounces = toNum(row[2]);
+    return {
+      channel: toStr(row[0], "Direct"),
+      sessions,
+      bounces,
+      bounceRatePct: calcRate(bounces, sessions),
+      multiPageSessions: toNum(row[3]),
+      avgDurationSec: toNum(row[4]),
+      medianDurationSec: toNum(row[5]),
+      pageviews: toNum(row[6]),
+    };
+  });
+
+  if (channels.length > 0) {
+    const totalSessFromTable = channels.reduce((s, c) => s + c.sessions, 0);
+    const totalBounces = channels.reduce((s, c) => s + c.bounces, 0);
+    const totalMultiPage = channels.reduce(
+      (s, c) => s + c.multiPageSessions,
+      0,
+    );
+    const weightedDurSum = channels.reduce(
+      (s, c) => s + c.avgDurationSec * c.sessions,
+      0,
+    );
+    const totalPvs = channels.reduce((s, c) => s + c.pageviews, 0);
+
+    if (totalSessFromTable > 0) {
+      overview.bounceRatePct = calcRate(totalBounces, totalSessFromTable);
+      overview.multiPageSessions = totalMultiPage;
+      overview.avgSessionDurationSec =
+        Math.round((weightedDurSum / totalSessFromTable) * 10) / 10;
+      overview.medianSessionDurationSec = channels[0]?.medianDurationSec ?? 0;
+      if (totalPvs > 0) {
+        overview.avgPagesPerSession =
+          Math.round((totalPvs / totalSessFromTable) * 100) / 100;
+      }
+    }
+  }
+
+  const pagePaths: PagePathStatRow[] = sessionsPathRows.map((row) => {
+    const sessions = toNum(row[2]);
+    const bounces = toNum(row[3]);
+    return {
+      entryPath: toStr(row[0], "/"),
+      exitPath: toStr(row[1], "/"),
+      sessions,
+      bounces,
+      bounceRatePct: calcRate(bounces, sessions),
+      avgDurationSec: toNum(row[4]),
+      pageviews: toNum(row[5]),
+    };
+  });
 
   const deltas: AnalyticsGrowthDeltas = {
     uniqueVisitorsPct: calcGrowthPct(
@@ -845,6 +1547,15 @@ export async function fetchAnalyticsDashboard({
               10,
           ) / 10
         : null,
+    engagedRateDiffPts:
+      previousOverview.effectiveUniqueVisitors > 0 ||
+      overview.effectiveUniqueVisitors > 0
+        ? Math.round(
+            (overview.engagedVisitorRate -
+              previousOverview.engagedVisitorRate) *
+              10,
+          ) / 10
+        : null,
     linkClicksPct: calcGrowthPct(
       overview.totalLinkClicks,
       previousOverview.totalLinkClicks,
@@ -860,6 +1571,7 @@ export async function fetchAnalyticsDashboard({
     const linkCopies = toNum(row[6]);
     const uniqueCopiers = toNum(row[7]);
     const linkClicks = toNum(row[8]);
+    const engagedVisitors = toNum(row[9]);
     const visits = shopViews > 0 ? shopViews : webViews;
     const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
 
@@ -869,6 +1581,7 @@ export async function fetchAnalyticsDashboard({
       shopViews,
       visits,
       uniqueVisitors,
+      engagedVisitors,
       sessions: sessions > 0 ? sessions : uniqueVisitors,
       linkCopies,
       uniqueCopiers,
@@ -876,6 +1589,35 @@ export async function fetchAnalyticsDashboard({
       copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
     };
   });
+
+  // Fill all 24 hours (0..23) for smooth hourly heatmap/bar chart
+  const hourlyMap = new Map<number, HourlyTrafficPoint>();
+  for (let h = 0; h < 24; h++) {
+    hourlyMap.set(h, {
+      hour: h,
+      visits: 0,
+      uniqueVisitors: 0,
+      engagedVisitors: 0,
+      linkCopies: 0,
+      linkClicks: 0,
+    });
+  }
+  for (const row of hourlyRows) {
+    const hr = toNum(row[0]);
+    if (hr >= 0 && hr <= 23) {
+      const shopViews = toNum(row[1]);
+      const webViews = toNum(row[2]);
+      hourlyMap.set(hr, {
+        hour: hr,
+        visits: shopViews > 0 ? shopViews : webViews,
+        uniqueVisitors: toNum(row[3]),
+        engagedVisitors: toNum(row[4]),
+        linkCopies: toNum(row[5]),
+        linkClicks: toNum(row[6]),
+      });
+    }
+  }
+  const hourlyPattern = Array.from(hourlyMap.values());
 
   const shops: ShopStatRow[] = shopRows.map((row) => {
     const shopViews = toNum(row[3]);
@@ -889,6 +1631,7 @@ export async function fetchAnalyticsDashboard({
     const uniqueCopiers = toNum(row[9]);
     const linkClicks = toNum(row[10]);
     const uniqueClickers = toNum(row[11]);
+    const uniqueEngaged = toNum(row[14]);
 
     return {
       shopDomain: toStr(row[0]),
@@ -896,6 +1639,8 @@ export async function fetchAnalyticsDashboard({
       shopTab: toStr(row[2]),
       visits,
       uniqueVisitors,
+      uniqueEngaged,
+      engagedRatePct: calcRate(uniqueEngaged, uniqueVisitors),
       sessions: sessions > 0 ? sessions : uniqueVisitors,
       linkCopies,
       uniqueCopiers,
@@ -904,6 +1649,7 @@ export async function fetchAnalyticsDashboard({
       copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
       shares: toNum(row[12]),
       qrOpens: toNum(row[13]),
+      avgTimeSpentSec: toNum(row[15]),
     };
   });
 
@@ -934,6 +1680,7 @@ export async function fetchAnalyticsDashboard({
       uniqueClickers,
       totalActions: copyCount + clickCount,
       copyRateOfShopVisitorsPct: calcRate(uniqueCopiers, denom),
+      avgTimeToCopySec: Math.round((toNum(row[10]) / 1000) * 10) / 10,
     };
   });
 
@@ -974,53 +1721,292 @@ export async function fetchAnalyticsDashboard({
     };
   });
 
-  const devices: DeviceStatRow[] = deviceRows.map((row) => {
-    const raw = toStr(row[0], "Unknown").toLowerCase();
-    const label =
-      raw === "mobile"
+  // Aggregate Devices, Real Web Browsers ($browser), and OS ($os) from techStackRows
+  const deviceAgg = new Map<
+    string,
+    { visits: number; uniqueVisitors: number; linkCopies: number; uniqueCopiers: number }
+  >();
+  const webBrowserAgg = new Map<
+    string,
+    { visits: number; uniqueVisitors: number; linkCopies: number; uniqueCopiers: number }
+  >();
+  const osAgg = new Map<
+    string,
+    { visits: number; uniqueVisitors: number; linkCopies: number; uniqueCopiers: number }
+  >();
+
+  for (const row of techStackRows) {
+    const rawDev = toStr(row[0], "Unknown").toLowerCase();
+    const devLabel =
+      rawDev === "mobile"
         ? "Mobile"
-        : raw === "desktop"
+        : rawDev === "desktop"
           ? "Desktop"
-          : raw === "tablet"
+          : rawDev === "tablet"
             ? "Tablet"
             : toStr(row[0], "Unknown");
-    const shopViews = toNum(row[1]);
-    const webViews = toNum(row[2]);
-    const uniqueShop = toNum(row[3]);
-    const uniqueWeb = toNum(row[4]);
-    const linkCopies = toNum(row[5]);
-    const uniqueCopiers = toNum(row[6]);
+    const browserLabel = toStr(row[1], "Unknown");
+    const osLabel = toStr(row[2], "Unknown");
+    const shopViews = toNum(row[3]);
+    const webViews = toNum(row[4]);
+    const uniqueShop = toNum(row[5]);
+    const uniqueWeb = toNum(row[6]);
+    const linkCopies = toNum(row[7]);
+    const uniqueCopiers = toNum(row[8]);
     const visits = shopViews > 0 ? shopViews : webViews;
     const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
 
-    return {
-      deviceType: label,
-      visits,
-      uniqueVisitors,
-      linkCopies,
-      copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+    const addTo = (
+      map: Map<
+        string,
+        { visits: number; uniqueVisitors: number; linkCopies: number; uniqueCopiers: number }
+      >,
+      key: string,
+    ) => {
+      const prev = map.get(key) || {
+        visits: 0,
+        uniqueVisitors: 0,
+        linkCopies: 0,
+        uniqueCopiers: 0,
+      };
+      prev.visits += visits;
+      prev.uniqueVisitors += uniqueVisitors;
+      prev.linkCopies += linkCopies;
+      prev.uniqueCopiers += uniqueCopiers;
+      map.set(key, prev);
     };
-  });
 
-  const countries: CountryStatRow[] = countryRows.map((row) => {
-    const shopViews = toNum(row[2]);
-    const webViews = toNum(row[3]);
-    const uniqueShop = toNum(row[4]);
-    const uniqueWeb = toNum(row[5]);
-    const linkCopies = toNum(row[6]);
-    const uniqueCopiers = toNum(row[7]);
+    addTo(deviceAgg, devLabel);
+    addTo(webBrowserAgg, browserLabel);
+    addTo(osAgg, osLabel);
+  }
+
+  const devices: DeviceStatRow[] = Array.from(deviceAgg.entries())
+    .map(([deviceType, v]) => ({
+      deviceType,
+      visits: v.visits,
+      uniqueVisitors: v.uniqueVisitors,
+      linkCopies: v.linkCopies,
+      copyRatePct: calcRate(v.uniqueCopiers, v.uniqueVisitors),
+    }))
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 10);
+
+  const webBrowsers: TechBreakdownRow[] = Array.from(webBrowserAgg.entries())
+    .map(([name, v]) => ({
+      name,
+      visits: v.visits,
+      uniqueVisitors: v.uniqueVisitors,
+      linkCopies: v.linkCopies,
+      copyRatePct: calcRate(v.uniqueCopiers, v.uniqueVisitors),
+    }))
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 12);
+
+  const operatingSystems: TechBreakdownRow[] = Array.from(osAgg.entries())
+    .map(([name, v]) => ({
+      name,
+      visits: v.visits,
+      uniqueVisitors: v.uniqueVisitors,
+      linkCopies: v.linkCopies,
+      copyRatePct: calcRate(v.uniqueCopiers, v.uniqueVisitors),
+    }))
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 12);
+
+  // Aggregate Countries and Cities from geoRows
+  const countryAgg = new Map<
+    string,
+    {
+      countryName: string;
+      countryCode: string;
+      visits: number;
+      uniqueVisitors: number;
+      linkCopies: number;
+      uniqueCopiers: number;
+    }
+  >();
+  const cities: CityStatRow[] = [];
+
+  for (const row of geoRows) {
+    const countryName = toStr(row[0], "Unknown");
+    const countryCode = toStr(row[1], "--");
+    const regionName = toStr(row[2], "");
+    const cityName = toStr(row[3], "");
+    const shopViews = toNum(row[4]);
+    const webViews = toNum(row[5]);
+    const uniqueShop = toNum(row[6]);
+    const uniqueWeb = toNum(row[7]);
+    const linkCopies = toNum(row[8]);
+    const uniqueCopiers = toNum(row[9]);
     const visits = shopViews > 0 ? shopViews : webViews;
     const uniqueVisitors = uniqueShop > 0 ? uniqueShop : uniqueWeb;
 
+    const cKey = `${countryCode}::${countryName}`;
+    const prev = countryAgg.get(cKey) || {
+      countryName,
+      countryCode,
+      visits: 0,
+      uniqueVisitors: 0,
+      linkCopies: 0,
+      uniqueCopiers: 0,
+    };
+    prev.visits += visits;
+    prev.uniqueVisitors += uniqueVisitors;
+    prev.linkCopies += linkCopies;
+    prev.uniqueCopiers += uniqueCopiers;
+    countryAgg.set(cKey, prev);
+
+    if (cityName || regionName) {
+      cities.push({
+        countryName,
+        countryCode,
+        regionName,
+        cityName: cityName || regionName,
+        visits,
+        uniqueVisitors,
+        linkCopies,
+        copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+      });
+    }
+  }
+
+  const countries: CountryStatRow[] = Array.from(countryAgg.values())
+    .map((c) => ({
+      countryName: c.countryName,
+      countryCode: c.countryCode,
+      visits: c.visits,
+      uniqueVisitors: c.uniqueVisitors,
+      linkCopies: c.linkCopies,
+      copyRatePct: calcRate(c.uniqueCopiers, c.uniqueVisitors),
+    }))
+    .sort((a, b) => b.visits - a.visits)
+    .slice(0, 15);
+
+  cities.sort((a, b) => b.visits - a.visits);
+  const topCities = cities.slice(0, 18);
+
+  // Core Web Vitals
+  const wvRow = webVitalsOverallRows[0] || [];
+  const webVitals: WebVitalsSummary = {
+    samples: toNum(wvRow[0]),
+    lcp: {
+      p75: toNullableNum(wvRow[1]),
+      good: toNum(wvRow[5]),
+      needsImprovement: toNum(wvRow[6]),
+      poor: toNum(wvRow[7]),
+    },
+    fcp: {
+      p75: toNullableNum(wvRow[2]),
+      good: toNum(wvRow[8]),
+      needsImprovement: toNum(wvRow[9]),
+      poor: toNum(wvRow[10]),
+    },
+    inp: {
+      p75: toNullableNum(wvRow[3]),
+      good: toNum(wvRow[11]),
+      needsImprovement: toNum(wvRow[12]),
+      poor: toNum(wvRow[13]),
+    },
+    cls: {
+      p75: toNullableNum(wvRow[4]),
+      good: toNum(wvRow[14]),
+      needsImprovement: toNum(wvRow[15]),
+      poor: toNum(wvRow[16]),
+    },
+    byPath: webVitalsByPathRows.map((r) => ({
+      path: toStr(r[0], "/"),
+      samples: toNum(r[1]),
+      lcpP75: toNullableNum(r[2]),
+      fcpP75: toNullableNum(r[3]),
+      inpP75: toNullableNum(r[4]),
+      clsP75: toNullableNum(r[5]),
+    })),
+  };
+
+  // Retention & Returning Users
+  const retRow = returningRows[0] || [];
+  const newVisitors = toNum(retRow[0]);
+  const returningVisitors = toNum(retRow[1]);
+  const cohortMap = new Map<string, Map<number, number>>();
+  for (const r of retentionCohortRows) {
+    const cohortDay = toStr(r[0]);
+    const dayNum = toNum(r[1]);
+    const users = toNum(r[2]);
+    if (!cohortDay) continue;
+    let dMap = cohortMap.get(cohortDay);
+    if (!dMap) {
+      dMap = new Map<number, number>();
+      cohortMap.set(cohortDay, dMap);
+    }
+    dMap.set(dayNum, users);
+  }
+  const cohorts: RetentionCohortRow[] = Array.from(cohortMap.entries())
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .slice(0, 7)
+    .map(([cohortDay, dMap]) => {
+      const size = dMap.get(0) ?? 0;
+      const days: Array<{ day: number; users: number; pct: number }> = [];
+      for (let d = 0; d <= 7; d++) {
+        if (dMap.has(d)) {
+          const u = dMap.get(d) ?? 0;
+          days.push({ day: d, users: u, pct: calcRate(u, size) });
+        }
+      }
+      return { cohortDay, size, days };
+    });
+
+  const retention: RetentionSummary = {
+    newVisitors,
+    returningVisitors,
+    returningRatePct: calcRate(
+      returningVisitors,
+      newVisitors + returningVisitors,
+    ),
+    cohorts,
+  };
+
+  // Exceptions & UX Friction
+  const exceptions: ExceptionStatRow[] = exceptionRows.map((r) => {
+    const parsed = parseExceptionList(r[5], toStr(r[3]), toStr(r[4]));
     return {
-      countryName: toStr(row[0], "Unknown"),
-      countryCode: toStr(row[1], "--"),
-      visits,
-      uniqueVisitors,
-      linkCopies,
-      copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+      path: toStr(r[0], "/"),
+      browser: toStr(r[1], "Unknown"),
+      os: toStr(r[2], "Unknown"),
+      type: parsed.type,
+      message: parsed.message,
+      count: toNum(r[6]),
+      lastSeen: toStr(r[7]),
     };
   });
+
+  const friction: FrictionStatRow[] = frictionRows.map((r) => ({
+    event: toStr(r[0]) === "$rageclick" ? "$rageclick" : "$dead_click",
+    path: toStr(r[1], "/"),
+    elementText: toStr(r[2], "(Không có nhãn)"),
+    count: toNum(r[3]),
+    lastSeen: toStr(r[4]),
+  }));
+
+  // Realtime pulse & Live Activity Feed
+  const pulseRow = realtimeRows[0] || [];
+  const realtime: RealtimePulse = {
+    active5m: toNum(pulseRow[0]),
+    active30m: toNum(pulseRow[1]),
+    active24h: toNum(pulseRow[2]),
+  };
+
+  const liveEvents: LiveEventRow[] = liveEventRows.map((r) => ({
+    timestamp: toStr(r[0]),
+    event: toStr(r[1]),
+    shopDomain: toStr(r[2]),
+    path: toStr(r[3], "/"),
+    linkTitle: toStr(r[4]),
+    location: toStr(r[5], "Unknown"),
+    device: toStr(r[6], "Unknown"),
+    browser: toStr(r[7], "Unknown"),
+    inAppBrowser: toStr(r[8], "none"),
+  }));
 
   return {
     configured: true,
@@ -1042,15 +2028,27 @@ export async function fetchAnalyticsDashboard({
       shopName: s.shopName,
     })),
     generatedAt: new Date().toISOString(),
+    realtime,
     overview,
     previousOverview,
     deltas,
     timeseries,
+    hourlyPattern,
     shops,
     links,
+    channels,
+    pagePaths,
     browsers,
+    webBrowsers,
+    operatingSystems,
     referrers,
     devices,
     countries,
+    cities: topCities,
+    webVitals,
+    retention,
+    exceptions,
+    friction,
+    liveEvents,
   };
 }

@@ -1,16 +1,24 @@
 "use client";
 
 import type {
+  HourlyTrafficPoint,
   ReferrerStatRow,
+  RetentionSummary,
   TimeSeriesPoint,
+  WebVitalMetricScore,
+  WebVitalsSummary,
 } from "@/lib/posthog-query";
 import {
   BarChart3,
   Calendar,
   Check,
   ChevronDown,
+  Clock,
+  Filter,
+  Gauge,
   Globe,
   Percent,
+  Repeat,
   Search,
   Store,
   TrendingUp,
@@ -561,6 +569,9 @@ export function SmoothTrendChart({
           <span className="text-[#7C3AED] dark:text-[#A78BFA] font-semibold">
             Views: {fmtNum(activePoint.visits)}
           </span>
+          <span className="text-[#0891B2] dark:text-[#22D3EE] font-semibold">
+            Engaged: {fmtNum(activePoint.engagedVisitors ?? 0)}
+          </span>
           <span className="text-[#EA580C] dark:text-[#FB923C] font-semibold">
             Copy Links: {fmtNum(activePoint.linkCopies)}
           </span>
@@ -1092,6 +1103,597 @@ export function TrafficSourceDonut({
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+
+// ============================================================================
+// 6. PostHog-Style Conversion Funnel (Visited → Engaged → Link Action → Copy)
+// ============================================================================
+export function ConversionFunnelChart({
+  uniqueVisitors,
+  uniqueEngaged,
+  uniqueAnyLinkActors,
+  uniqueCopiers,
+  uniqueClickers,
+  engagedDwellCount,
+  engagedScrollCount,
+}: {
+  uniqueVisitors: number;
+  uniqueEngaged: number;
+  uniqueAnyLinkActors: number;
+  uniqueCopiers: number;
+  uniqueClickers: number;
+  engagedDwellCount: number;
+  engagedScrollCount: number;
+}) {
+  const steps = [
+    {
+      label: "1. Truy cập Shop",
+      sub: "Khách duy nhất vào trang",
+      count: uniqueVisitors,
+      color: "from-[#2563EB] to-[#3B82F6]",
+      textClass: "text-[#2563EB] dark:text-[#60A5FA]",
+      badgeClass:
+        "bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 text-[#2563EB] dark:text-[#60A5FA]",
+    },
+    {
+      label: "2. Tương tác (Engaged)",
+      sub: `Ở lại ≥5s (${fmtNum(engagedDwellCount)}) · Cuộn trang (${fmtNum(engagedScrollCount)})`,
+      count: uniqueEngaged,
+      color: "from-[#0891B2] to-[#06B6D4]",
+      textClass: "text-[#0891B2] dark:text-[#22D3EE]",
+      badgeClass:
+        "bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 text-[#0891B2] dark:text-[#22D3EE]",
+    },
+    {
+      label: "3. Tương tác Link (Copy / Click)",
+      sub: `Click mở trực tiếp: ${fmtNum(uniqueClickers)} khách`,
+      count: uniqueAnyLinkActors,
+      color: "from-[#EA580C] to-[#F59E0B]",
+      textClass: "text-[#EA580C] dark:text-[#FB923C]",
+      badgeClass:
+        "bg-[#EA580C]/12 dark:bg-[#F97316]/20 text-[#EA580C] dark:text-[#FB923C]",
+    },
+    {
+      label: "4. Thực hiện Copy Link",
+      sub: "Chuyển đổi mục tiêu chính",
+      count: uniqueCopiers,
+      color: "from-[#059669] to-[#10B981]",
+      textClass: "text-[#16A34A] dark:text-[#34D399]",
+      badgeClass:
+        "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399]",
+    },
+  ];
+
+  const topCount = Math.max(1, uniqueVisitors);
+
+  if (uniqueVisitors === 0) {
+    return (
+      <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        <Filter className="w-6 h-6 opacity-45" />
+        <p>Chưa có dữ liệu phễu chuyển đổi trong kỳ này.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {steps.map((step, idx) => {
+        const ofTotalPct =
+          Math.round((Math.min(step.count, topCount) / topCount) * 1000) / 10;
+        const prevCount = idx > 0 ? steps[idx - 1].count : step.count;
+        const stepConvPct =
+          idx > 0 && prevCount > 0
+            ? Math.round((step.count / prevCount) * 1000) / 10
+            : 100;
+        const barWidth = Math.max(step.count > 0 ? 4 : 0, Math.min(100, ofTotalPct));
+
+        return (
+          <div key={step.label} className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
+              <div className="min-w-0">
+                <div className="font-semibold text-light-on-surface dark:text-white truncate">
+                  {step.label}
+                </div>
+                <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                  {step.sub}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                <span className={`font-headline text-base font-bold ${step.textClass}`}>
+                  {fmtNum(step.count)}
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${step.badgeClass}`}
+                >
+                  {fmtPct(ofTotalPct)}
+                </span>
+                {idx > 0 && (
+                  <span
+                    title="Tỷ lệ chuyển đổi so với bước ngay trước đó"
+                    className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA] hidden sm:inline"
+                  >
+                    ({fmtPct(stepConvPct)} từ bước {idx})
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${step.color} transition-all duration-500`}
+                style={{ width: `${barWidth}%` }}
+              />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ============================================================================
+// 7. 24-Hour Peak Traffic Chart (GMT+7)
+// ============================================================================
+export function PeakHoursChart({
+  data,
+}: {
+  data: HourlyTrafficPoint[];
+}) {
+  const [hoveredHour, setHoveredHour] = useState<number | null>(null);
+
+  const maxVisits = useMemo(
+    () => Math.max(1, ...data.map((d) => d.visits)),
+    [data],
+  );
+  const peakPoint = useMemo(() => {
+    if (data.length === 0) return null;
+    return data.reduce((best, cur) => (cur.visits > best.visits ? cur : best), data[0]);
+  }, [data]);
+
+  const activePoint =
+    hoveredHour !== null
+      ? data.find((d) => d.hour === hoveredHour) || peakPoint
+      : peakPoint;
+
+  const totalVisits = data.reduce((s, d) => s + d.visits, 0);
+
+  if (totalVisits === 0) {
+    return (
+      <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        <Clock className="w-6 h-6 opacity-45" />
+        <p>Chưa có dữ liệu phân bổ theo khung giờ.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {activePoint && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-light-surface-container/65 dark:bg-white/[0.05] border border-light-outline-variant/30 dark:border-white/[0.08] text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-mono font-bold text-light-on-surface dark:text-white">
+              {String(activePoint.hour).padStart(2, "0")}:00 –{" "}
+              {String(activePoint.hour).padStart(2, "0")}:59
+            </span>
+            {peakPoint && activePoint.hour === peakPoint.hour && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/15 text-[#047857] dark:text-[#6EE7B7]">
+                Giờ cao điểm
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 tabular-nums">
+            <span className="text-[#7C3AED] dark:text-[#A78BFA] font-semibold">
+              Views: {fmtNum(activePoint.visits)}
+            </span>
+            <span className="text-[#2563EB] dark:text-[#60A5FA] font-semibold">
+              Visitors: {fmtNum(activePoint.uniqueVisitors)}
+            </span>
+            <span className="text-[#0891B2] dark:text-[#22D3EE] font-semibold">
+              Engaged: {fmtNum(activePoint.engagedVisitors)}
+            </span>
+            <span className="text-[#EA580C] dark:text-[#FB923C] font-semibold">
+              Copy/Click: {fmtNum(activePoint.linkCopies + activePoint.linkClicks)}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <div
+        className="grid grid-cols-12 sm:grid-cols-[repeat(24,minmax(0,1fr))] gap-1 items-end h-32 pt-2"
+        onMouseLeave={() => setHoveredHour(null)}
+      >
+        {data.map((d) => {
+          const pct = d.visits > 0 ? Math.max(8, Math.round((d.visits / maxVisits) * 100)) : 3;
+          const isPeak = peakPoint && d.hour === peakPoint.hour && d.visits > 0;
+          const isActive = activePoint?.hour === d.hour;
+          const hasActions = d.linkCopies + d.linkClicks > 0;
+          return (
+            <button
+              key={d.hour}
+              type="button"
+              onMouseEnter={() => setHoveredHour(d.hour)}
+              onClick={() => setHoveredHour(d.hour)}
+              className="group flex flex-col items-center justify-end h-full gap-1 cursor-pointer focus:outline-none"
+              title={`${String(d.hour).padStart(2, "0")}:00 — ${d.visits} views, ${d.uniqueVisitors} visitors`}
+            >
+              <div className="w-full flex-1 flex items-end justify-center">
+                <div
+                  className={`w-full max-w-[16px] rounded-t-md transition-all ${
+                    isPeak
+                      ? "bg-gradient-to-t from-[#059669] to-[#34D399]"
+                      : hasActions
+                        ? "bg-gradient-to-t from-[#EA580C] to-[#FBBF24]"
+                        : d.visits > 0
+                          ? isActive
+                            ? "bg-[#2563EB] dark:bg-[#60A5FA]"
+                            : "bg-[#3B82F6]/65 dark:bg-[#3B82F6]/55 group-hover:bg-[#2563EB]"
+                          : "bg-light-surface-container dark:bg-white/[0.06]"
+                  }`}
+                  style={{ height: `${pct}%` }}
+                />
+              </div>
+              <span
+                className={`text-[9px] font-mono tabular-nums ${
+                  isActive
+                    ? "text-light-on-surface dark:text-white font-bold"
+                    : "text-light-on-surface-variant/80 dark:text-[#8DA599]"
+                }`}
+              >
+                {d.hour % 3 === 0 ? `${d.hour}h` : ""}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 8. Core Web Vitals Panel (LCP, FCP, INP, CLS + Per-Page Table)
+// ============================================================================
+function getVitalRating(
+  metric: "lcp" | "fcp" | "inp" | "cls",
+  value: number | null,
+): { label: string; colorClass: string; badgeClass: string } {
+  if (value === null) {
+    return {
+      label: "Chưa có",
+      colorClass: "text-light-on-surface-variant dark:text-[#9EB5AA]",
+      badgeClass:
+        "bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#9EB5AA]",
+    };
+  }
+  const thresholds = {
+    lcp: [2500, 4000],
+    fcp: [1800, 3000],
+    inp: [200, 500],
+    cls: [0.1, 0.25],
+  }[metric];
+
+  if (value <= thresholds[0]) {
+    return {
+      label: "Tốt",
+      colorClass: "text-[#16A34A] dark:text-[#34D399]",
+      badgeClass:
+        "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]",
+    };
+  }
+  if (value <= thresholds[1]) {
+    return {
+      label: "Cần tối ưu",
+      colorClass: "text-[#D97706] dark:text-[#FBBF24]",
+      badgeClass:
+        "bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300",
+    };
+  }
+  return {
+    label: "Chậm / Kém",
+    colorClass: "text-rose-600 dark:text-rose-400",
+    badgeClass:
+      "bg-rose-500/14 dark:bg-rose-500/20 text-rose-600 dark:text-rose-300",
+  };
+}
+
+function fmtVitalVal(metric: "lcp" | "fcp" | "inp" | "cls", val: number | null): string {
+  if (val === null) return "--";
+  if (metric === "cls") return val.toFixed(3);
+  if (val >= 1000 && (metric === "lcp" || metric === "fcp")) {
+    return `${(val / 1000).toFixed(2)}s`;
+  }
+  return `${Math.round(val)}ms`;
+}
+
+function VitalMetricCard({
+  code,
+  name,
+  targetHint,
+  metric,
+  score,
+}: {
+  code: string;
+  name: string;
+  targetHint: string;
+  metric: "lcp" | "fcp" | "inp" | "cls";
+  score: WebVitalMetricScore;
+}) {
+  const rating = getVitalRating(metric, score.p75);
+  const total = score.good + score.needsImprovement + score.poor;
+  const goodPct = total > 0 ? Math.round((score.good / total) * 100) : 0;
+  const warnPct = total > 0 ? Math.round((score.needsImprovement / total) * 100) : 0;
+  const poorPct = total > 0 ? Math.max(0, 100 - goodPct - warnPct) : 0;
+
+  return (
+    <div className="p-4 rounded-2xl bg-light-surface-container/65 dark:bg-white/[0.04] border border-light-outline-variant/35 dark:border-white/[0.08] flex flex-col gap-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono text-xs font-bold text-light-on-surface dark:text-white">
+              {code}
+            </span>
+            <span className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+              p75
+            </span>
+          </div>
+          <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            {name}
+          </div>
+        </div>
+        <span
+          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${rating.badgeClass}`}
+        >
+          {rating.label}
+        </span>
+      </div>
+
+      <div className={`font-headline text-2xl font-bold tabular-nums ${rating.colorClass}`}>
+        {fmtVitalVal(metric, score.p75)}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="h-2 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden flex">
+          {total > 0 && (
+            <>
+              <div style={{ width: `${goodPct}%` }} className="bg-[#10B981]" />
+              <div style={{ width: `${warnPct}%` }} className="bg-[#F59E0B]" />
+              <div style={{ width: `${poorPct}%` }} className="bg-rose-500" />
+            </>
+          )}
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-light-on-surface-variant dark:text-[#9EB5AA] tabular-nums">
+          <span>Ngưỡng tốt: {targetHint}</span>
+          <span>{total > 0 ? `${goodPct}% tốt (${total})` : "0 mẫu"}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function WebVitalsPanel({
+  webVitals,
+}: {
+  webVitals: WebVitalsSummary;
+}) {
+  if (webVitals.samples === 0) {
+    return (
+      <div className="py-8 flex flex-col items-center justify-center gap-2 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        <Gauge className="w-6 h-6 opacity-45" />
+        <p>Chưa có dữ liệu $web_vitals trong khoảng thời gian đã chọn.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <VitalMetricCard
+          code="LCP"
+          name="Largest Contentful Paint"
+          targetHint="≤ 2.5s"
+          metric="lcp"
+          score={webVitals.lcp}
+        />
+        <VitalMetricCard
+          code="FCP"
+          name="First Contentful Paint"
+          targetHint="≤ 1.8s"
+          metric="fcp"
+          score={webVitals.fcp}
+        />
+        <VitalMetricCard
+          code="INP"
+          name="Interaction to Next Paint"
+          targetHint="≤ 200ms"
+          metric="inp"
+          score={webVitals.inp}
+        />
+        <VitalMetricCard
+          code="CLS"
+          name="Cumulative Layout Shift"
+          targetHint="≤ 0.10"
+          metric="cls"
+          score={webVitals.cls}
+        />
+      </div>
+
+      {webVitals.byPath.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-body-sm">
+            <thead>
+              <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                <th className="py-2 pr-3">Đường dẫn trang</th>
+                <th className="py-2 px-3 text-right">Mẫu đo</th>
+                <th className="py-2 px-3 text-right">LCP (p75)</th>
+                <th className="py-2 px-3 text-right">FCP (p75)</th>
+                <th className="py-2 px-3 text-right">INP (p75)</th>
+                <th className="py-2 pl-3 text-right">CLS (p75)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {webVitals.byPath.map((row) => {
+                const lcpR = getVitalRating("lcp", row.lcpP75);
+                const fcpR = getVitalRating("fcp", row.fcpP75);
+                const inpR = getVitalRating("inp", row.inpP75);
+                const clsR = getVitalRating("cls", row.clsP75);
+                return (
+                  <tr
+                    key={row.path}
+                    className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
+                  >
+                    <td className="py-2 pr-3 font-mono text-xs font-semibold text-light-on-surface dark:text-white">
+                      {row.path}
+                    </td>
+                    <td className="py-2 px-3 text-right tabular-nums text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      {fmtNum(row.samples)}
+                    </td>
+                    <td className={`py-2 px-3 text-right tabular-nums font-semibold ${lcpR.colorClass}`}>
+                      {fmtVitalVal("lcp", row.lcpP75)}
+                    </td>
+                    <td className={`py-2 px-3 text-right tabular-nums font-semibold ${fcpR.colorClass}`}>
+                      {fmtVitalVal("fcp", row.fcpP75)}
+                    </td>
+                    <td className={`py-2 px-3 text-right tabular-nums font-semibold ${inpR.colorClass}`}>
+                      {fmtVitalVal("inp", row.inpP75)}
+                    </td>
+                    <td className={`py-2 pl-3 text-right tabular-nums font-semibold ${clsR.colorClass}`}>
+                      {fmtVitalVal("cls", row.clsP75)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 9. Retention & New vs Returning Cohort Matrix
+// ============================================================================
+export function RetentionCohortPanel({
+  retention,
+}: {
+  retention: RetentionSummary;
+}) {
+  const total = retention.newVisitors + retention.returningVisitors;
+  const maxDay = useMemo(() => {
+    let m = 0;
+    for (const c of retention.cohorts) {
+      for (const d of c.days) {
+        if (d.day > m) m = d.day;
+      }
+    }
+    return Math.max(2, Math.min(7, m));
+  }, [retention.cohorts]);
+
+  const dayColumns = Array.from({ length: maxDay + 1 }, (_, i) => i);
+
+  if (total === 0 && retention.cohorts.length === 0) {
+    return (
+      <div className="py-8 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+        <Repeat className="w-6 h-6 opacity-45" />
+        <p>Chưa có đủ dữ liệu quay lại (Retention) trong khoảng này.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      {/* New vs Returning Bar */}
+      <div className="grid grid-cols-3 gap-2.5 text-body-sm">
+        <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+          <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            Khách mới (1 phiên)
+          </div>
+          <div className="font-headline text-xl font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums mt-0.5">
+            {fmtNum(retention.newVisitors)}
+          </div>
+        </div>
+        <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+          <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            Khách quay lại (≥2 phiên)
+          </div>
+          <div className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums mt-0.5">
+            {fmtNum(retention.returningVisitors)}
+          </div>
+        </div>
+        <div className="p-3 rounded-xl bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.13] border border-[#10B981]/25">
+          <div className="text-[11px] text-[#047857] dark:text-[#6EE7B7] font-medium">
+            Tỷ lệ quay lại
+          </div>
+          <div className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums mt-0.5">
+            {fmtPct(retention.returningRatePct)}
+          </div>
+        </div>
+      </div>
+
+      {/* Daily Cohort Matrix */}
+      {retention.cohorts.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                <th className="py-2 pr-2 font-medium">Ngày đầu</th>
+                <th className="py-2 px-2 text-right font-medium">Users</th>
+                {dayColumns.map((d) => (
+                  <th key={d} className="py-2 px-1.5 text-center font-mono font-medium">
+                    D{d}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {retention.cohorts.map((c) => {
+                const byDay = new Map(c.days.map((x) => [x.day, x]));
+                return (
+                  <tr
+                    key={c.cohortDay}
+                    className="border-b border-light-outline-variant/20 dark:border-white/[0.05] last:border-0"
+                  >
+                    <td className="py-1.5 pr-2 font-mono text-light-on-surface dark:text-white whitespace-nowrap">
+                      {c.cohortDay.slice(5)}
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-semibold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                      {fmtNum(c.size)}
+                    </td>
+                    {dayColumns.map((d) => {
+                      const cell = byDay.get(d);
+                      if (!cell) {
+                        return (
+                          <td
+                            key={d}
+                            className="py-1.5 px-1 text-center text-light-on-surface-variant/35 dark:text-white/15"
+                          >
+                            ·
+                          </td>
+                        );
+                      }
+                      const alpha = Math.max(0.12, Math.min(0.85, cell.pct / 100));
+                      return (
+                        <td key={d} className="py-1 px-1 text-center">
+                          <span
+                            className="inline-flex items-center justify-center min-w-[42px] px-1.5 py-0.5 rounded-md font-mono font-semibold tabular-nums text-[11px] text-[#052E20] dark:text-white"
+                            style={{
+                              backgroundColor: `rgba(16, 185, 129, ${alpha})`,
+                            }}
+                            title={`Ngày +${d}: ${cell.users} / ${c.size} khách (${cell.pct}%)`}
+                          >
+                            {Math.round(cell.pct)}%
+                          </span>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
