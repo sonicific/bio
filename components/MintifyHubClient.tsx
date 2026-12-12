@@ -38,22 +38,13 @@ const ContactModal = dynamic(
 );
 
 const EXPLORE_HEADING_CHARS = Array.from("Explore Our Stores");
-const OPTIMIZABLE_IMAGE_HOSTS = new Set(["lh3.googleusercontent.com"]);
 
 let lastTrackedShopVisit: { key: string; at: number } | null = null;
 
+// Only proxy local `/...` images through Next.js Image Optimizer; remote `lh3.googleusercontent.com`
+// URLs reject server-side proxy fetches with HTTP 403 and must load directly with no-referrer.
 function isNextImageOptimizable(url: string): boolean {
-  if (!url) return false;
-  if (url.startsWith("/")) return true;
-  try {
-    const parsed = new URL(url);
-    return (
-      parsed.protocol === "https:" &&
-      OPTIMIZABLE_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())
-    );
-  } catch {
-    return false;
-  }
+  return Boolean(url) && url.startsWith("/");
 }
 
 function subscribeTheme(callback: () => void) {
@@ -415,7 +406,6 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             fill
             loading="lazy"
             fetchPriority="low"
-            quality={65}
             unoptimized={!canOptimizeWallpaper}
             sizes="100vw"
             referrerPolicy="no-referrer"

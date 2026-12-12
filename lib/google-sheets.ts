@@ -213,13 +213,13 @@ function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
       return undefined;
     }
 
-    // Convenience: convert Google Drive share links into direct image URLs
+    // Convenience: convert Google Drive share links into direct resized image URLs
     if (host === 'drive.google.com') {
       const fileMatch = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
       const idParam = parsed.searchParams.get('id');
       const fileId = fileMatch?.[1] || (idParam && /^[a-zA-Z0-9_-]+$/.test(idParam) ? idParam : null);
       if (fileId) {
-        return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}`;
+        return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w160`;
       }
     }
 
@@ -446,56 +446,147 @@ async function readAttachedSheetData(resolvedTabName: string | null): Promise<Sh
   }
 }
 
-const fetchShopDataCached = cache(
-  async (tabName: string | null, gid: string | null): Promise<ShopData> => {
+function getSheetRevalidateSeconds(): number {
+  const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
+  return Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
+    ? Math.floor(cacheSecondsRaw)
+    : 60;
+}
+
+function normalizeMatrixForComparison(matrix: string[][]): string {
+  return JSON.stringify(
+    matrix
+      .map((row) => row.map((cell) => (cell || '').replace(/^\ufeff/, '').trim()))
+      .filter((row) => row.some((cell) => cell.length > 0))
+  );
+}
+
+async function fetchSheetCsv(
+  url: string,
+  revalidate: number
+): Promise<{ text: string; contentDisposition: string | null } | null> {
+  try {
+    const csvRes = await fetch(url, {
+      next: { revalidate },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
+    });
+
+    if (!csvRes.ok) return null;
+    const contentType = csvRes.headers.get('content-type') || '';
+    const text = await csvRes.text();
+    if (contentType.includes('text/html') || text.trimStart().startsWith('<!DOCTYPE')) {
+      return null;
+    }
+
+    return {
+      text,
+      contentDisposition: csvRes.headers.get('content-disposition'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function isGoogleSheetConfigured(): boolean {
+  return Boolean(extractSheetIdFromEnv());
+}
+
+const fetchShopFromSheetOnlyCached = cache(
+  async (tabName: string | null, gid: string | null): Promise<ShopData | null> => {
     const sheetId = extractSheetIdFromEnv();
-    const cacheSecondsRaw = Number(process.env.SHEET_CACHE_SECONDS || '60');
-    const revalidate =
-      Number.isFinite(cacheSecondsRaw) && cacheSecondsRaw >= 0 && cacheSecondsRaw <= 86400
-        ? Math.floor(cacheSecondsRaw)
-        : 60;
+    if (!sheetId) return null;
 
-    // 1. Fetch directly from Shared Google Sheet ("Anyone with the link can view")
-    if (sheetId) {
-      try {
-        const targetGid = gid ?? (!tabName ? '0' : null);
-        const csvUrl = targetGid
-          ? `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`
-          : `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName!)}`;
+    const revalidate = getSheetRevalidateSeconds();
+    const targetGid = gid ?? (!tabName ? '0' : null);
 
-        const csvRes = await fetch(csvUrl, {
-          next: { revalidate },
-          redirect: 'follow',
-          signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
-        });
+    if (targetGid) {
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`;
+      const res = await fetchSheetCsv(csvUrl, revalidate);
+      if (!res) return null;
 
-        if (csvRes.ok) {
-          const contentType = csvRes.headers.get('content-type') || '';
-          const text = await csvRes.text();
-          if (!contentType.includes('text/html') && !text.trimStart().startsWith('<!DOCTYPE')) {
-            const detectedTabName =
-              tabName ||
-              extractTabNameFromContentDisposition(csvRes.headers.get('content-disposition'));
-            const matrix = parseCsvRows(text);
-            const parsed = parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
-            if (parsed) return parsed;
-          }
+      const detectedTabName =
+        tabName || extractTabNameFromContentDisposition(res.contentDisposition);
+      const matrix = parseCsvRows(res.text);
+      return parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
+    }
+
+    if (!tabName) return null;
+
+    // Fetch requested tab by name AND fetch gid=0 metadata (cached) so we can detect
+    // Google Sheets' gviz/tq quirk where an unknown sheet name silently falls back to gid=0.
+    const gvizUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+    const firstTabUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=0`;
+
+    const [tabRes, firstTabRes] = await Promise.all([
+      fetchSheetCsv(gvizUrl, revalidate),
+      fetchSheetCsv(firstTabUrl, revalidate),
+    ]);
+
+    if (!tabRes) return null;
+    const matrix = parseCsvRows(tabRes.text);
+
+    if (firstTabRes) {
+      const firstTabName = extractTabNameFromContentDisposition(
+        firstTabRes.contentDisposition
+      );
+      const matchesFirstTabName =
+        Boolean(firstTabName) &&
+        firstTabName!.toLowerCase() === tabName.toLowerCase();
+
+      if (!matchesFirstTabName) {
+        const firstTabMatrix = parseCsvRows(firstTabRes.text);
+        if (
+          normalizeMatrixForComparison(matrix) ===
+          normalizeMatrixForComparison(firstTabMatrix)
+        ) {
+          // Google Sheets gviz/tq silently returned gid=0 because `tabName` does not exist
+          return null;
         }
-      } catch {
-        // Fall through cleanly on timeout or network error to attached sheet / defaults
       }
     }
 
-    // 2. Local workspace sheet export fallback (stored outside public/)
-    const attachedData = await readAttachedSheetData(tabName);
-    if (attachedData) {
-      return attachedData;
-    }
-
-    return getDefaultShopData(tabName || undefined);
+    return parseShopTabMatrix(matrix, tabName, 'google-sheet');
   }
 );
 
+/**
+ * Strict lookup: returns the matched Google Sheet shop, or `null` when the requested
+ * Sheet Tab ID / tab name does not exist. Falls back to local defaults only when no
+ * Google Sheet is configured at all.
+ */
+export async function fetchShopDataStrict(
+  identifier: ShopIdentifier
+): Promise<ShopData | null> {
+  const { tabName, gid } = identifier;
+  if (!tabName && !gid) {
+    return null;
+  }
+
+  if (isGoogleSheetConfigured()) {
+    return fetchShopFromSheetOnlyCached(tabName, gid);
+  }
+
+  const attachedData = await readAttachedSheetData(tabName);
+  if (attachedData) {
+    return attachedData;
+  }
+
+  return getDefaultShopData(tabName || undefined);
+}
+
 export async function fetchShopDataFromSheet(identifier: ShopIdentifier): Promise<ShopData> {
-  return fetchShopDataCached(identifier.tabName, identifier.gid);
+  const { tabName, gid } = identifier;
+  const fromSheet = await fetchShopFromSheetOnlyCached(tabName, gid);
+  if (fromSheet) {
+    return fromSheet;
+  }
+
+  // Local workspace sheet export fallback (stored outside public/)
+  const attachedData = await readAttachedSheetData(tabName);
+  if (attachedData) {
+    return attachedData;
+  }
+
+  return getDefaultShopData(tabName || undefined);
 }

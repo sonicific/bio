@@ -908,7 +908,8 @@ const LINK_URL_EXPR = `coalesce(nullIf(toString(properties.link_url), ''), nullI
 const LINK_CATEGORY_EXPR = `coalesce(nullIf(toString(properties.category), ''), 'website')`;
 const LINK_POS_EXPR = `coalesce(toInt64OrNull(toString(properties.link_position)), toInt64OrNull(toString(properties.position)), 0)`;
 
-const ADMIN_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString(properties.$pathname), ''), '/analytics')`;
+const ADMIN_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString(properties.$pathname), ''), '/analytics') AND coalesce(toString(properties.$pathname), '') != '/' AND coalesce(toString(properties.path), '') != '/' AND coalesce(toString(properties.shop_id), '') != 'home-gateway'`;
+const SESSIONS_PATH_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics') AND coalesce(nullIf(toString($entry_pathname), ''), '/') != '/'`;
 const DEV_EXCLUDE_CLAUSE = `lower(coalesce(toString(properties.$host), '')) NOT LIKE 'localhost%' AND lower(coalesce(toString(properties.$host), '')) NOT LIKE '127.0.0.1%' AND coalesce(toString(properties.app_environment), 'production') != 'development'`;
 const SESSIONS_DEV_EXCLUDE_CLAUSE = `lower(coalesce(toString($entry_current_url), '')) NOT LIKE '%localhost%' AND lower(coalesce(toString($entry_current_url), '')) NOT LIKE '%127.0.0.1%'`;
 
@@ -1310,7 +1311,7 @@ export async function fetchAnalyticsDashboard({
     FROM sessions
     WHERE $start_timestamp >= parseDateTimeBestEffort({start})
       AND $start_timestamp < parseDateTimeBestEffort({end})
-      AND NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics')
+      AND ${SESSIONS_PATH_EXCLUDE_CLAUSE}
       ${sessionsEnvWhere}
       ${sessionShopWhere}
     GROUP BY channel
@@ -1330,7 +1331,7 @@ export async function fetchAnalyticsDashboard({
     FROM sessions
     WHERE $start_timestamp >= parseDateTimeBestEffort({start})
       AND $start_timestamp < parseDateTimeBestEffort({end})
-      AND NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics')
+      AND ${SESSIONS_PATH_EXCLUDE_CLAUSE}
       ${sessionsEnvWhere}
       ${sessionShopWhere}
     GROUP BY entry_path, exit_path
@@ -1454,6 +1455,8 @@ export async function fetchAnalyticsDashboard({
     WHERE e.timestamp >= parseDateTimeBestEffort({start})
       AND e.timestamp < parseDateTimeBestEffort({end})
       AND NOT startsWith(coalesce(toString(e.properties.$pathname), ''), '/analytics')
+      AND coalesce(toString(e.properties.$pathname), '') != '/'
+      AND coalesce(toString(e.properties.path), '') != '/'
       ${excludeDev ? `AND lower(coalesce(toString(e.properties.$host), '')) NOT LIKE 'localhost%' AND lower(coalesce(toString(e.properties.$host), '')) NOT LIKE '127.0.0.1%' AND coalesce(toString(e.properties.app_environment), 'production') != 'development'` : ""}
       AND e.event IN ('shop_viewed', '$pageview')
     GROUP BY cohort_day, day_num

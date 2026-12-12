@@ -1,6 +1,6 @@
 import { MintifyHubClient } from "@/components/MintifyHubClient";
 import {
-  fetchShopDataFromSheet,
+  fetchShopDataStrict,
   resolveShopIdentifier,
 } from "@/lib/google-sheets";
 import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
@@ -42,7 +42,16 @@ async function loadShopByParam(params: Promise<{ shop: string }>) {
   }
 
   const identifier = resolveShopIdentifier({ idParam: decodedShop });
-  return fetchShopDataFromSheet(identifier);
+  if (!identifier.gid && !identifier.tabName) {
+    notFound();
+  }
+
+  const shopData = await fetchShopDataStrict(identifier);
+  if (!shopData) {
+    notFound();
+  }
+
+  return shopData;
 }
 
 export async function generateMetadata({

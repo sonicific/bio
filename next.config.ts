@@ -91,6 +91,7 @@ const nextConfig: NextConfig = {
   // Keep Next.js image optimizer strictly scoped to trusted hosts with modern formats.
   images: {
     formats: ['image/avif', 'image/webp'],
+    qualities: [65, 75],
     minimumCacheTTL: 3600,
     remotePatterns: [
       {

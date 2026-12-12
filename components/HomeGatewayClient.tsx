@@ -1,8 +1,8 @@
 "use client";
 
 import { DEFAULT_WALLPAPER_URL, PROFILE } from "@/lib/mintify-data";
-import { withPostHog } from "@/lib/posthog-client";
 import {
+  AlertTriangle,
   ArrowRight,
   Info,
   Link2,
@@ -22,7 +22,7 @@ const ContactModal = dynamic(
   { ssr: false },
 );
 
-const VALID_SHOP_INPUT_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
+const VALID_SHEET_TAB_ID_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
 
 function subscribeTheme(callback: () => void) {
   const observer = new MutationObserver(callback);
@@ -41,9 +41,14 @@ function getThemeServerSnapshot() {
   return false;
 }
 
-function normalizeStoreInput(raw: string): string {
-  return raw
-    .trim()
+function normalizeSheetTabInput(raw: string): string {
+  const trimmed = raw.trim();
+  // Support pasting a full Google Sheets URL containing `#gid=123456` or `?gid=123456`
+  const gidMatch = trimmed.match(/[?#&]gid=([0-9]{1,20})/i);
+  if (gidMatch?.[1]) {
+    return gidMatch[1];
+  }
+  return trimmed
     .replace(/^https?:\/\//i, "")
     .replace(/^www\./i, "")
     .replace(/^\/+/, "")
@@ -65,9 +70,9 @@ export function HomeGatewayClient() {
     getThemeServerSnapshot,
   );
 
-  const [storeInput, setStoreInput] = useState("");
+  const [tabIdInput, setTabIdInput] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
-  const [navigating, setNavigating] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [bgLoaded, setBgLoaded] = useState(false);
@@ -97,30 +102,57 @@ export function HomeGatewayClient() {
     }
   };
 
-  const handleLookupSubmit = (e: React.FormEvent) => {
+  const handleLookupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setInputError(null);
 
-    const cleaned = normalizeStoreInput(storeInput);
+    const cleaned = normalizeSheetTabInput(tabIdInput);
     if (!cleaned) {
-      setInputError("Please enter a store ID or domain name.");
+      setInputError("Please enter a Sheet Tab ID (e.g. 0 or 1847291042).");
       return;
     }
 
-    if (!VALID_SHOP_INPUT_REGEX.test(cleaned)) {
+    if (!VALID_SHEET_TAB_ID_REGEX.test(cleaned)) {
       setInputError(
-        "Use only letters, numbers, dots (.), hyphens (-), or underscores (_).",
+        "Invalid Sheet Tab ID format. Use only numbers, letters, dots (.), hyphens (-), or underscores (_).",
       );
       return;
     }
 
-    setNavigating(true);
-    withPostHog((ph) => {
-      ph.capture("home_store_lookup_submitted", {
-        target_shop: cleaned.toLowerCase(),
-      });
-    });
-    router.push(`/${encodeURIComponent(cleaned)}`);
+    setChecking(true);
+    try {
+      const res = await fetch(
+        `/api/shop?id=${encodeURIComponent(cleaned)}&strict=1`,
+        { cache: "no-store" },
+      );
+
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (res.status === 404) {
+          setInputError(
+            `Sheet Tab ID "${cleaned}" was not found. Please check the ID and try again.`,
+          );
+        } else if (res.status === 429) {
+          setInputError("Too many checks. Please wait a moment and try again.");
+        } else {
+          setInputError(
+            body.error ||
+              `Invalid Sheet Tab ID "${cleaned}". Please check and try again.`,
+          );
+        }
+        setChecking(false);
+        return;
+      }
+
+      router.push(`/${encodeURIComponent(cleaned)}`);
+    } catch {
+      setInputError(
+        "Unable to verify this Sheet Tab ID right now. Please try again.",
+      );
+      setChecking(false);
+    }
   };
 
   const homeShopCtx = {
@@ -150,7 +182,7 @@ export function HomeGatewayClient() {
             fill
             loading="lazy"
             fetchPriority="low"
-            quality={65}
+            unoptimized
             sizes="100vw"
             referrerPolicy="no-referrer"
             onLoad={() => setBgLoaded(true)}
@@ -263,23 +295,26 @@ export function HomeGatewayClient() {
               <strong className="font-semibold text-light-on-surface dark:text-[#E7F3ED]">
                 link hub gateway — not an active shop
               </strong>
-              . No products are sold directly here. To browse official store
-              links, open the creator&apos;s direct bio link or enter their
-              store ID below.
+              . No products are sold directly here. Open the creator&apos;s
+              direct bio link or enter a valid{" "}
+              <strong className="font-semibold text-light-on-surface dark:text-[#E7F3ED]">
+                Sheet Tab ID
+              </strong>{" "}
+              below.
             </p>
           </div>
 
-          {/* Primary CTA: Direct Store ID Lookup */}
+          {/* Primary CTA: Sheet Tab ID Lookup with live validation */}
           <form
             onSubmit={handleLookupSubmit}
             className="flex flex-col gap-2.5 pt-1"
             noValidate
           >
             <label
-              htmlFor="store-id-input"
+              htmlFor="sheet-tab-id-input"
               className="text-label-sm text-light-on-surface dark:text-[#D9E8E0]"
             >
-              Open a store by ID or domain
+              Open a store by Sheet Tab ID (gid)
             </label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1 min-w-0">
@@ -288,39 +323,42 @@ export function HomeGatewayClient() {
                   aria-hidden="true"
                 />
                 <input
-                  id="store-id-input"
+                  id="sheet-tab-id-input"
                   type="text"
-                  inputMode="url"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}
-                  value={storeInput}
+                  value={tabIdInput}
                   onChange={(e) => {
-                    setStoreInput(e.target.value);
+                    setTabIdInput(e.target.value);
                     if (inputError) setInputError(null);
                   }}
-                  placeholder="e.g. yourstore.com"
+                  placeholder="Enter Sheet Tab ID (e.g. 0 or 1847291042)"
                   className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-light-surface-container-low dark:bg-[#16231F] border border-light-outline-variant/80 dark:border-white/[0.14] text-body-md text-light-on-surface dark:text-[#F2F8F5] placeholder:text-light-outline dark:placeholder:text-[#7E968B] focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={navigating}
+                disabled={checking}
                 className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-92 active:scale-[0.98] transition-all text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-60"
               >
-                <span>{navigating ? "Opening…" : "Open"}</span>
+                <span>{checking ? "Checking…" : "Open"}</span>
                 <ArrowRight className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
             {inputError && (
-              <p
+              <div
                 role="alert"
-                className="text-body-sm text-light-error dark:text-dark-error"
+                className="flex items-start gap-2 rounded-lg bg-light-error/10 dark:bg-dark-error/12 border border-light-error/25 dark:border-dark-error/25 px-3 py-2 text-body-sm text-light-error dark:text-dark-error"
               >
-                {inputError}
-              </p>
+                <AlertTriangle
+                  className="w-4 h-4 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{inputError}</span>
+              </div>
             )}
           </form>
 
@@ -338,7 +376,7 @@ export function HomeGatewayClient() {
                 Return to the creator&apos;s profile and tap their full bio link
                 (format:{" "}
                 <code className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] text-light-primary dark:text-dark-primary">
-                  /store-id
+                  /sheet-tab-id
                 </code>
                 ).
               </p>
@@ -350,8 +388,8 @@ export function HomeGatewayClient() {
                 aria-hidden="true"
               />
               <p className="text-body-sm text-light-on-surface-variant dark:text-[#A4B9AE] text-pretty">
-                Each individual store page is managed independently and displays
-                verified links for that store only.
+                Each individual store page is loaded from its dedicated Sheet
+                Tab ID and displays verified links for that store only.
               </p>
             </div>
           </div>

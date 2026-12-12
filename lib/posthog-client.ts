@@ -12,6 +12,16 @@ let loadPromise: Promise<PostHog | null> | null = null;
 let initScheduled = false;
 const pendingCalls: Array<(ph: PostHog) => void> = [];
 
+export function isExcludedAnalyticsPath(pathname: string): boolean {
+  const normalized = pathname.trim();
+  return (
+    normalized === "" ||
+    normalized === "/" ||
+    normalized === "/analytics" ||
+    normalized.startsWith("/analytics/")
+  );
+}
+
 function isLikelyBot(): boolean {
   if (typeof navigator === "undefined") return false;
   if (navigator.webdriver) return true;
@@ -42,9 +52,13 @@ function getToken(): string {
 /**
  * Dynamically imports and initializes posthog-js off the critical FCP/LCP bundle path,
  * then flushes any queued analytics calls in exact order.
+ * Skips initialization on excluded routes (root "/" gateway and "/analytics" admin).
  */
 export function loadPostHogClient(): Promise<PostHog | null> {
   if (typeof window === "undefined") return Promise.resolve(null);
+  if (isExcludedAnalyticsPath(window.location.pathname)) {
+    return Promise.resolve(null);
+  }
   if (loadedClient) return Promise.resolve(loadedClient);
   if (loadPromise) return loadPromise;
 
@@ -75,11 +89,11 @@ export function loadPostHogClient(): Promise<PostHog | null> {
         capture_exceptions: true,
         before_send: (event) => {
           if (!event) return null;
-          const pathname =
-            typeof window !== "undefined"
-              ? window.location.pathname
-              : String(event.properties?.$pathname || "");
-          if (pathname.startsWith("/analytics")) {
+          const eventPathname = String(event.properties?.$pathname || "");
+          const currentPathname =
+            typeof window !== "undefined" ? window.location.pathname : "";
+          const pathname = eventPathname || currentPathname;
+          if (isExcludedAnalyticsPath(pathname)) {
             return null;
           }
           event.properties = {
@@ -118,6 +132,7 @@ export function loadPostHogClient(): Promise<PostHog | null> {
  */
 export function schedulePostHogInit(): void {
   if (typeof window === "undefined" || initScheduled) return;
+  if (isExcludedAnalyticsPath(window.location.pathname)) return;
   if (!getToken() || isLikelyBot()) return;
 
   initScheduled = true;
@@ -144,6 +159,8 @@ export function withPostHog(
   options?: { urgent?: boolean },
 ): void {
   if (typeof window === "undefined") return;
+  if (isExcludedAnalyticsPath(window.location.pathname)) return;
+
   if (loadedClient) {
     try {
       fn(loadedClient);

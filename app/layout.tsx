@@ -1,5 +1,5 @@
+import { VercelAnalyticsGate } from "@/components/VercelAnalyticsGate";
 import { PROFILE } from "@/lib/mintify-data";
-import { Analytics } from "@vercel/analytics/next";
 import type { Metadata, Viewport } from "next";
 import { Roboto } from "next/font/google";
 import "./globals.css";
@@ -120,7 +120,7 @@ export default function RootLayout({
         className="bg-[#E5F4EC] dark:bg-[#070D0B] text-light-on-surface dark:text-dark-on-surface font-body antialiased transition-colors duration-150 ease-out"
       >
         {children}
-        <Analytics />
+        <VercelAnalyticsGate />
       </body>
     </html>
   );
