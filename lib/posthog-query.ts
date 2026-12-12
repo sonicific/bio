@@ -89,6 +89,17 @@ export interface TimeSeriesPoint {
   copyRatePct: number;
 }
 
+export interface ShopEfficiencyBreakdown {
+  score: number;
+  rawScore: number;
+  copyPoints: number;
+  clickPoints: number;
+  engagedPoints: number;
+  confidence: "low" | "medium" | "high";
+  grade: "A" | "B" | "C" | "D";
+  priorScore: number;
+}
+
 export interface ShopStatRow {
   shopDomain: string;
   shopName: string;
@@ -102,7 +113,12 @@ export interface ShopStatRow {
   uniqueCopiers: number;
   linkClicks: number;
   uniqueClickers: number;
+  uniqueAnyLinkActors: number;
   copyRatePct: number;
+  clickRatePct: number;
+  anyLinkActionRatePct: number;
+  efficiencyScore: number;
+  efficiency: ShopEfficiencyBreakdown;
   shares: number;
   qrOpens: number;
   avgTimeSpentSec: number;
@@ -578,6 +594,134 @@ function calcGrowthPct(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
+export const SHOP_EFFICIENCY_CONFIG = {
+  copyWeight: 55,
+  copyTargetPct: 25,
+  clickWeight: 20,
+  clickTargetPct: 20,
+  engagedWeight: 25,
+  engagedTargetPct: 100,
+  priorVisitors: 10,
+  defaultPriorScore: 25,
+  minMediumVisitors: 10,
+  minHighVisitors: 30,
+} as const;
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  if (value >= 1) return 1;
+  return value;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function computeRawShopEfficiency({
+  copyRatePct,
+  clickRatePct,
+  engagedRatePct,
+}: {
+  copyRatePct: number;
+  clickRatePct: number;
+  engagedRatePct: number;
+}): {
+  rawScore: number;
+  copyPoints: number;
+  clickPoints: number;
+  engagedPoints: number;
+} {
+  const copyNorm = clamp01(copyRatePct / SHOP_EFFICIENCY_CONFIG.copyTargetPct);
+  const clickNorm = clamp01(
+    clickRatePct / SHOP_EFFICIENCY_CONFIG.clickTargetPct,
+  );
+  const engagedNorm = clamp01(
+    engagedRatePct / SHOP_EFFICIENCY_CONFIG.engagedTargetPct,
+  );
+
+  const copyPoints = round1(copyNorm * SHOP_EFFICIENCY_CONFIG.copyWeight);
+  const clickPoints = round1(clickNorm * SHOP_EFFICIENCY_CONFIG.clickWeight);
+  const engagedPoints = round1(
+    engagedNorm * SHOP_EFFICIENCY_CONFIG.engagedWeight,
+  );
+  const rawScore = round1(
+    Math.min(100, copyPoints + clickPoints + engagedPoints),
+  );
+
+  return { rawScore, copyPoints, clickPoints, engagedPoints };
+}
+
+export function computeShopEfficiency({
+  uniqueVisitors,
+  copyRatePct,
+  clickRatePct,
+  engagedRatePct,
+  priorScore = SHOP_EFFICIENCY_CONFIG.defaultPriorScore,
+}: {
+  uniqueVisitors: number;
+  copyRatePct: number;
+  clickRatePct: number;
+  engagedRatePct: number;
+  priorScore?: number;
+}): ShopEfficiencyBreakdown {
+  const safeVisitors = Math.max(0, Math.floor(uniqueVisitors));
+  const safePrior = Math.max(
+    0,
+    Math.min(
+      100,
+      Number.isFinite(priorScore)
+        ? round1(priorScore)
+        : SHOP_EFFICIENCY_CONFIG.defaultPriorScore,
+    ),
+  );
+
+  if (safeVisitors <= 0) {
+    return {
+      score: 0,
+      rawScore: 0,
+      copyPoints: 0,
+      clickPoints: 0,
+      engagedPoints: 0,
+      confidence: "low",
+      grade: "D",
+      priorScore: safePrior,
+    };
+  }
+
+  const { rawScore, copyPoints, clickPoints, engagedPoints } =
+    computeRawShopEfficiency({
+      copyRatePct,
+      clickRatePct,
+      engagedRatePct,
+    });
+
+  // Empirical Bayes shrinkage toward the site-wide prior to prevent small-sample inflation
+  const m = SHOP_EFFICIENCY_CONFIG.priorVisitors;
+  const adjusted = (safeVisitors * rawScore + m * safePrior) / (safeVisitors + m);
+  const score = Math.max(0, Math.min(100, Math.round(adjusted)));
+
+  const confidence: ShopEfficiencyBreakdown["confidence"] =
+    safeVisitors >= SHOP_EFFICIENCY_CONFIG.minHighVisitors
+      ? "high"
+      : safeVisitors >= SHOP_EFFICIENCY_CONFIG.minMediumVisitors
+        ? "medium"
+        : "low";
+
+  const grade: ShopEfficiencyBreakdown["grade"] =
+    score >= 70 ? "A" : score >= 45 ? "B" : score >= 25 ? "C" : "D";
+
+  return {
+    score,
+    rawScore,
+    copyPoints,
+    clickPoints,
+    engagedPoints,
+    confidence,
+    grade,
+    priorScore: safePrior,
+  };
+}
+
 function emptyWebVitals(): WebVitalsSummary {
   const emptyMetric = (): WebVitalMetricScore => ({
     p75: null,
@@ -1009,7 +1153,8 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'profile_shared') AS shares,
       countIf(event = 'qr_code_opened') AS qr_opens,
       uniqExactIf(distinct_id, event = 'shop_engaged') AS unique_engaged,
-      round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec
+      round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec,
+      uniqExactIf(distinct_id, event IN ('store_channel_link_copied', 'store_channel_clicked')) AS unique_any_link_actors
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
@@ -1619,7 +1764,7 @@ export async function fetchAnalyticsDashboard({
   }
   const hourlyPattern = Array.from(hourlyMap.values());
 
-  const shops: ShopStatRow[] = shopRows.map((row) => {
+  const rawShopMetrics = shopRows.map((row) => {
     const shopViews = toNum(row[3]);
     const webViews = toNum(row[4]);
     const uniqueShop = toNum(row[5]);
@@ -1632,6 +1777,7 @@ export async function fetchAnalyticsDashboard({
     const linkClicks = toNum(row[10]);
     const uniqueClickers = toNum(row[11]);
     const uniqueEngaged = toNum(row[14]);
+    const uniqueAnyLinkActors = toNum(row[16]);
 
     return {
       shopDomain: toStr(row[0]),
@@ -1646,10 +1792,51 @@ export async function fetchAnalyticsDashboard({
       uniqueCopiers,
       linkClicks,
       uniqueClickers,
+      uniqueAnyLinkActors,
       copyRatePct: calcRate(uniqueCopiers, uniqueVisitors),
+      clickRatePct: calcRate(uniqueClickers, uniqueVisitors),
+      anyLinkActionRatePct: calcRate(uniqueAnyLinkActors, uniqueVisitors),
       shares: toNum(row[12]),
       qrOpens: toNum(row[13]),
       avgTimeSpentSec: toNum(row[15]),
+    };
+  });
+
+  // Compute an invariant all-shops Bayesian prior (independent of selectedShop filter)
+  const totalAllShopVisitors = rawShopMetrics.reduce(
+    (sum, s) => sum + s.uniqueVisitors,
+    0,
+  );
+  const globalPriorScore =
+    totalAllShopVisitors >= SHOP_EFFICIENCY_CONFIG.minMediumVisitors
+      ? computeRawShopEfficiency({
+          copyRatePct: calcRate(
+            rawShopMetrics.reduce((sum, s) => sum + s.uniqueCopiers, 0),
+            totalAllShopVisitors,
+          ),
+          clickRatePct: calcRate(
+            rawShopMetrics.reduce((sum, s) => sum + s.uniqueClickers, 0),
+            totalAllShopVisitors,
+          ),
+          engagedRatePct: calcRate(
+            rawShopMetrics.reduce((sum, s) => sum + s.uniqueEngaged, 0),
+            totalAllShopVisitors,
+          ),
+        }).rawScore
+      : SHOP_EFFICIENCY_CONFIG.defaultPriorScore;
+
+  const shops: ShopStatRow[] = rawShopMetrics.map((s) => {
+    const efficiency = computeShopEfficiency({
+      uniqueVisitors: s.uniqueVisitors,
+      copyRatePct: s.copyRatePct,
+      clickRatePct: s.clickRatePct,
+      engagedRatePct: s.engagedRatePct,
+      priorScore: globalPriorScore,
+    });
+    return {
+      ...s,
+      efficiencyScore: efficiency.score,
+      efficiency,
     };
   });
 

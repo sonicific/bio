@@ -7,6 +7,7 @@ import {
   GlassShopDropdown,
   PeakHoursChart,
   RetentionCohortPanel,
+  ShopEfficiencyBadge,
   SmoothTrendChart,
   TrafficSourceDonut,
   WebVitalsPanel,
@@ -30,6 +31,7 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
+  Award,
   BarChart3,
   Bug,
   CalendarRange,
@@ -202,6 +204,7 @@ const EVENT_BADGES: Record<
 const PAGE_SIZE = 10;
 
 type ShopSortKey =
+  | "efficiencyScore"
   | "linkCopies"
   | "visits"
   | "uniqueVisitors"
@@ -356,21 +359,25 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   }
   lines.push("");
   lines.push(
-    "BANG XEP HANG SHOP,Domain,Views,Visitors,Engaged (%),Sessions,Copy Links,Unique Copiers,Click Links,Conversion Rate (%),Avg Dwell (s)",
+    "BANG XEP HANG SHOP,Domain,Efficiency Score,Raw Score,Confidence,Views,Visitors,Engaged (%),Sessions,Copy Links,Unique Copiers,Copy Rate (%),Click Links,Click Rate (%),Avg Dwell (s)",
   );
   for (const s of data.shops) {
     lines.push(
       [
         s.shopName,
         s.shopDomain,
+        s.efficiencyScore,
+        s.efficiency.rawScore,
+        s.efficiency.confidence,
         s.visits,
         s.uniqueVisitors,
         s.engagedRatePct,
         s.sessions,
         s.linkCopies,
         s.uniqueCopiers,
-        s.linkClicks,
         s.copyRatePct,
+        s.linkClicks,
+        s.clickRatePct,
         s.avgTimeSpentSec,
       ]
         .map(escapeCsvCell)
@@ -450,7 +457,7 @@ export function AnalyticsDashboardClient() {
   const [excludeDev, setExcludeDev] = useState<boolean>(true);
 
   const [linkSearch, setLinkSearch] = useState("");
-  const [shopSortKey, setShopSortKey] = useState<ShopSortKey>("linkCopies");
+  const [shopSortKey, setShopSortKey] = useState<ShopSortKey>("efficiencyScore");
   const [shopSortDir, setShopSortDir] = useState<"asc" | "desc">("desc");
   const [shopPage, setShopPage] = useState(1);
 
@@ -609,12 +616,27 @@ export function AnalyticsDashboardClient() {
   const sortedShops = useMemo(() => {
     const list = [...(data?.shops ?? [])];
     const mult = shopSortDir === "desc" ? -1 : 1;
-    list.sort(
-      (a: ShopStatRow, b: ShopStatRow) =>
-        (a[shopSortKey] - b[shopSortKey]) * mult,
-    );
+    list.sort((a: ShopStatRow, b: ShopStatRow) => {
+      const diff = (a[shopSortKey] - b[shopSortKey]) * mult;
+      if (diff !== 0) return diff;
+      // Tie-breaker: higher proven visitor volume first
+      return b.uniqueVisitors - a.uniqueVisitors;
+    });
     return list;
   }, [data, shopSortKey, shopSortDir]);
+
+  const topEfficientShop = useMemo(() => {
+    const list = data?.shops ?? [];
+    if (list.length === 0) return null;
+    const reliable = list.filter((s) => s.efficiency.confidence !== "low");
+    const pool = reliable.length > 0 ? reliable : list;
+    return pool.reduce((best, cur) => {
+      if (cur.efficiencyScore !== best.efficiencyScore) {
+        return cur.efficiencyScore > best.efficiencyScore ? cur : best;
+      }
+      return cur.uniqueVisitors > best.uniqueVisitors ? cur : best;
+    }, pool[0]);
+  }, [data]);
 
   const totalShopPages = Math.max(1, Math.ceil(sortedShops.length / PAGE_SIZE));
   const pagedShops = sortedShops.slice(
@@ -1532,15 +1554,29 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
               <div className="flex flex-col gap-4">
                 {/* Per-Shop Ranking Table */}
                 <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Store className="w-4 h-4 text-[#10B981]" />
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                        Bảng xếp hạng Shop
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
-                        {sortedShops.length} shop
-                      </span>
+                  <div className="flex flex-wrap items-start justify-between gap-2.5">
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Store className="w-4 h-4 text-[#10B981]" />
+                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                          Bảng xếp hạng Shop
+                        </h2>
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
+                          {sortedShops.length} shop
+                        </span>
+                        {topEfficientShop && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/12 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                            <Award className="w-3 h-3" />
+                            Top hiệu quả: {topEfficientShop.shopName} (
+                            {topEfficientShop.efficiencyScore}/100)
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Điểm hiệu quả (0–100) kết hợp Copy Rate (55đ), Engaged
+                        (25đ), Click Rate (20đ) và làm mịn Bayesian chống nhiễu
+                        mẫu nhỏ — di chuột vào điểm để xem chi tiết
+                      </p>
                     </div>
                     {selectedShop !== "all" && (
                       <button
@@ -1561,6 +1597,19 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       <thead>
                         <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
                           <th className="py-2.5 pr-4">Shop</th>
+                          <th className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => toggleShopSort("efficiencyScore")}
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                            >
+                              Hiệu quả
+                              <SortIcon
+                                active={shopSortKey === "efficiencyScore"}
+                                dir={shopSortDir}
+                              />
+                            </button>
+                          </th>
                           <th className="py-2.5 px-3 text-right">
                             <button
                               type="button"
@@ -1646,7 +1695,7 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                         {pagedShops.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={8}
+                              colSpan={9}
                               className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
                             >
                               Chưa có dữ liệu shop nào trong khoảng thời gian
@@ -1688,6 +1737,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                                       </div>
                                     </div>
                                   </div>
+                                </td>
+                                <td className="py-2.5 px-3 text-right align-middle">
+                                  <ShopEfficiencyBadge shop={shop} />
                                 </td>
                                 <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
                                   {fmtNum(shop.visits)}

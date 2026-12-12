@@ -1,13 +1,15 @@
 "use client";
 
-import type {
-  AnalyticsDatePreset,
-  HourlyTrafficPoint,
-  ReferrerStatRow,
-  RetentionSummary,
-  TimeSeriesPoint,
-  WebVitalMetricScore,
-  WebVitalsSummary,
+import {
+  SHOP_EFFICIENCY_CONFIG,
+  type AnalyticsDatePreset,
+  type HourlyTrafficPoint,
+  type ReferrerStatRow,
+  type RetentionSummary,
+  type ShopStatRow,
+  type TimeSeriesPoint,
+  type WebVitalMetricScore,
+  type WebVitalsSummary,
 } from "@/lib/posthog-query";
 import {
   BarChart3,
@@ -1799,6 +1801,224 @@ export function RetentionCohortPanel({
               })}
             </tbody>
           </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ============================================================================
+// 10. Shop Efficiency Score Badge + Clip-Free Breakdown Popover
+// ============================================================================
+const CONFIDENCE_LABELS: Record<
+  ShopStatRow["efficiency"]["confidence"],
+  { label: string; toneClass: string }
+> = {
+  high: {
+    label: "Tin cậy cao (≥30 khách)",
+    toneClass: "text-[#047857] dark:text-[#6EE7B7]",
+  },
+  medium: {
+    label: "Trung bình (10–29 khách)",
+    toneClass: "text-[#0284C7] dark:text-[#38BDF8]",
+  },
+  low: {
+    label: "Ít mẫu (<10 khách · đã làm mịn)",
+    toneClass: "text-amber-600 dark:text-amber-300",
+  },
+};
+
+function getEfficiencyStyle(
+  grade: ShopStatRow["efficiency"]["grade"],
+  confidence: ShopStatRow["efficiency"]["confidence"],
+): { pillClass: string; barClass: string; gradeLabel: string } {
+  if (confidence === "low") {
+    return {
+      pillClass:
+        "bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#A4B9AE] border border-dashed border-light-outline-variant/80 dark:border-white/[0.16]",
+      barClass: "bg-amber-400/75",
+      gradeLabel: "Ít mẫu",
+    };
+  }
+  if (grade === "A") {
+    return {
+      pillClass:
+        "bg-[#10B981]/15 dark:bg-[#10B981]/22 text-[#047857] dark:text-[#6EE7B7] border border-[#10B981]/30",
+      barClass: "bg-gradient-to-r from-[#059669] to-[#34D399]",
+      gradeLabel: "Xuất sắc",
+    };
+  }
+  if (grade === "B") {
+    return {
+      pillClass:
+        "bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 text-[#2563EB] dark:text-[#60A5FA] border border-[#2563EB]/25",
+      barClass: "bg-gradient-to-r from-[#2563EB] to-[#06B6D4]",
+      gradeLabel: "Tốt",
+    };
+  }
+  if (grade === "C") {
+    return {
+      pillClass:
+        "bg-amber-500/14 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/25",
+      barClass: "bg-gradient-to-r from-[#D97706] to-[#FBBF24]",
+      gradeLabel: "Trung bình",
+    };
+  }
+  return {
+    pillClass:
+      "bg-rose-500/12 dark:bg-rose-500/18 text-rose-600 dark:text-rose-300 border border-rose-500/25",
+    barClass: "bg-rose-500",
+    gradeLabel: "Cần tối ưu",
+  };
+}
+
+export function ShopEfficiencyBadge({ shop }: { shop: ShopStatRow }) {
+  const { efficiency } = shop;
+  const style = getEfficiencyStyle(efficiency.grade, efficiency.confidence);
+  const confMeta = CONFIDENCE_LABELS[efficiency.confidence];
+
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{
+    top: number;
+    left: number;
+    placement: "top" | "bottom";
+  } | null>(null);
+
+  const openPopover = () => {
+    const el = triggerRef.current;
+    if (!el || typeof window === "undefined") return;
+    const rect = el.getBoundingClientRect();
+    const popoverW = 280;
+    const popoverH = 228;
+    const spaceAbove = rect.top;
+    const placement: "top" | "bottom" =
+      spaceAbove > popoverH + 16 ? "top" : "bottom";
+    const left = Math.max(
+      12,
+      Math.min(
+        window.innerWidth - popoverW - 12,
+        rect.right - popoverW,
+      ),
+    );
+    const top =
+      placement === "top" ? rect.top - popoverH - 8 : rect.bottom + 8;
+    setPopoverPos({ top, left, placement });
+  };
+
+  const closePopover = () => setPopoverPos(null);
+
+  useEffect(() => {
+    if (!popoverPos) return;
+    const close = () => setPopoverPos(null);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [popoverPos]);
+
+  return (
+    <div className="inline-flex flex-col items-end gap-0.5">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (popoverPos) {
+            closePopover();
+          } else {
+            openPopover();
+          }
+        }}
+        onMouseEnter={openPopover}
+        onMouseLeave={closePopover}
+        onFocus={openPopover}
+        onBlur={closePopover}
+        aria-label={`Điểm hiệu quả ${efficiency.score}/100 (Hạng ${efficiency.grade}) — ${confMeta.label}`}
+        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums cursor-help transition-transform hover:scale-[1.03] ${style.pillClass}`}
+      >
+        <span>{efficiency.score}</span>
+        <span className="text-[10px] opacity-80 font-semibold">
+          {efficiency.confidence === "low" ? "Ít mẫu" : efficiency.grade}
+        </span>
+      </button>
+
+      <div className="w-16 h-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+        <div
+          className={`h-full rounded-full ${style.barClass}`}
+          style={{ width: `${Math.max(efficiency.score > 0 ? 6 : 0, efficiency.score)}%` }}
+        />
+      </div>
+
+      {popoverPos && (
+        <div
+          role="tooltip"
+          style={{
+            position: "fixed",
+            top: `${popoverPos.top}px`,
+            left: `${popoverPos.left}px`,
+            width: "280px",
+          }}
+          className="z-[80] pointer-events-none rounded-2xl p-3.5 bg-white/97 dark:bg-[#0F1B17]/97 border border-light-outline-variant/65 dark:border-white/[0.15] shadow-2xl text-left flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-light-on-surface dark:text-white truncate">
+                Shop Efficiency Score
+              </div>
+              <div className={`text-[10px] font-semibold ${confMeta.toneClass}`}>
+                {confMeta.label}
+              </div>
+            </div>
+            <div className="text-right shrink-0">
+              <span className="font-headline text-lg font-bold text-light-on-surface dark:text-white tabular-nums">
+                {efficiency.score}
+              </span>
+              <span className="text-[10px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                /100
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5 text-[11px] pt-1 border-t border-light-outline-variant/25 dark:border-white/[0.08] tabular-nums">
+            <div className="flex items-center justify-between">
+              <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+                Copy Rate ({fmtPct(shop.copyRatePct)} / mục tiêu{" "}
+                {SHOP_EFFICIENCY_CONFIG.copyTargetPct}%)
+              </span>
+              <span className="font-bold text-[#16A34A] dark:text-[#34D399]">
+                +{efficiency.copyPoints}/{SHOP_EFFICIENCY_CONFIG.copyWeight}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+                Engaged ({fmtPct(shop.engagedRatePct)})
+              </span>
+              <span className="font-bold text-[#0891B2] dark:text-[#22D3EE]">
+                +{efficiency.engagedPoints}/{SHOP_EFFICIENCY_CONFIG.engagedWeight}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+                Click Rate ({fmtPct(shop.clickRatePct)} / mục tiêu{" "}
+                {SHOP_EFFICIENCY_CONFIG.clickTargetPct}%)
+              </span>
+              <span className="font-bold text-[#EA580C] dark:text-[#FB923C]">
+                +{efficiency.clickPoints}/{SHOP_EFFICIENCY_CONFIG.clickWeight}
+              </span>
+            </div>
+          </div>
+
+          <div className="pt-1.5 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex items-center justify-between text-[10px] text-light-on-surface-variant dark:text-[#9EB5AA] tabular-nums">
+            <span>
+              Điểm thô: <strong className="text-light-on-surface dark:text-white">{efficiency.rawScore}</strong>
+            </span>
+            <span>
+              Bayesian (n={fmtNum(shop.uniqueVisitors)}, m={SHOP_EFFICIENCY_CONFIG.priorVisitors}, μ={efficiency.priorScore})
+            </span>
+          </div>
         </div>
       )}
     </div>
