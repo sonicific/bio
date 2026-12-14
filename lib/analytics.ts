@@ -1,5 +1,12 @@
 "use client";
 
+import {
+  detectDeviceCategoryFromUa,
+  detectInAppBrowserFromUa,
+  resolveBrowserExperience,
+  type BrowserEnvironmentId,
+  type BrowserExperienceMode,
+} from "@/lib/browser-experience";
 import type { ChannelLinkItem, ShopData, ShopProfile } from "@/lib/mintify-data";
 import { withPostHog } from "@/lib/posthog-client";
 
@@ -51,6 +58,8 @@ export interface VisitorEnvironment {
   in_app_browser: InAppBrowserType;
   is_in_app_browser: boolean;
   device_category: DeviceCategory;
+  browser_environment: BrowserEnvironmentId;
+  browser_experience_mode: BrowserExperienceMode;
   referrer_domain: string;
   utm_source?: string;
   utm_medium?: string;
@@ -81,30 +90,11 @@ export const ANALYTICS_EVENTS = {
 } as const;
 
 export function detectInAppBrowser(userAgent: string): InAppBrowserType {
-  const ua = userAgent || "";
-  if (/BytedanceWebview|TikTok|musical_ly|Trill/i.test(ua)) return "tiktok";
-  if (/Instagram/i.test(ua)) return "instagram";
-  if (/Barcelona/i.test(ua)) return "threads";
-  if (/Messenger|FB_IAB.*Orca/i.test(ua)) return "messenger";
-  if (/FBAN|FBAV|FB_IAB|FBIOS/i.test(ua)) return "facebook";
-  if (/Zalo/i.test(ua)) return "zalo";
-  if (/\bLine\//i.test(ua)) return "line";
-  if (/Twitter|X-Client/i.test(ua)) return "twitter";
-  if (/Snapchat/i.test(ua)) return "snapchat";
-  if (/MicroMessenger/i.test(ua)) return "wechat";
-  if (/; wv\)|\bWebView\b/i.test(ua)) return "other_webview";
-  return "none";
+  return detectInAppBrowserFromUa(userAgent);
 }
 
 export function detectDeviceCategory(userAgent: string): DeviceCategory {
-  const ua = userAgent || "";
-  if (/iPad|Tablet|PlayBook|Silk|(android(?!.*mobile))/i.test(ua)) {
-    return "tablet";
-  }
-  if (/Mobi|Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
-    return "mobile";
-  }
-  return "desktop";
+  return detectDeviceCategoryFromUa(userAgent);
 }
 
 export function extractHostname(rawUrl: string | undefined): string {
@@ -126,13 +116,16 @@ export function getVisitorEnvironment(): VisitorEnvironment {
       in_app_browser: "none",
       is_in_app_browser: false,
       device_category: "desktop",
+      browser_environment: "desktop",
+      browser_experience_mode: "visit_first",
       referrer_domain: "direct",
     };
   }
 
   const ua = navigator.userAgent || "";
-  const inAppBrowser = detectInAppBrowser(ua);
-  const deviceCategory = detectDeviceCategory(ua);
+  const profile = resolveBrowserExperience(ua, {
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+  });
   const referrerDomain = document.referrer
     ? extractHostname(document.referrer) || "direct"
     : "direct";
@@ -153,9 +146,11 @@ export function getVisitorEnvironment(): VisitorEnvironment {
   }
 
   return {
-    in_app_browser: inAppBrowser,
-    is_in_app_browser: inAppBrowser !== "none",
-    device_category: deviceCategory,
+    in_app_browser: profile.inAppBrowser,
+    is_in_app_browser: profile.inAppBrowser !== "none",
+    device_category: profile.deviceCategory,
+    browser_environment: profile.environment,
+    browser_experience_mode: profile.mode,
     referrer_domain: referrerDomain,
     ...utm,
   };
@@ -296,6 +291,8 @@ export function registerShopSessionContext(shopCtx: ShopAnalyticsContext) {
       in_app_browser: env.in_app_browser,
       is_in_app_browser: env.is_in_app_browser,
       device_category: env.device_category,
+      browser_environment: env.browser_environment,
+      browser_experience_mode: env.browser_experience_mode,
     });
   });
 }

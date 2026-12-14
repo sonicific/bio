@@ -16,8 +16,13 @@ import {
   trackShopSessionSummary,
   trackShopViewed,
 } from "@/lib/analytics";
+import {
+  SERVER_BROWSER_EXPERIENCE,
+  getClientBrowserExperience,
+  subscribeBrowserExperience,
+} from "@/lib/browser-experience";
 import { CONTACT_EMAIL, ChannelLinkItem, ShopData } from "@/lib/mintify-data";
-import { ArrowDown, Check, Copy } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Check, Copy, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
@@ -137,6 +142,12 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     getThemeSnapshot,
     getThemeServerSnapshot,
   );
+  const browserExp = useSyncExternalStore(
+    subscribeBrowserExperience,
+    getClientBrowserExperience,
+    () => SERVER_BROWSER_EXPERIENCE,
+  );
+  const isVisitFirst = browserExp.mode === "visit_first";
   const [qrOpen, setQrOpen] = useState(false);
   const [justShared, setJustShared] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -491,7 +502,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         copiesInVisit: copiesInVisitRef.current,
       });
       setCopiedId(channel.id);
-      showToast(`Copied ${label} — paste in Chrome or Safari`);
+      showToast(
+        isVisitFirst
+          ? `Copied ${label} to clipboard`
+          : `Copied ${label} — paste in ${browserExp.recommendedExternalBrowser}`,
+      );
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedId(null), 1800);
     } else {
@@ -618,8 +633,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             </div>
           </section>
 
-          {/* Chrome / Safari Shopping Experience Guide Card */}
-          <ShoppingGuideCard />
+          {/* Adaptive Smart Browser Shopping Guide Card */}
+          <ShoppingGuideCard experience={browserExp} />
 
           {/* Store Web Links Stack from Sheet */}
           <section
@@ -756,38 +771,85 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           )}
                         </div>
 
-                        {/* Top-Aligned Copy link Button */}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleCopyChannelUrl(channel, index + 1)
-                          }
-                          aria-label={`Copy link for ${channel.title}`}
-                          title={`Copy ${channel.displayDomain || channel.href}`}
-                          className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
-                            isCopied
-                              ? "bg-[#10B981]/15 dark:bg-[#10B981]/20 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
-                              : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
-                          }`}
-                        >
-                          {isCopied ? (
-                            <>
-                              <Check
-                                className="w-3.5 h-3.5 text-accent"
-                                aria-hidden="true"
-                              />
-                              <span>Copied</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy
-                                className="w-3.5 h-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Copy link</span>
-                            </>
-                          )}
-                        </button>
+                        {/* Adaptive Primary CTA: Visit Store on Chrome/Safari/Desktop vs Copy Link on In-App Browsers */}
+                        {isVisitFirst ? (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyChannelUrl(channel, index + 1)
+                              }
+                              aria-label={`Copy link for ${channel.title}`}
+                              title={`Copy ${channel.displayDomain || channel.href}`}
+                              className={`relative z-10 inline-flex items-center justify-center w-8 h-8 rounded-full border transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer ${
+                                isCopied
+                                  ? "bg-[#10B981]/15 dark:bg-[#10B981]/22 border-[#10B981]/45 text-light-primary dark:text-[#7BD8B1]"
+                                  : "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
+                              }`}
+                            >
+                              {isCopied ? (
+                                <Check
+                                  className="w-3.5 h-3.5 text-accent"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Copy
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none inline-flex items-center justify-center gap-1 px-2.5 min-h-[32px] rounded-full border text-label-sm font-semibold whitespace-nowrap bg-[#10B981]/14 dark:bg-[#10B981]/20 border-[#10B981]/40 dark:border-[#34D399]/35 text-[#047857] dark:text-[#6EE7B7] group-hover:bg-[#10B981]/22 dark:group-hover:bg-[#10B981]/30 transition-colors duration-150"
+                            >
+                              {channel.actionType === "contact" ? (
+                                <>
+                                  <Mail className="w-3.5 h-3.5" />
+                                  <span>Contact</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span>Visit store</span>
+                                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                                </>
+                              )}
+                            </span>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopyChannelUrl(channel, index + 1)
+                            }
+                            aria-label={`Copy link for ${channel.title}`}
+                            title={`Copy ${channel.displayDomain || channel.href}`}
+                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                              isCopied
+                                ? "bg-[#10B981]/20 dark:bg-[#10B981]/28 border-[#10B981]/55 text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                                : "bg-[#10B981]/12 dark:bg-[#10B981]/18 border-[#10B981]/38 dark:border-[#34D399]/35 text-[#047857] dark:text-[#6EE7B7] font-semibold hover:bg-[#10B981]/20 dark:hover:bg-[#10B981]/26"
+                            }`}
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check
+                                  className="w-3.5 h-3.5 text-accent"
+                                  aria-hidden="true"
+                                />
+                                <span>Copied</span>
+                              </>
+                            ) : (
+                              <>
+                                <Copy
+                                  className="w-3.5 h-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Copy link</span>
+                              </>
+                            )}
+                          </button>
+                        )}
                       </div>
 
                       {/* Full-Width Link Description */}
