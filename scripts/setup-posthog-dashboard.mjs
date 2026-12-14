@@ -313,8 +313,8 @@ const INSIGHTS = [
           },
           {
             kind: "EventsNode",
-            event: "contact_inquiry_submitted",
-            name: "Gửi Form Liên hệ",
+            event: "contact_email_clicked",
+            name: "Click Email liên hệ",
           },
         ],
         trendsFilter: { display: "ActionsLineGraph" },

@@ -726,7 +726,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                 onClick={() => {
                                   markEngaged("interaction");
                                   trackShopEvent(
-                                    ANALYTICS_EVENTS.CONTACT_OPENED,
+                                    ANALYTICS_EVENTS.CONTACT_CLICKED,
                                     shopCtx,
                                     {
                                       channel_id: channel.id,

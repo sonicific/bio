@@ -170,8 +170,8 @@ const EVENT_BADGES: Record<
       "bg-[#0284C7]/12 dark:bg-[#0EA5E9]/20 text-[#0284C7] dark:text-[#38BDF8]",
     category: "actions",
   },
-  contact_inquiry_submitted: {
-    label: "Gửi Liên hệ",
+  contact_email_clicked: {
+    label: "Mở Email liên hệ",
     badgeClass:
       "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]",
     category: "actions",
@@ -2883,11 +2883,10 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
                       <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
                         <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
-                        <span>Liên hệ (Gửi / Lỗi)</span>
+                        <span>Click Email liên hệ</span>
                       </div>
                       <div className="font-headline text-xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.totalContactSubmits ?? 0)} /{" "}
-                        {fmtNum(data?.overview.totalContactFailures ?? 0)}
+                        {fmtNum(data?.overview.totalContactClicks ?? 0)}
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">

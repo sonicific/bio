@@ -83,10 +83,7 @@ export const ANALYTICS_EVENTS = {
   QR_OPENED: "qr_code_opened",
   QR_LINK_COPIED: "qr_link_copied",
   QR_DOWNLOADED: "qr_code_downloaded",
-  CONTACT_OPENED: "contact_modal_opened",
-  CONTACT_EMAIL_COPIED: "contact_email_copied",
-  CONTACT_SUBMITTED: "contact_inquiry_submitted",
-  CONTACT_FAILED: "contact_inquiry_failed",
+  CONTACT_CLICKED: "contact_email_clicked",
 } as const;
 
 export function detectInAppBrowser(userAgent: string): InAppBrowserType {

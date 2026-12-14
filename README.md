@@ -254,23 +254,6 @@ curl "http://localhost:3000/api/shop?id=mintifystore.com"
 }
 ```
 
-### `POST /api/contact`
-
-Validated partnership and general inquiry endpoint.
-
-```bash
-curl -X POST "http://localhost:3000/api/contact" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Ada Lovelace",
-    "email": "ada@example.com",
-    "topic": "Brand Partnership",
-    "message": "Hello Bio team, we would love to collaborate on a product launch."
-  }'
-```
-
-Allowed topics: `Brand Partnership`, `Affiliate Collaboration`, `Dropship Supply`, `General Inquiry`.
-
 ## Analytics
 
 The `/analytics` dashboard reads aggregated metrics from PostHog through `GET /api/analytics`. It is `noindex` and can be protected with `ANALYTICS_ACCESS_KEY`.
@@ -302,7 +285,6 @@ bio/
 │  ├─ analytics/page.tsx      # Traffic & copy-link dashboard
 │  ├─ api/
 │  │  ├─ shop/route.ts        # JSON shop payload
-│  │  ├─ contact/route.ts     # Validated inquiry endpoint
 │  │  └─ analytics/route.ts   # Aggregated PostHog analytics
 │  ├─ layout.tsx              # Fonts, theme boot, global metadata
 │  ├─ global-error.tsx        # App-level error boundary
@@ -312,9 +294,8 @@ bio/
 ├─ components/
 │  ├─ MintifyHubClient.tsx    # Profile hub composition
 │  ├─ LiquidGlassHeader.tsx   # Glass header actions
-│  ├─ ShoppingGuideCard.tsx   # In-app browser tip card
+│  ├─ ShoppingGuideCard.tsx   # Adaptive browser guide card
 │  ├─ QrCodeModal.tsx         # QR generation, copy, download
-│  ├─ ContactModal.tsx        # Partnership inquiry form
 │  ├─ AnalyticsDashboardClient.tsx
 │  ├─ AnalyticsCharts.tsx
 │  └─ BrandIcons.tsx          # 70+ SVG brand & niche icons

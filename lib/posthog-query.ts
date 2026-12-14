@@ -49,8 +49,7 @@ export interface AnalyticsOverview {
   totalQrOpens: number;
   totalQrDownloads: number;
   totalDomainCopies: number;
-  totalContactSubmits: number;
-  totalContactFailures: number;
+  totalContactClicks: number;
   totalCopyFailures: number;
   totalExceptions: number;
   totalDeadClicks: number;
@@ -803,8 +802,7 @@ function emptyOverview(): AnalyticsOverview {
     totalQrOpens: 0,
     totalQrDownloads: 0,
     totalDomainCopies: 0,
-    totalContactSubmits: 0,
-    totalContactFailures: 0,
+    totalContactClicks: 0,
     totalCopyFailures: 0,
     totalExceptions: 0,
     totalDeadClicks: 0,
@@ -841,8 +839,8 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
   const engagedDwellCount = toNum(row[20]);
   const engagedScrollCount = toNum(row[21]);
   const avgTimeSpentSec = toNum(row[16]);
-  const totalLinkImpressions = toNum(row[32]);
-  const uniqueImpressionViewers = toNum(row[33]);
+  const totalLinkImpressions = toNum(row[31]);
+  const uniqueImpressionViewers = toNum(row[32]);
 
   return {
     totalWebPageviews,
@@ -894,15 +892,14 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
     totalQrOpens: toNum(row[11]),
     totalQrDownloads: toNum(row[12]),
     totalDomainCopies: toNum(row[13]),
-    totalContactSubmits: toNum(row[14]),
-    totalContactFailures: toNum(row[25]),
+    totalContactClicks: toNum(row[14]),
     totalCopyFailures: toNum(row[15]),
-    totalExceptions: toNum(row[26]),
-    totalDeadClicks: toNum(row[27]),
-    totalRageClicks: toNum(row[28]),
-    themeLightVisitors: toNum(row[29]),
-    themeDarkVisitors: toNum(row[30]),
-    themeToggleCount: toNum(row[31]),
+    totalExceptions: toNum(row[25]),
+    totalDeadClicks: toNum(row[26]),
+    totalRageClicks: toNum(row[27]),
+    themeLightVisitors: toNum(row[28]),
+    themeDarkVisitors: toNum(row[29]),
+    themeToggleCount: toNum(row[30]),
     avgTimeSpentSec,
     avgScrollDepthPct: toNum(row[17]),
   };
@@ -1113,7 +1110,7 @@ export async function fetchAnalyticsDashboard({
       countIf(event = 'qr_code_opened') AS total_qr_opens,
       countIf(event = 'qr_code_downloaded') AS total_qr_downloads,
       countIf(event = 'profile_domain_copied') AS total_domain_copies,
-      countIf(event = 'contact_inquiry_submitted') AS total_contact_submits,
+      countIf(event IN ('contact_email_clicked', 'contact_modal_opened', 'contact_inquiry_submitted')) AS total_contact_clicks,
       countIf(event = 'store_channel_link_copy_failed') AS total_copy_failures,
       round(avgIf(toFloat64OrNull(toString(properties.time_spent_seconds)), event = 'shop_session_summary'), 1) AS avg_time_spent_sec,
       round(avgIf(toFloat64OrNull(toString(properties.max_scroll_depth_pct)), event = 'shop_session_summary'), 1) AS avg_scroll_depth_pct,
@@ -1124,7 +1121,6 @@ export async function fetchAnalyticsDashboard({
       round(avgIf(toFloat64OrNull(toString(properties.time_to_action_ms)), event = 'store_channel_link_copied'), 0) AS avg_time_to_copy_ms,
       countIf(event = 'store_channel_link_copied' AND toString(properties.copy_method) = 'clipboard_api') AS copy_clipboard_api,
       countIf(event = 'store_channel_link_copied' AND toString(properties.copy_method) = 'exec_command') AS copy_exec_command,
-      countIf(event = 'contact_inquiry_failed') AS total_contact_failures,
       countIf(event = '$exception') AS total_exceptions,
       countIf(event = '$dead_click') AS total_dead_clicks,
       countIf(event = '$rageclick') AS total_rage_clicks,
@@ -1151,8 +1147,9 @@ export async function fetchAnalyticsDashboard({
         'qr_code_opened',
         'qr_code_downloaded',
         'profile_domain_copied',
+        'contact_email_clicked',
+        'contact_modal_opened',
         'contact_inquiry_submitted',
-        'contact_inquiry_failed',
         'shop_session_summary',
         'theme_toggled',
         '$exception',
@@ -1597,7 +1594,7 @@ export async function fetchAnalyticsDashboard({
         'qr_code_opened',
         'qr_code_downloaded',
         'profile_domain_copied',
-        'contact_inquiry_submitted',
+        'contact_email_clicked',
         'theme_toggled',
         '$exception',
         '$dead_click',

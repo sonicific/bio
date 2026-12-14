@@ -215,29 +215,41 @@ export function HomeGatewayClient() {
       <main className="relative z-10 w-full max-w-[460px] flex flex-col gap-4">
         {/* Compact Top Bar */}
         <header className="flex items-center justify-between gap-2">
-          <div className="liquid-glass-pill inline-flex items-center gap-2 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container-lowest/70 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/80 dark:border-white/[0.11]">
+          <div className="liquid-glass-pill inline-flex items-center gap-2 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container-lowest/70 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/80 dark:border-white/[0.11] min-w-0">
             <span
               aria-hidden="true"
               className="w-2 h-2 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0"
             />
-            <span className="font-mono text-[11px] font-medium leading-4 text-light-on-surface-variant dark:text-[#C4D6CD]">
+            <span className="font-mono text-[11px] font-medium leading-4 text-light-on-surface-variant dark:text-[#C4D6CD] truncate">
               {PROFILE.name} · Gateway
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-            aria-pressed={isDark}
-            className="liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/45 dark:bg-[#111B17]/45 border border-light-surface-container-lowest/60 dark:border-white/[0.08] text-light-on-surface-variant/50 dark:text-[#A4B9AE]/55 hover:text-light-on-surface/85 dark:hover:text-[#F2F8F5]/85 hover:bg-light-surface-container-lowest/75 dark:hover:bg-[#182621]/75 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
-          >
-            {isDark ? (
-              <Sun className="w-4 h-4" aria-hidden="true" />
-            ) : (
-              <Moon className="w-4 h-4" aria-hidden="true" />
-            )}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              title={`Email ${CONTACT_EMAIL}`}
+              aria-label={`Contact via email (${CONTACT_EMAIL})`}
+              className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-light-surface-container-lowest/70 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/80 dark:border-white/[0.11] text-label-sm text-light-on-surface-variant dark:text-[#C4D6CD] hover:text-light-on-surface dark:hover:text-[#F2F8F5] hover:bg-light-surface-container-lowest/90 dark:hover:bg-[#182621]/90 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation whitespace-nowrap"
+            >
+              <Mail className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Contact</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+              aria-pressed={isDark}
+              className="liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/45 dark:bg-[#111B17]/45 border border-light-surface-container-lowest/60 dark:border-white/[0.08] text-light-on-surface-variant/50 dark:text-[#A4B9AE]/55 hover:text-light-on-surface/85 dark:hover:text-[#F2F8F5]/85 hover:bg-light-surface-container-lowest/75 dark:hover:bg-[#182621]/75 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </header>
 
         {/* Main Unambiguous Notice + CTA Card */}
@@ -360,21 +372,6 @@ export function HomeGatewayClient() {
                 Tab ID and displays verified links for that store only.
               </p>
             </div>
-          </div>
-
-          {/* Secondary CTA: Direct Mailto Contact */}
-          <div className="flex items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/35 dark:border-white/[0.08]">
-            <span className="text-label-sm text-light-on-surface-variant dark:text-[#8FA89C]">
-              Need help or partnership info?
-            </span>
-            <a
-              href={`mailto:${CONTACT_EMAIL}`}
-              title={`Email ${CONTACT_EMAIL}`}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-full bg-light-surface-container/80 dark:bg-white/[0.07] border border-light-outline-variant/50 dark:border-white/[0.12] text-label-sm text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container dark:hover:bg-white/[0.12] transition-colors touch-manipulation"
-            >
-              <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Contact Us</span>
-            </a>
           </div>
         </section>
       </main>
