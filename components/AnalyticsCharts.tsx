@@ -4,6 +4,8 @@ import {
   SHOP_EFFICIENCY_CONFIG,
   type AnalyticsDatePreset,
   type HourlyTrafficPoint,
+  type LinkStatRow,
+  type PositionStatRow,
   type ReferrerStatRow,
   type RetentionSummary,
   type ShopStatRow,
@@ -12,17 +14,20 @@ import {
   type WebVitalsSummary,
 } from "@/lib/posthog-query";
 import {
+  ArrowDownToLine,
   BarChart3,
   Calendar,
   Check,
   ChevronDown,
   Clock,
+  Eye,
   Filter,
   Gauge,
   Globe,
   Percent,
   Repeat,
   Search,
+  Sparkles,
   Store,
   TrendingUp,
   X,
@@ -97,7 +102,7 @@ export function GlassShopDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[260px] ${
+        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[215px] ${
           open
             ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
             : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
@@ -105,7 +110,7 @@ export function GlassShopDropdown({
       >
         <Store className="w-3.5 h-3.5 text-[#10B981] shrink-0" />
         <span className="truncate font-medium">
-          {activeShop ? activeShop.shopName : "Tất cả Shop (Toàn Web)"}
+          {activeShop ? activeShop.shopName : "Tất cả Shop"}
         </span>
         {shops.length > 0 && !activeShop && (
           <span className="inline-flex items-center justify-center h-5 px-1.5 rounded-full text-[10px] leading-none font-semibold bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7] shrink-0">
@@ -2021,6 +2026,306 @@ export function ShopEfficiencyBadge({ shop }: { shop: ShopStatRow }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ============================================================================
+// 11. Link Impression Analytics (View-to-Copy, View-to-Click, Position Reach)
+// ============================================================================
+export function LinkImpressionPanel({
+  links,
+  positionStats,
+  totalImpressions,
+  viewToCopyRatePct,
+  viewToClickRatePct,
+}: {
+  links: LinkStatRow[];
+  positionStats: PositionStatRow[];
+  totalImpressions: number;
+  viewToCopyRatePct: number | null;
+  viewToClickRatePct: number | null;
+}) {
+  const impressedLinks = useMemo(
+    () => links.filter((l) => l.impressions > 0),
+    [links],
+  );
+
+  const rankedByViewToCopy = useMemo(() => {
+    const list = [...impressedLinks];
+    list.sort((a, b) => {
+      const rateA = a.viewToCopyRatePct ?? -1;
+      const rateB = b.viewToCopyRatePct ?? -1;
+      if (rateB !== rateA) return rateB - rateA;
+      return b.impressions - a.impressions;
+    });
+    return list.slice(0, 6);
+  }, [impressedLinks]);
+
+  const topCard = useMemo(() => {
+    if (impressedLinks.length === 0) return null;
+    const reliable = impressedLinks.filter((l) => l.impressions >= 5);
+    const pool = reliable.length > 0 ? reliable : impressedLinks;
+    return pool.reduce((best, cur) => {
+      const curRate = cur.viewToCopyRatePct ?? -1;
+      const bestRate = best.viewToCopyRatePct ?? -1;
+      if (curRate !== bestRate) return curRate > bestRate ? cur : best;
+      return cur.impressions > best.impressions ? cur : best;
+    }, pool[0]);
+  }, [impressedLinks]);
+
+  // Dynamic comparison insight (like Shop B vs Shop A when a higher-efficiency card has fewer impressions)
+  const comparisonInsight = useMemo(() => {
+    if (impressedLinks.length < 2 || !topCard || !topCard.viewToCopyRatePct) {
+      return null;
+    }
+    const mostExposed = impressedLinks.reduce(
+      (best, cur) => (cur.impressions > best.impressions ? cur : best),
+      impressedLinks[0],
+    );
+    if (
+      mostExposed.linkUrl === topCard.linkUrl &&
+      mostExposed.shopDomain === topCard.shopDomain
+    ) {
+      return null;
+    }
+    const baseRate = mostExposed.viewToCopyRatePct ?? 0;
+    if (baseRate <= 0 || topCard.viewToCopyRatePct <= baseRate * 1.25) {
+      return null;
+    }
+    const ratio = (topCard.viewToCopyRatePct / baseRate).toFixed(1);
+    return `${topCard.linkTitle}${topCard.position > 0 ? ` (#${topCard.position})` : ""} có hiệu quả View-to-Copy cao gấp ${ratio}× ${mostExposed.linkTitle}${mostExposed.position > 0 ? ` (#${mostExposed.position})` : ""} (${fmtPct(topCard.viewToCopyRatePct)} vs ${fmtPct(baseRate)}) dù lượt hiển thị thấp hơn.`;
+  }, [impressedLinks, topCard]);
+
+  if (totalImpressions <= 0) {
+    return (
+      <div className="p-4 rounded-xl bg-light-surface-container/60 dark:bg-white/[0.04] border border-dashed border-light-outline-variant/60 dark:border-white/[0.12] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-body-sm">
+        <div className="flex items-start gap-2.5">
+          <Eye className="w-4 h-4 text-[#10B981] shrink-0 mt-0.5" />
+          <div className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+            <p className="font-semibold text-light-on-surface dark:text-white">
+              Đang chờ dữ liệu <code className="font-mono text-xs">store_impression</code> trong khoảng thời gian này
+            </p>
+            <p className="text-xs mt-0.5">
+              Hệ thống đã kích hoạt <code className="font-mono">IntersectionObserver</code> (ghi nhận khi ≥50% thẻ cửa hàng hiển thị tối thiểu 600ms). Số liệu View-to-Copy, View-to-Click, tỷ lệ khách cuộn đến từng shop và hiệu quả vị trí sẽ tự động xuất hiện ngay khi có lượt truy cập mới.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const maxCardRate = Math.max(
+    1,
+    ...rankedByViewToCopy.map((l) => l.viewToCopyRatePct ?? 0),
+  );
+  const avgRate = viewToCopyRatePct ?? 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 4 Compact Summary KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="p-3 rounded-xl bg-light-surface-container/65 dark:bg-white/[0.04] border border-light-outline-variant/30 dark:border-white/[0.08]">
+          <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            Tổng Impressions thẻ
+          </div>
+          <div className="font-headline text-xl font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums mt-0.5">
+            {fmtNum(totalImpressions)}
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-[#10B981]/[0.08] dark:bg-[#10B981]/[0.13] border border-[#10B981]/25">
+          <div className="text-[11px] text-[#047857] dark:text-[#6EE7B7] font-medium">
+            View-to-Copy Rate
+          </div>
+          <div className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums mt-0.5">
+            {viewToCopyRatePct !== null ? fmtPct(viewToCopyRatePct) : "--"}
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-light-surface-container/65 dark:bg-white/[0.04] border border-light-outline-variant/30 dark:border-white/[0.08]">
+          <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            View-to-Click Rate
+          </div>
+          <div className="font-headline text-xl font-bold text-[#7C3AED] dark:text-[#A78BFA] tabular-nums mt-0.5">
+            {viewToClickRatePct !== null ? fmtPct(viewToClickRatePct) : "--"}
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-light-surface-container/65 dark:bg-white/[0.04] border border-light-outline-variant/30 dark:border-white/[0.08] min-w-0">
+          <div className="flex items-center justify-between gap-1 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+            <span>Top View → Copy</span>
+            {topCard && topCard.position >= 3 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 shrink-0">
+                Nên đẩy lên
+              </span>
+            )}
+          </div>
+          {topCard ? (
+            <div className="mt-0.5 flex items-baseline justify-between gap-1.5 min-w-0">
+              <span className="font-semibold text-sm text-light-on-surface dark:text-white truncate">
+                {topCard.position > 0 ? `#${topCard.position} ` : ""}
+                {topCard.linkTitle}
+              </span>
+              <span className="font-headline text-base font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums shrink-0">
+                {topCard.viewToCopyRatePct !== null
+                  ? fmtPct(topCard.viewToCopyRatePct)
+                  : "--"}
+              </span>
+            </div>
+          ) : (
+            <div className="font-headline text-xl font-bold text-light-on-surface-variant dark:text-[#9EB5AA] mt-0.5">
+              --
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2-Column Visual Analysis: Position Reach & Effectiveness vs Card View-to-Copy */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Left: Position Effectiveness & Scroll Reach */}
+        <div className="p-3.5 rounded-xl bg-light-surface-container/50 dark:bg-white/[0.03] border border-light-outline-variant/30 dark:border-white/[0.07] flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <ArrowDownToLine className="w-3.5 h-3.5 text-[#0891B2] dark:text-[#22D3EE]" />
+              <h3 className="text-label-sm font-semibold text-light-on-surface dark:text-white">
+                Hiệu quả vị trí &amp; Tỷ lệ khách cuộn tới
+              </h3>
+            </div>
+            <span className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+              Reach · View→Copy · View→Click
+            </span>
+          </div>
+
+          {positionStats.length === 0 ? (
+            <p className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA] py-4 text-center">
+              Chưa có dữ liệu phân bổ vị trí thẻ.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {positionStats.slice(0, 8).map((pos) => (
+                <div
+                  key={pos.position}
+                  className="flex flex-col gap-1 py-1 border-b border-light-outline-variant/20 dark:border-white/[0.05] last:border-0"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center justify-center w-6 h-5 rounded-md bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7] font-bold text-[11px] shrink-0">
+                        #{pos.position}
+                      </span>
+                      <span className="text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                        {fmtNum(pos.impressions)} views · {fmtNum(pos.copyCount)} copy
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className="text-[11px] font-semibold text-[#0891B2] dark:text-[#22D3EE]"
+                        title="Tỷ lệ khách truy cập shop đã cuộn đến vị trí này"
+                      >
+                        {pos.scrollReachPct !== null
+                          ? `${fmtPct(pos.scrollReachPct)} cuộn`
+                          : "--"}
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-[11px]">
+                        {pos.viewToCopyRatePct !== null
+                          ? fmtPct(pos.viewToCopyRatePct)
+                          : "--"}
+                      </span>
+                      {pos.viewToClickRatePct !== null && pos.clickCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#A78BFA] font-semibold text-[11px]">
+                          {fmtPct(pos.viewToClickRatePct)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  {/* Scroll reach progress bar */}
+                  <div className="h-1.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#06B6D4] transition-all"
+                      style={{
+                        width: `${Math.max(pos.scrollReachPct ? 4 : 0, pos.scrollReachPct ?? 0)}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right: View-to-Copy Comparison Bars by Store Card */}
+        <div className="p-3.5 rounded-xl bg-light-surface-container/50 dark:bg-white/[0.03] border border-light-outline-variant/30 dark:border-white/[0.07] flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-[#10B981]" />
+              <h3 className="text-label-sm font-semibold text-light-on-surface dark:text-white">
+                So sánh View-to-Copy Rate theo thẻ cửa hàng
+              </h3>
+            </div>
+            <span className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+              Top {rankedByViewToCopy.length}
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            {rankedByViewToCopy.map((link, idx) => {
+              const rate = link.viewToCopyRatePct ?? 0;
+              const barWidth = Math.max(
+                rate > 0 ? 6 : 0,
+                Math.round((rate / maxCardRate) * 100),
+              );
+              const isOutperformer = idx === 0 || (avgRate > 0 && rate >= avgRate);
+              return (
+                <div
+                  key={`${link.shopDomain}-${link.linkTitle}-${link.linkUrl}`}
+                  className="flex flex-col gap-1"
+                >
+                  <div className="flex items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {link.position > 0 && (
+                        <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] shrink-0">
+                          #{link.position}
+                        </span>
+                      )}
+                      <span className="font-semibold text-light-on-surface dark:text-white truncate">
+                        {link.linkTitle}
+                      </span>
+                      <span className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA] shrink-0">
+                        ({fmtNum(link.copyCount)} / {fmtNum(link.impressions)})
+                      </span>
+                    </div>
+                    <span
+                      className={`font-bold shrink-0 ${
+                        isOutperformer
+                          ? "text-[#16A34A] dark:text-[#34D399]"
+                          : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                      }`}
+                    >
+                      {fmtPct(rate)}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        isOutperformer
+                          ? "bg-gradient-to-r from-[#059669] to-[#34D399]"
+                          : "bg-[#64748B]/70 dark:bg-[#94A3B8]/55"
+                      }`}
+                      style={{ width: `${barWidth}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {comparisonInsight && (
+            <p className="mt-1 pt-2 border-t border-light-outline-variant/25 dark:border-white/[0.08] text-xs text-[#047857] dark:text-[#6EE7B7]">
+              {comparisonInsight}
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

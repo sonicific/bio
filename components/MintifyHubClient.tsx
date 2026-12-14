@@ -10,6 +10,7 @@ import {
   trackLinkClicked,
   trackLinkCopied,
   trackLinkCopyFailed,
+  trackLinkImpression,
   trackShopEngaged,
   trackShopEvent,
   trackShopSessionSummary,
@@ -33,6 +34,8 @@ const QrCodeModal = dynamic(
 );
 
 const EXPLORE_HEADING_CHARS = Array.from("Explore Our Stores");
+const IMPRESSION_VISIBILITY_THRESHOLD = 0.5;
+const IMPRESSION_MIN_DWELL_MS = 600;
 
 let lastTrackedShopVisit: { key: string; at: number } | null = null;
 
@@ -150,9 +153,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const visitStartRef = useRef<number>(0);
   const copiesInVisitRef = useRef(0);
   const clicksInVisitRef = useRef(0);
+  const impressionsInVisitRef = useRef(0);
   const engagedRef = useRef(false);
   const maxScrollDepthRef = useRef(0);
   const summarySentRef = useRef(false);
+  const cardNodesRef = useRef<Map<string, HTMLLIElement>>(new Map());
 
   const getElapsedMs = () =>
     visitStartRef.current > 0
@@ -177,6 +182,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     visitStartRef.current = Date.now();
     copiesInVisitRef.current = 0;
     clicksInVisitRef.current = 0;
+    impressionsInVisitRef.current = 0;
     engagedRef.current = false;
     maxScrollDepthRef.current = 0;
     summarySentRef.current = false;
@@ -231,6 +237,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         timeSpentSeconds,
         linksCopiedCount: copiesInVisitRef.current,
         linksClickedCount: clicksInVisitRef.current,
+        cardsImpressedCount: impressionsInVisitRef.current,
         didCopyLink: copiesInVisitRef.current > 0,
         didClickLink: clicksInVisitRef.current > 0,
         didInteract:
@@ -259,6 +266,126 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shopCtx]);
+
+  // Track real viewport impressions per store card via a single shared IntersectionObserver
+  // (requires >= 50% card visibility for at least 600ms, deduplicated once per card per visit).
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    if (channels.length === 0) return;
+
+    const channelMap = new Map<string, { channel: ChannelLinkItem; position: number }>();
+    channels.forEach((channel, idx) => {
+      channelMap.set(channel.id, { channel, position: idx + 1 });
+    });
+
+    const impressedIds = new Set<string>();
+    const currentlyVisible = new Map<string, number>();
+    const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+    const clearPendingTimer = (channelId: string) => {
+      const timer = pendingTimers.get(channelId);
+      if (timer) {
+        clearTimeout(timer);
+        pendingTimers.delete(channelId);
+      }
+    };
+
+    const scheduleImpression = (channelId: string) => {
+      if (
+        impressedIds.has(channelId) ||
+        pendingTimers.has(channelId) ||
+        document.visibilityState !== "visible"
+      ) {
+        return;
+      }
+      const meta = channelMap.get(channelId);
+      if (!meta) return;
+
+      const timer = setTimeout(() => {
+        pendingTimers.delete(channelId);
+        if (
+          impressedIds.has(channelId) ||
+          document.visibilityState !== "visible" ||
+          !currentlyVisible.has(channelId)
+        ) {
+          return;
+        }
+        impressedIds.add(channelId);
+        impressionsInVisitRef.current += 1;
+        const visibleRatio =
+          currentlyVisible.get(channelId) ?? IMPRESSION_VISIBILITY_THRESHOLD;
+        trackLinkImpression(shopCtx, meta.channel, meta.position, {
+          visibleRatio,
+          dwellMs: IMPRESSION_MIN_DWELL_MS,
+          timeSinceVisitMs: getElapsedMs(),
+          impressionsInVisit: impressionsInVisitRef.current,
+        });
+
+        const node = cardNodesRef.current.get(channelId);
+        if (node) {
+          observer.unobserve(node);
+        }
+      }, IMPRESSION_MIN_DWELL_MS);
+
+      pendingTimers.set(channelId, timer);
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const channelId = entry.target.getAttribute("data-channel-id");
+          if (!channelId || impressedIds.has(channelId)) continue;
+
+          const isSufficientlyVisible =
+            entry.isIntersecting &&
+            entry.intersectionRatio >= IMPRESSION_VISIBILITY_THRESHOLD;
+
+          if (isSufficientlyVisible) {
+            currentlyVisible.set(channelId, entry.intersectionRatio);
+            scheduleImpression(channelId);
+          } else {
+            currentlyVisible.delete(channelId);
+            clearPendingTimer(channelId);
+          }
+        }
+      },
+      { threshold: [0, IMPRESSION_VISIBILITY_THRESHOLD] },
+    );
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== "visible") {
+        for (const timer of pendingTimers.values()) {
+          clearTimeout(timer);
+        }
+        pendingTimers.clear();
+      } else {
+        for (const channelId of currentlyVisible.keys()) {
+          scheduleImpression(channelId);
+        }
+      }
+    };
+
+    for (const channel of channels) {
+      const node = cardNodesRef.current.get(channel.id);
+      if (node) {
+        observer.observe(node);
+      }
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      for (const timer of pendingTimers.values()) {
+        clearTimeout(timer);
+      }
+      pendingTimers.clear();
+      currentlyVisible.clear();
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [shopCtx, channels]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -547,7 +674,17 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                 );
 
                 return (
-                  <li key={channel.id}>
+                  <li
+                    key={channel.id}
+                    data-channel-id={channel.id}
+                    ref={(el) => {
+                      if (el) {
+                        cardNodesRef.current.set(channel.id, el);
+                      } else {
+                        cardNodesRef.current.delete(channel.id);
+                      }
+                    }}
+                  >
                     <article className="relative liquid-glass-card group w-full p-3.5 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation">
                       {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
                       <div className="flex items-start gap-3">

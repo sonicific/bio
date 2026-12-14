@@ -34,6 +34,10 @@ export interface AnalyticsOverview {
   totalLinkClicks: number;
   uniqueLinkClickers: number;
   uniqueAnyLinkActors: number;
+  totalLinkImpressions: number;
+  uniqueImpressionViewers: number;
+  viewToCopyRatePct: number | null;
+  viewToClickRatePct: number | null;
   copyLinkVisitorRate: number;
   clickLinkVisitorRate: number;
   anyLinkActionRate: number;
@@ -131,13 +135,30 @@ export interface LinkStatRow {
   linkUrl: string;
   category: string;
   position: number;
+  impressions: number;
+  uniqueImpressions: number;
   copyCount: number;
   uniqueCopiers: number;
   clickCount: number;
   uniqueClickers: number;
   totalActions: number;
   copyRateOfShopVisitorsPct: number;
+  viewToCopyRatePct: number | null;
+  viewToClickRatePct: number | null;
+  scrollReachPct: number | null;
   avgTimeToCopySec: number;
+}
+
+export interface PositionStatRow {
+  position: number;
+  linkCount: number;
+  impressions: number;
+  uniqueImpressions: number;
+  copyCount: number;
+  clickCount: number;
+  viewToCopyRatePct: number | null;
+  viewToClickRatePct: number | null;
+  scrollReachPct: number | null;
 }
 
 export interface BrowserStatRow {
@@ -319,6 +340,7 @@ export interface AnalyticsDashboardResponse {
   hourlyPattern: HourlyTrafficPoint[];
   shops: ShopStatRow[];
   links: LinkStatRow[];
+  positionStats: PositionStatRow[];
   channels: ChannelStatRow[];
   pagePaths: PagePathStatRow[];
   browsers: BrowserStatRow[];
@@ -766,6 +788,10 @@ function emptyOverview(): AnalyticsOverview {
     totalLinkClicks: 0,
     uniqueLinkClickers: 0,
     uniqueAnyLinkActors: 0,
+    totalLinkImpressions: 0,
+    uniqueImpressionViewers: 0,
+    viewToCopyRatePct: null,
+    viewToClickRatePct: null,
     copyLinkVisitorRate: 0,
     clickLinkVisitorRate: 0,
     anyLinkActionRate: 0,
@@ -815,6 +841,8 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
   const engagedDwellCount = toNum(row[20]);
   const engagedScrollCount = toNum(row[21]);
   const avgTimeSpentSec = toNum(row[16]);
+  const totalLinkImpressions = toNum(row[32]);
+  const uniqueImpressionViewers = toNum(row[33]);
 
   return {
     totalWebPageviews,
@@ -845,6 +873,16 @@ function parseOverviewRow(row: unknown[]): AnalyticsOverview {
     totalLinkClicks,
     uniqueLinkClickers,
     uniqueAnyLinkActors,
+    totalLinkImpressions,
+    uniqueImpressionViewers,
+    viewToCopyRatePct:
+      totalLinkImpressions > 0
+        ? Math.min(100, calcRate(totalLinkCopies, totalLinkImpressions))
+        : null,
+    viewToClickRatePct:
+      totalLinkImpressions > 0
+        ? Math.min(100, calcRate(totalLinkClicks, totalLinkImpressions))
+        : null,
     copyLinkVisitorRate: calcRate(uniqueLinkCopiers, effectiveUniqueVisitors),
     clickLinkVisitorRate: calcRate(uniqueLinkClickers, effectiveUniqueVisitors),
     anyLinkActionRate: calcRate(uniqueAnyLinkActors, effectiveUniqueVisitors),
@@ -985,6 +1023,7 @@ export async function fetchAnalyticsDashboard({
       hourlyPattern: [],
       shops: [],
       links: [],
+      positionStats: [],
       channels: [],
       pagePaths: [],
       browsers: [],
@@ -1091,7 +1130,9 @@ export async function fetchAnalyticsDashboard({
       countIf(event = '$rageclick') AS total_rage_clicks,
       uniqExactIf(distinct_id, event = 'shop_viewed' AND toString(properties.theme) = 'light') AS theme_light_visitors,
       uniqExactIf(distinct_id, event = 'shop_viewed' AND toString(properties.theme) = 'dark') AS theme_dark_visitors,
-      countIf(event = 'theme_toggled') AS theme_toggle_count
+      countIf(event = 'theme_toggled') AS theme_toggle_count,
+      countIf(event = 'store_impression') AS total_link_impressions,
+      uniqExactIf(distinct_id, event = 'store_impression') AS unique_impression_viewers
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
@@ -1102,6 +1143,7 @@ export async function fetchAnalyticsDashboard({
         '$pageview',
         'shop_viewed',
         'shop_engaged',
+        'store_impression',
         'store_channel_link_copied',
         'store_channel_link_copy_failed',
         'store_channel_clicked',
@@ -1185,16 +1227,18 @@ export async function fetchAnalyticsDashboard({
       uniqExactIf(distinct_id, event = 'store_channel_link_copied') AS unique_copiers,
       countIf(event = 'store_channel_clicked') AS click_count,
       uniqExactIf(distinct_id, event = 'store_channel_clicked') AS unique_clickers,
-      round(avgIf(toFloat64OrNull(toString(properties.time_to_action_ms)), event = 'store_channel_link_copied'), 0) AS avg_time_to_copy_ms
+      round(avgIf(toFloat64OrNull(toString(properties.time_to_action_ms)), event = 'store_channel_link_copied'), 0) AS avg_time_to_copy_ms,
+      countIf(event = 'store_impression') AS impressions,
+      uniqExactIf(distinct_id, event = 'store_impression') AS unique_impressions
     FROM events
     WHERE timestamp >= parseDateTimeBestEffort({start})
       AND timestamp < parseDateTimeBestEffort({end})
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
-      AND event IN ('store_channel_link_copied', 'store_channel_clicked')
+      AND event IN ('store_channel_link_copied', 'store_channel_clicked', 'store_impression')
     GROUP BY shop_domain, link_title, link_domain, link_url
-    ORDER BY copy_count DESC, click_count DESC
+    ORDER BY copy_count DESC, click_count DESC, impressions DESC
     LIMIT 200
   `;
 
@@ -1864,6 +1908,8 @@ export async function fetchAnalyticsDashboard({
     const uniqueCopiers = toNum(row[7]);
     const clickCount = toNum(row[8]);
     const uniqueClickers = toNum(row[9]);
+    const impressions = toNum(row[11]);
+    const uniqueImpressions = toNum(row[12]);
     const denom =
       shopVisitorsMap.get(shopDomain) || overview.effectiveUniqueVisitors || 0;
 
@@ -1874,15 +1920,89 @@ export async function fetchAnalyticsDashboard({
       linkUrl: toStr(row[3]),
       category: toStr(row[4], "website"),
       position: toNum(row[5]),
+      impressions,
+      uniqueImpressions,
       copyCount,
       uniqueCopiers,
       clickCount,
       uniqueClickers,
       totalActions: copyCount + clickCount,
       copyRateOfShopVisitorsPct: calcRate(uniqueCopiers, denom),
+      viewToCopyRatePct:
+        impressions > 0
+          ? Math.min(100, calcRate(copyCount, impressions))
+          : null,
+      viewToClickRatePct:
+        impressions > 0
+          ? Math.min(100, calcRate(clickCount, impressions))
+          : null,
+      scrollReachPct:
+        uniqueImpressions > 0 && denom > 0
+          ? Math.min(100, calcRate(uniqueImpressions, denom))
+          : null,
       avgTimeToCopySec: Math.round((toNum(row[10]) / 1000) * 10) / 10,
     };
   });
+
+  // Aggregate position effectiveness (#1, #2, #3...) directly from link rows (zero extra HogQL queries)
+  const positionAgg = new Map<
+    number,
+    {
+      linkCount: number;
+      impressions: number;
+      uniqueImpressions: number;
+      copyCount: number;
+      clickCount: number;
+      reachDenom: number;
+    }
+  >();
+
+  for (const link of links) {
+    if (link.position <= 0) continue;
+    const prev = positionAgg.get(link.position) || {
+      linkCount: 0,
+      impressions: 0,
+      uniqueImpressions: 0,
+      copyCount: 0,
+      clickCount: 0,
+      reachDenom: 0,
+    };
+    prev.linkCount += 1;
+    prev.impressions += link.impressions;
+    prev.uniqueImpressions += link.uniqueImpressions;
+    prev.copyCount += link.copyCount;
+    prev.clickCount += link.clickCount;
+    if (link.uniqueImpressions > 0) {
+      prev.reachDenom +=
+        shopVisitorsMap.get(link.shopDomain) ||
+        overview.effectiveUniqueVisitors ||
+        0;
+    }
+    positionAgg.set(link.position, prev);
+  }
+
+  const positionStats: PositionStatRow[] = Array.from(positionAgg.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([position, v]) => ({
+      position,
+      linkCount: v.linkCount,
+      impressions: v.impressions,
+      uniqueImpressions: v.uniqueImpressions,
+      copyCount: v.copyCount,
+      clickCount: v.clickCount,
+      viewToCopyRatePct:
+        v.impressions > 0
+          ? Math.min(100, calcRate(v.copyCount, v.impressions))
+          : null,
+      viewToClickRatePct:
+        v.impressions > 0
+          ? Math.min(100, calcRate(v.clickCount, v.impressions))
+          : null,
+      scrollReachPct:
+        v.uniqueImpressions > 0 && v.reachDenom > 0
+          ? Math.min(100, calcRate(v.uniqueImpressions, v.reachDenom))
+          : null,
+    }));
 
   const browsers: BrowserStatRow[] = browserRows.map((row) => {
     const visits = toNum(row[1]);
@@ -2236,6 +2356,7 @@ export async function fetchAnalyticsDashboard({
     hourlyPattern,
     shops,
     links,
+    positionStats,
     channels,
     pagePaths,
     browsers,

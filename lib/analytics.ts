@@ -63,6 +63,7 @@ export const ANALYTICS_EVENTS = {
   SHOP_VIEWED: "shop_viewed",
   SHOP_ENGAGED: "shop_engaged",
   SHOP_SESSION_SUMMARY: "shop_session_summary",
+  STORE_IMPRESSION: "store_impression",
   LINK_COPIED: "store_channel_link_copied",
   LINK_COPY_FAILED: "store_channel_link_copy_failed",
   LINK_CLICKED: "store_channel_clicked",
@@ -332,6 +333,7 @@ export function trackShopSessionSummary(
     timeSpentSeconds: number;
     linksCopiedCount: number;
     linksClickedCount: number;
+    cardsImpressedCount?: number;
     didCopyLink: boolean;
     didClickLink: boolean;
     didInteract: boolean;
@@ -347,6 +349,7 @@ export function trackShopSessionSummary(
       time_spent_seconds: summary.timeSpentSeconds,
       links_copied_count: summary.linksCopiedCount,
       links_clicked_count: summary.linksClickedCount,
+      cards_impressed_count: summary.cardsImpressedCount ?? 0,
       did_copy_link: summary.didCopyLink,
       did_click_link: summary.didClickLink,
       did_interact: summary.didInteract,
@@ -354,6 +357,30 @@ export function trackShopSessionSummary(
     },
     { sendInstantly: true },
   );
+}
+
+export function trackLinkImpression(
+  shopCtx: ShopAnalyticsContext,
+  channel: ChannelLinkItem,
+  position: number,
+  meta: {
+    visibleRatio: number;
+    dwellMs: number;
+    timeSinceVisitMs: number;
+    impressionsInVisit: number;
+  },
+) {
+  const env = getVisitorEnvironment();
+  const linkCtx = buildLinkContext(shopCtx, channel, position);
+  captureSafe(ANALYTICS_EVENTS.STORE_IMPRESSION, {
+    ...shopCtx,
+    ...linkCtx,
+    ...env,
+    visible_ratio: Math.round(Math.max(0, Math.min(1, meta.visibleRatio)) * 100) / 100,
+    dwell_ms: Math.max(0, Math.round(meta.dwellMs)),
+    time_since_visit_ms: Math.max(0, Math.round(meta.timeSinceVisitMs)),
+    impressions_in_visit: meta.impressionsInVisit,
+  });
 }
 
 // Short anti-spam throttle window (ms) to prevent accidental double-tap inflation per link

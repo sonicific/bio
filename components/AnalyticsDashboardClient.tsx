@@ -5,6 +5,7 @@ import {
   ConversionFunnelChart,
   GlassDateRangeDropdown,
   GlassShopDropdown,
+  LinkImpressionPanel,
   PeakHoursChart,
   RetentionCohortPanel,
   ShopEfficiencyBadge,
@@ -127,6 +128,12 @@ const EVENT_BADGES: Record<
       "bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 text-[#0891B2] dark:text-[#22D3EE]",
     category: "engaged",
   },
+  store_impression: {
+    label: "Hiển thị thẻ",
+    badgeClass:
+      "bg-[#64748B]/12 dark:bg-[#94A3B8]/20 text-[#475569] dark:text-[#CBD5E1]",
+    category: "views",
+  },
   store_channel_link_copied: {
     label: "Copy Link",
     badgeClass:
@@ -212,9 +219,13 @@ type ShopSortKey =
   | "linkClicks"
   | "copyRatePct";
 type LinkSortKey =
+  | "impressions"
   | "copyCount"
   | "uniqueCopiers"
   | "clickCount"
+  | "viewToCopyRatePct"
+  | "viewToClickRatePct"
+  | "scrollReachPct"
   | "copyRateOfShopVisitorsPct"
   | "position";
 
@@ -340,6 +351,9 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   lines.push(`Unique Copiers,${data.overview.uniqueLinkCopiers}`);
   lines.push(`Conversion Rate (%),${data.overview.copyLinkVisitorRate}`);
   lines.push(`Direct Link Clicks,${data.overview.totalLinkClicks}`);
+  lines.push(`Total Link Impressions,${data.overview.totalLinkImpressions}`);
+  lines.push(`View-to-Copy Rate (%),${data.overview.viewToCopyRatePct ?? ""}`);
+  lines.push(`View-to-Click Rate (%),${data.overview.viewToClickRatePct ?? ""}`);
   lines.push(`Exceptions,${data.overview.totalExceptions}`);
   lines.push(`Dead Clicks,${data.overview.totalDeadClicks}`);
   lines.push(`LCP p75 (ms),${data.webVitals.lcp.p75 ?? ""}`);
@@ -393,7 +407,7 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   }
   lines.push("");
   lines.push(
-    "CHI TIET TUNG LINK,Shop,Link Domain,URL,Category,Vi tri,Copy Links,Unique Copiers,Click Links,Ty le Copy (%),Avg Time to Copy (s)",
+    "CHI TIET TUNG LINK,Shop,Link Domain,URL,Category,Vi tri,Impressions,Unique Impressions,Scroll Reach (%),Copy Links,Unique Copiers,Click Links,View-to-Copy (%),View-to-Click (%),Ty le Copy / Khach (%),Avg Time to Copy (s)",
   );
   for (const l of data.links) {
     lines.push(
@@ -404,9 +418,14 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
         l.linkUrl,
         l.category,
         l.position,
+        l.impressions,
+        l.uniqueImpressions,
+        l.scrollReachPct ?? "",
         l.copyCount,
         l.uniqueCopiers,
         l.clickCount,
+        l.viewToCopyRatePct ?? "",
+        l.viewToClickRatePct ?? "",
         l.copyRateOfShopVisitorsPct,
         l.avgTimeToCopySec,
       ]
@@ -665,10 +684,16 @@ export function AnalyticsDashboardClient() {
       : [...allLinks];
 
     const mult = linkSortDir === "desc" ? -1 : 1;
-    matched.sort(
-      (a: LinkStatRow, b: LinkStatRow) =>
-        (a[linkSortKey] - b[linkSortKey]) * mult,
-    );
+    matched.sort((a: LinkStatRow, b: LinkStatRow) => {
+      const valA = a[linkSortKey];
+      const valB = b[linkSortKey];
+      if (valA === null && valB === null) return b.copyCount - a.copyCount;
+      if (valA === null) return 1;
+      if (valB === null) return -1;
+      const diff = (valA - valB) * mult;
+      if (diff !== 0) return diff;
+      return b.copyCount - a.copyCount;
+    });
     return matched;
   }, [data, linkSearch, linkSortKey, linkSortDir]);
 
@@ -971,14 +996,14 @@ export function AnalyticsDashboardClient() {
             </div>
           </div>
 
-          {/* Divider + Single-Row Segmented Tabs + Time Select & Shop Select */}
+          {/* Divider + Segmented Tabs + Time Select & Shop Select */}
           {!requiresAuth && (
-            <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap xl:flex-nowrap items-center justify-between gap-2.5">
+            <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
               {/* Segmented Pill Tab Control (exact h-10 matching select buttons) */}
               <div
                 role="tablist"
                 aria-label="Mục thống kê"
-                className="inline-flex items-center gap-1 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] overflow-x-auto max-w-full"
+                className="inline-flex items-center gap-0.5 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full"
               >
                 {tabs.map((tab) => {
                   const isActive = activeTab === tab.id;
@@ -989,7 +1014,7 @@ export function AnalyticsDashboardClient() {
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
+                      className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
                         isActive
                           ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
                           : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
@@ -1813,6 +1838,32 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                   )}
                 </section>
 
+                {/* Link Impression Analytics (View-to-Copy, View-to-Click, Position Effectiveness & Scroll Reach) */}
+                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                        <Eye className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                          Link Impression Analytics (Hiển thị &amp; Hiệu quả vị trí)
+                        </h2>
+                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                          Đo lượt thẻ cửa hàng thực sự xuất hiện trong viewport (≥50% trong 600ms) để tính View-to-Copy, View-to-Click và tỷ lệ khách cuộn tới từng vị trí
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <LinkImpressionPanel
+                    links={data?.links ?? []}
+                    positionStats={data?.positionStats ?? []}
+                    totalImpressions={data?.overview.totalLinkImpressions ?? 0}
+                    viewToCopyRatePct={data?.overview.viewToCopyRatePct ?? null}
+                    viewToClickRatePct={data?.overview.viewToClickRatePct ?? null}
+                  />
+                </section>
+
                 {/* Per-Link Performance Table */}
                 <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1848,7 +1899,7 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                             <button
                               type="button"
                               onClick={() => toggleLinkSort("position")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
                             >
                               Link trong Shop
                               <SortIcon
@@ -1861,8 +1912,21 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           <th className="py-2.5 px-3 text-right">
                             <button
                               type="button"
+                              onClick={() => toggleLinkSort("impressions")}
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                            >
+                              Impressions
+                              <SortIcon
+                                active={linkSortKey === "impressions"}
+                                dir={linkSortDir}
+                              />
+                            </button>
+                          </th>
+                          <th className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
                               onClick={() => toggleLinkSort("copyCount")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
                             >
                               Copy Links
                               <SortIcon
@@ -1874,12 +1938,12 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           <th className="py-2.5 px-3 text-right">
                             <button
                               type="button"
-                              onClick={() => toggleLinkSort("uniqueCopiers")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                              onClick={() => toggleLinkSort("clickCount")}
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
                             >
-                              Unique Copiers
+                              Click Link
                               <SortIcon
-                                active={linkSortKey === "uniqueCopiers"}
+                                active={linkSortKey === "clickCount"}
                                 dir={linkSortDir}
                               />
                             </button>
@@ -1887,12 +1951,29 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                           <th className="py-2.5 px-3 text-right">
                             <button
                               type="button"
-                              onClick={() => toggleLinkSort("clickCount")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                              onClick={() =>
+                                toggleLinkSort("viewToCopyRatePct")
+                              }
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
                             >
-                              Click Link
+                              View → Copy
                               <SortIcon
-                                active={linkSortKey === "clickCount"}
+                                active={linkSortKey === "viewToCopyRatePct"}
+                                dir={linkSortDir}
+                              />
+                            </button>
+                          </th>
+                          <th className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleLinkSort("viewToClickRatePct")
+                              }
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                            >
+                              View → Click
+                              <SortIcon
+                                active={linkSortKey === "viewToClickRatePct"}
                                 dir={linkSortDir}
                               />
                             </button>
@@ -1903,9 +1984,9 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                               onClick={() =>
                                 toggleLinkSort("copyRateOfShopVisitorsPct")
                               }
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
                             >
-                              Tỷ lệ Copy / Khách
+                              Copy / Khách
                               <SortIcon
                                 active={
                                   linkSortKey === "copyRateOfShopVisitorsPct"
@@ -1920,10 +2001,10 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                         {pagedLinks.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={6}
+                              colSpan={8}
                               className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
                             >
-                              Chưa có lượt nhấn Copy Link hoặc Click Link nào.
+                              Chưa có dữ liệu hiển thị, Copy Link hoặc Click Link nào.
                             </td>
                           </tr>
                         ) : (
@@ -1969,17 +2050,61 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                                 <td className="py-2.5 px-3 font-mono text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
                                   {link.shopDomain}
                                 </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-bold text-[#EA580C] dark:text-[#FB923C]">
-                                  {fmtNum(link.copyCount)}
+                                <td className="py-2.5 px-3 text-right tabular-nums">
+                                  {link.impressions > 0 ? (
+                                    <div>
+                                      <div className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                        {fmtNum(link.impressions)}
+                                      </div>
+                                      {link.scrollReachPct !== null && (
+                                        <div className="text-[10px] text-[#0891B2] dark:text-[#22D3EE]">
+                                          {fmtPct(link.scrollReachPct)} cuộn tới
+                                        </div>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                      --
+                                    </span>
+                                  )}
                                 </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#0284C7] dark:text-[#38BDF8]">
-                                  {fmtNum(link.uniqueCopiers)}
+                                <td className="py-2.5 px-3 text-right tabular-nums">
+                                  <div className="font-bold text-[#EA580C] dark:text-[#FB923C]">
+                                    {fmtNum(link.copyCount)}
+                                  </div>
+                                  {link.uniqueCopiers > 0 && (
+                                    <div className="text-[10px] text-[#0284C7] dark:text-[#38BDF8]">
+                                      {fmtNum(link.uniqueCopiers)} khách
+                                    </div>
+                                  )}
                                 </td>
                                 <td className="py-2.5 px-3 text-right tabular-nums font-medium text-[#7C3AED] dark:text-[#A78BFA]">
                                   {fmtNum(link.clickCount)}
                                 </td>
+                                <td className="py-2.5 px-3 text-right tabular-nums">
+                                  {link.viewToCopyRatePct !== null ? (
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
+                                      {fmtPct(link.viewToCopyRatePct)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                      --
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 px-3 text-right tabular-nums">
+                                  {link.viewToClickRatePct !== null ? (
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#A78BFA] font-semibold text-xs">
+                                      {fmtPct(link.viewToClickRatePct)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                      --
+                                    </span>
+                                  )}
+                                </td>
                                 <td className="py-2.5 pl-3 text-right tabular-nums">
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#D5E6DE] font-semibold text-xs">
                                     {fmtPct(link.copyRateOfShopVisitorsPct)}
                                   </span>
                                 </td>
