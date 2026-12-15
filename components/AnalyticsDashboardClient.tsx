@@ -4,6 +4,7 @@ import {
   ConversionDonutChart,
   ConversionFunnelChart,
   GlassDateRangeDropdown,
+  GlassLinkDropdown,
   GlassShopDropdown,
   LinkImpressionPanel,
   PeakHoursChart,
@@ -535,10 +536,11 @@ export function AnalyticsDashboardClient({
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("all");
 
   const [granularity, setGranularity] = useState<AnalyticsGranularity>("day");
-  const [preset, setPreset] = useState<AnalyticsDatePreset>("30d");
+  const [preset, setPreset] = useState<AnalyticsDatePreset>("this_month");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [selectedShop, setSelectedShop] = useState<string>("all");
+  const [selectedLink, setSelectedLink] = useState<string>("all");
   const [excludeDev, setExcludeDev] = useState<boolean>(true);
 
   const [linkSearch, setLinkSearch] = useState("");
@@ -611,6 +613,9 @@ export function AnalyticsDashboardClient({
       }
       if (selectedShop && selectedShop !== "all") {
         params.set("shop", selectedShop);
+      }
+      if (selectedLink && selectedLink !== "all") {
+        params.set("link", selectedLink);
       }
       params.set("excludeDev", excludeDev ? "1" : "0");
       if (forceFresh) {
@@ -702,6 +707,7 @@ export function AnalyticsDashboardClient({
     customFrom,
     customTo,
     selectedShop,
+    selectedLink,
     excludeDev,
     refreshTick,
     forceFresh,
@@ -1402,8 +1408,8 @@ export function AnalyticsDashboardClient({
               })}
             </div>
 
-            {/* Right Selectors: Time Range Select + Shop Select */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Right Selectors: Time Range Select + Shop Select + Link Select */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <GlassDateRangeDropdown
                 preset={preset}
                 fromDate={customFrom || data?.dateRange.startDate || ""}
@@ -1427,6 +1433,18 @@ export function AnalyticsDashboardClient({
                   setShopPage(1);
                   setLinkPage(1);
                   setSelectedShop(next);
+                  setSelectedLink("all");
+                }}
+              />
+
+              <GlassLinkDropdown
+                links={data?.availableLinks ?? []}
+                selectedLink={selectedLink}
+                onChange={(next) => {
+                  setLoading(true);
+                  setForceFresh(false);
+                  setLinkPage(1);
+                  setSelectedLink(next);
                 }}
               />
             </div>
@@ -1938,6 +1956,7 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       onClick={() => {
                         setLoading(true);
                         setSelectedShop("all");
+                        setSelectedLink("all");
                       }}
                       className="text-label-sm font-semibold text-[#10B981] hover:underline cursor-pointer"
                     >
@@ -2066,6 +2085,7 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                                 setLoading(true);
                                 setForceFresh(false);
                                 setLinkPage(1);
+                                setSelectedLink("all");
                                 setSelectedShop(
                                   isSelected ? "all" : shop.shopDomain,
                                 );
@@ -2191,7 +2211,7 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
               {/* Per-Link Performance Table */}
               <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" />
                     <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
                       Hiệu suất từng Link trong Shop
@@ -2199,6 +2219,20 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
                       {filteredLinks.length} link
                     </span>
+                    {selectedLink !== "all" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLoading(true);
+                          setForceFresh(false);
+                          setLinkPage(1);
+                          setSelectedLink("all");
+                        }}
+                        className="text-label-sm font-semibold text-[#10B981] hover:underline cursor-pointer"
+                      >
+                        Bỏ lọc · Xem tất cả link
+                      </button>
+                    )}
                   </div>
                   <div className="relative w-full sm:w-64">
                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-[#9EB5AA]" />

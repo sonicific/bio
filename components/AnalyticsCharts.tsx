@@ -3,6 +3,7 @@
 import {
   SHOP_EFFICIENCY_CONFIG,
   type AnalyticsDatePreset,
+  type AvailableLinkOption,
   type HourlyTrafficPoint,
   type LinkStatRow,
   type PositionStatRow,
@@ -24,6 +25,7 @@ import {
   Filter,
   Gauge,
   Globe,
+  Link2,
   Percent,
   Repeat,
   Search,
@@ -241,6 +243,220 @@ export function GlassShopDropdown({
 }
 
 // ============================================================================
+// 1b. Custom Liquid Glass Link Dropdown (dedicated selector for links)
+// ============================================================================
+export function GlassLinkDropdown({
+  links,
+  selectedLink,
+  onChange,
+}: {
+  links: AvailableLinkOption[];
+  selectedLink: string;
+  onChange: (nextLink: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const activeLink = useMemo(
+    () => links.find((l) => l.linkKey === selectedLink) || null,
+    [links, selectedLink],
+  );
+
+  const filteredLinks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return links;
+    return links.filter(
+      (l) =>
+        l.linkTitle.toLowerCase().includes(q) ||
+        l.linkDomain.toLowerCase().includes(q) ||
+        l.linkUrl.toLowerCase().includes(q) ||
+        l.shopDomain.toLowerCase().includes(q),
+    );
+  }, [links, query]);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[215px] ${
+          open
+            ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
+            : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
+        }`}
+      >
+        <Link2 className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0" />
+        <span className="truncate font-medium">
+          {activeLink ? activeLink.linkTitle : "Tất cả Link"}
+        </span>
+        {links.length > 0 && !activeLink && (
+          <span className="inline-flex items-center justify-center h-5 px-1.5 rounded-full text-[10px] leading-none font-semibold bg-[#EA580C]/12 dark:bg-[#F97316]/20 text-[#EA580C] dark:text-[#FB923C] shrink-0">
+            {links.length}
+          </span>
+        )}
+        <ChevronDown
+          className={`w-3.5 h-3.5 text-light-on-surface-variant dark:text-[#9EB5AA] shrink-0 transition-transform duration-200 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.98 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="liquid-glass-card absolute right-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white/95 dark:bg-[#101C18]/96 border border-light-outline-variant/60 dark:border-white/[0.14] p-2 z-50 shadow-xl"
+          >
+            {links.length > 4 && (
+              <div className="relative mb-1.5 px-1 pt-0.5">
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-[#9EB5AA]" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Tìm nhanh link, domain..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-light-surface-container/80 dark:bg-white/[0.06] border border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface dark:text-white placeholder:text-light-on-surface-variant/65 focus:outline-none focus:ring-2 focus:ring-[#10B981]/40"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant hover:text-light-on-surface dark:text-[#9EB5AA] cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            <div className="max-h-64 overflow-y-auto flex flex-col gap-0.5">
+              <button
+                type="button"
+                role="option"
+                aria-selected={selectedLink === "all"}
+                onClick={() => {
+                  onChange("all");
+                  setOpen(false);
+                }}
+                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                  selectedLink === "all"
+                    ? "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]"
+                    : "text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#EA580C]/14 dark:bg-[#F97316]/20 flex items-center justify-center text-[#EA580C] dark:text-[#FB923C] shrink-0">
+                    <Link2 className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-label-sm font-semibold truncate">
+                      Tất cả Link
+                    </div>
+                    <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Tổng hợp {links.length} link có tương tác
+                    </div>
+                  </div>
+                </div>
+                {selectedLink === "all" && (
+                  <Check className="w-4 h-4 shrink-0 text-[#10B981]" />
+                )}
+              </button>
+
+              {filteredLinks.length > 0 && (
+                <div className="my-1 border-t border-light-outline-variant/30 dark:border-white/[0.08]" />
+              )}
+
+              {filteredLinks.map((item) => {
+                const isSelected = selectedLink === item.linkKey;
+                return (
+                  <button
+                    key={item.linkKey}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onChange(item.linkKey);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]"
+                        : "text-light-on-surface dark:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.07]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-label-sm font-medium truncate">
+                        {item.linkTitle}
+                      </div>
+                      <div className="text-[11px] font-mono text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                        {item.linkDomain || item.linkUrl}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="px-1.5 py-0.5 rounded-md bg-light-surface-container dark:bg-white/[0.08] text-[10px] font-semibold tabular-nums text-light-on-surface-variant dark:text-[#B4C7BE]">
+                        {item.copyCount > 0
+                          ? `${fmtNum(item.copyCount)} copy`
+                          : item.clickCount > 0
+                            ? `${fmtNum(item.clickCount)} click`
+                            : `${fmtNum(item.impressions)} view`}
+                      </span>
+                      {isSelected && (
+                        <Check className="w-4 h-4 shrink-0 text-[#10B981]" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+
+              {links.length === 0 && (
+                <p className="py-4 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                  Chưa có dữ liệu link trong khoảng thời gian này.
+                </p>
+              )}
+
+              {links.length > 0 && filteredLinks.length === 0 && (
+                <p className="py-4 text-center text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                  Không tìm thấy link khớp &ldquo;{query}&rdquo;
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ============================================================================
 // 2. Custom Liquid Glass Date Range Select Dropdown (Presets + Custom GMT+7)
 // ============================================================================
 const DATE_PRESET_OPTIONS: Array<{
@@ -303,7 +519,7 @@ export function GlassDateRangeDropdown({
     }
     return (
       DATE_PRESET_OPTIONS.find((opt) => opt.value === preset)?.label ??
-      "30 ngày"
+      "Tháng này"
     );
   }, [preset, fromDate, toDate]);
 

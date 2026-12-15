@@ -312,6 +312,17 @@ export interface LiveEventRow {
   inAppBrowser: string;
 }
 
+export interface AvailableLinkOption {
+  linkKey: string;
+  linkTitle: string;
+  linkDomain: string;
+  linkUrl: string;
+  shopDomain: string;
+  copyCount: number;
+  clickCount: number;
+  impressions: number;
+}
+
 export interface AnalyticsDashboardResponse {
   configured: boolean;
   missingEnvVars?: string[];
@@ -328,7 +339,9 @@ export interface AnalyticsDashboardResponse {
   };
   excludeDev: boolean;
   selectedShop: string | null;
+  selectedLink: string | null;
   availableShops: Array<{ shopDomain: string; shopName: string }>;
+  availableLinks: AvailableLinkOption[];
   generatedAt: string;
   cached?: boolean;
   realtime: RealtimePulse;
@@ -940,8 +953,20 @@ const SHOP_TAB_EXPR = `coalesce(nullIf(toString(properties.shop_tab), ''), nullI
 const LINK_TITLE_EXPR = `coalesce(nullIf(toString(properties.link_title), ''), nullIf(toString(properties.channel_title), ''), 'Untitled Link')`;
 const LINK_DOMAIN_EXPR = `coalesce(nullIf(toString(properties.link_domain), ''), nullIf(toString(properties.channel_domain), ''), '')`;
 const LINK_URL_EXPR = `coalesce(nullIf(toString(properties.link_url), ''), nullIf(toString(properties.destination_url), ''), '')`;
+const LINK_MATCH_EXPR = `lower(coalesce(nullIf(toString(properties.link_url), ''), nullIf(toString(properties.destination_url), ''), nullIf(toString(properties.link_domain), ''), nullIf(toString(properties.channel_domain), ''), nullIf(toString(properties.link_title), ''), nullIf(toString(properties.channel_title), ''), ''))`;
+const LINK_SCOPED_EVENTS = `'store_impression', 'store_channel_link_copied', 'store_channel_link_copy_failed', 'store_channel_clicked'`;
 const LINK_CATEGORY_EXPR = `coalesce(nullIf(toString(properties.category), ''), 'website')`;
 const LINK_POS_EXPR = `coalesce(toInt64OrNull(toString(properties.link_position)), toInt64OrNull(toString(properties.position)), 0)`;
+
+function buildLinkMatchKey(link: {
+  linkUrl: string;
+  linkDomain: string;
+  linkTitle: string;
+}): string {
+  return (link.linkUrl || link.linkDomain || link.linkTitle || "")
+    .trim()
+    .toLowerCase();
+}
 
 const ADMIN_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString(properties.$pathname), ''), '/analytics') AND coalesce(toString(properties.$pathname), '') != '/' AND coalesce(toString(properties.path), '') != '/' AND coalesce(toString(properties.shop_id), '') != 'home-gateway'`;
 const SESSIONS_PATH_EXCLUDE_CLAUSE = `NOT startsWith(coalesce(toString($entry_pathname), ''), '/analytics') AND coalesce(nullIf(toString($entry_pathname), ''), '/') != '/'`;
@@ -954,6 +979,8 @@ export async function fetchAnalyticsDashboard({
   from,
   to,
   selectedShop,
+  selectedLink = null,
+  sheetTabs = null,
   excludeDev,
   forceFresh = false,
 }: {
@@ -962,6 +989,8 @@ export async function fetchAnalyticsDashboard({
   from?: string | null;
   to?: string | null;
   selectedShop: string | null;
+  selectedLink?: string | null;
+  sheetTabs?: Array<{ name: string; gid: string }> | null;
   excludeDev: boolean;
   forceFresh?: boolean;
 }): Promise<AnalyticsDashboardResponse> {
@@ -984,6 +1013,9 @@ export async function fetchAnalyticsDashboard({
         ? "day"
         : granularity;
 
+  const normalizedShop = selectedShop?.trim().toLowerCase() || null;
+  const normalizedLink = selectedLink?.trim().toLowerCase() || null;
+
   if (!cfg.configured) {
     return {
       configured: false,
@@ -1000,8 +1032,10 @@ export async function fetchAnalyticsDashboard({
         prevEndDate: win.prevEndDate,
       },
       excludeDev,
-      selectedShop,
+      selectedShop: normalizedShop,
+      selectedLink: normalizedLink,
       availableShops: [],
+      availableLinks: [],
       generatedAt: new Date().toISOString(),
       realtime: { active5m: 0, active30m: 0, active24h: 0 },
       overview: emptyOverview(),
@@ -1043,8 +1077,42 @@ export async function fetchAnalyticsDashboard({
     };
   }
 
-  const normalizedShop = selectedShop?.trim().toLowerCase() || null;
-  const shopWhere = normalizedShop ? `AND ${SHOP_DOMAIN_EXPR} = {shop}` : "";
+  // Use real tabs from Google Sheet (passed by server route) so phantom/bot paths never pollute the Shop filter or stats
+  const validSheetShopList =
+    sheetTabs && sheetTabs.length > 0
+      ? Array.from(
+          new Set(
+            sheetTabs
+              .map((t) => t.name.trim().toLowerCase())
+              .filter(Boolean),
+          ),
+        )
+      : [];
+
+  const validShopsValues: Record<string, unknown> = {};
+  const validShopPlaceholders = validSheetShopList
+    .slice(0, 200)
+    .map((domain, idx) => {
+      const key = `vs_${idx}`;
+      validShopsValues[key] = domain;
+      return `{${key}}`;
+    });
+
+  const validShopsOnlyWhere =
+    validShopPlaceholders.length > 0
+      ? `AND ${SHOP_DOMAIN_EXPR} IN (${validShopPlaceholders.join(", ")})`
+      : "";
+  const validShopsOrEmptyWhere =
+    validShopPlaceholders.length > 0
+      ? `AND (${SHOP_DOMAIN_EXPR} = '' OR ${SHOP_DOMAIN_EXPR} IN (${validShopPlaceholders.join(", ")}))`
+      : "";
+
+  const shopWhere = normalizedShop
+    ? `AND ${SHOP_DOMAIN_EXPR} = {shop}`
+    : validShopsOrEmptyWhere;
+  const linkWhere = normalizedLink
+    ? `AND (event NOT IN (${LINK_SCOPED_EVENTS}) OR ${LINK_MATCH_EXPR} = {link})`
+    : "";
   const envWhere = excludeDev ? `AND ${DEV_EXCLUDE_CLAUSE}` : "";
   const sessionsEnvWhere = excludeDev
     ? `AND ${SESSIONS_DEV_EXCLUDE_CLAUSE}`
@@ -1058,18 +1126,30 @@ export async function fetchAnalyticsDashboard({
   const currentValues: Record<string, unknown> = {
     start: startIso,
     end: endIso,
+    ...validShopsValues,
     ...(normalizedShop ? { shop: normalizedShop } : {}),
+    ...(normalizedLink ? { link: normalizedLink } : {}),
   };
 
   const prevValues: Record<string, unknown> = {
     start: prevStartIso,
     end: prevEndIso,
+    ...validShopsValues,
     ...(normalizedShop ? { shop: normalizedShop } : {}),
+    ...(normalizedLink ? { link: normalizedLink } : {}),
   };
 
   const allShopsValues: Record<string, unknown> = {
     start: startIso,
     end: endIso,
+    ...validShopsValues,
+    ...(normalizedLink ? { link: normalizedLink } : {}),
+  };
+
+  const realtimeValues: Record<string, unknown> = {
+    ...validShopsValues,
+    ...(normalizedShop ? { shop: normalizedShop } : {}),
+    ...(normalizedLink ? { link: normalizedLink } : {}),
   };
 
   const sessionShopWhere = normalizedShop
@@ -1135,6 +1215,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN (
         '$pageview',
         'shop_viewed',
@@ -1176,6 +1257,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('$pageview', 'shop_viewed', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY bucket
     ORDER BY bucket ASC
@@ -1205,6 +1287,8 @@ export async function fetchAnalyticsDashboard({
       AND timestamp < parseDateTimeBestEffort({end})
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
+      ${validShopsOnlyWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', '$pageview', 'shop_engaged', 'shop_session_summary', 'store_channel_link_copied', 'store_channel_clicked', 'profile_shared', 'qr_code_opened')
       AND ${SHOP_DOMAIN_EXPR} != ''
     GROUP BY shop_domain
@@ -1253,6 +1337,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY in_app_browser
     ORDER BY visits DESC, link_copies DESC
@@ -1280,6 +1365,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
     GROUP BY source
     ORDER BY greatest(shop_views, web_views) DESC
@@ -1308,6 +1394,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
     GROUP BY device_type, web_browser, os_name
     ORDER BY greatest(shop_views, web_views) DESC
@@ -1333,6 +1420,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', '$pageview', 'store_channel_link_copied')
     GROUP BY country_name, country_code, region_name, city_name
     ORDER BY greatest(shop_views, web_views) DESC
@@ -1446,6 +1534,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('shop_viewed', '$pageview', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
     GROUP BY hr
     ORDER BY hr ASC
@@ -1559,6 +1648,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN ('$pageview', 'shop_viewed', 'shop_engaged', 'store_channel_link_copied', 'store_channel_clicked')
   `;
 
@@ -1584,6 +1674,7 @@ export async function fetchAnalyticsDashboard({
       AND ${ADMIN_EXCLUDE_CLAUSE}
       ${envWhere}
       ${shopWhere}
+      ${linkWhere}
       AND event IN (
         'shop_viewed',
         'shop_engaged',
@@ -1649,7 +1740,7 @@ export async function fetchAnalyticsDashboard({
       () =>
         safeRunHogQL(
           realtimePulseSql,
-          normalizedShop ? { shop: normalizedShop } : undefined,
+          Object.keys(realtimeValues).length > 0 ? realtimeValues : undefined,
           forceFresh,
         ),
       () => safeRunHogQL(liveEventsSql, currentValues, forceFresh),
@@ -1899,7 +1990,7 @@ export async function fetchAnalyticsDashboard({
     shopVisitorsMap.set(s.shopDomain, s.uniqueVisitors);
   }
 
-  const links: LinkStatRow[] = linkRows.map((row) => {
+  const allLinks: LinkStatRow[] = linkRows.map((row) => {
     const shopDomain = toStr(row[0], "default");
     const copyCount = toNum(row[6]);
     const uniqueCopiers = toNum(row[7]);
@@ -1940,6 +2031,45 @@ export async function fetchAnalyticsDashboard({
       avgTimeToCopySec: Math.round((toNum(row[10]) / 1000) * 10) / 10,
     };
   });
+
+  // Build deduplicated link selector options (scoped to selectedShop, unfiltered by selectedLink)
+  const availableLinksMap = new Map<string, AvailableLinkOption>();
+  for (const l of allLinks) {
+    const linkKey = buildLinkMatchKey(l);
+    if (!linkKey) continue;
+    const prev = availableLinksMap.get(linkKey);
+    if (!prev) {
+      availableLinksMap.set(linkKey, {
+        linkKey,
+        linkTitle: l.linkTitle,
+        linkDomain: l.linkDomain,
+        linkUrl: l.linkUrl,
+        shopDomain: l.shopDomain,
+        copyCount: l.copyCount,
+        clickCount: l.clickCount,
+        impressions: l.impressions,
+      });
+    } else {
+      prev.copyCount += l.copyCount;
+      prev.clickCount += l.clickCount;
+      prev.impressions += l.impressions;
+      if (prev.shopDomain !== l.shopDomain && !prev.shopDomain.includes("·")) {
+        prev.shopDomain = `${prev.shopDomain} · nhiều shop`;
+      }
+    }
+  }
+  const availableLinks: AvailableLinkOption[] = Array.from(
+    availableLinksMap.values(),
+  ).sort(
+    (a, b) =>
+      b.copyCount - a.copyCount ||
+      b.clickCount - a.clickCount ||
+      b.impressions - a.impressions,
+  );
+
+  const links: LinkStatRow[] = normalizedLink
+    ? allLinks.filter((l) => buildLinkMatchKey(l) === normalizedLink)
+    : allLinks;
 
   // Aggregate position effectiveness (#1, #2, #3...) directly from link rows (zero extra HogQL queries)
   const positionAgg = new Map<
@@ -2325,6 +2455,34 @@ export async function fetchAnalyticsDashboard({
     inAppBrowser: toStr(r[8], "none"),
   }));
 
+  // Build authoritative Shop selector options: prioritize real Google Sheet tabs (active first)
+  const availableShops: Array<{ shopDomain: string; shopName: string }> =
+    sheetTabs && sheetTabs.length > 0
+      ? (() => {
+          const activeOrder = new Map<string, number>();
+          shops.forEach((s, idx) =>
+            activeOrder.set(s.shopDomain.toLowerCase(), idx),
+          );
+          const seen = new Set<string>();
+          const items: Array<{ shopDomain: string; shopName: string }> = [];
+          for (const tab of sheetTabs) {
+            const domainKey = tab.name.trim().toLowerCase();
+            if (!domainKey || seen.has(domainKey)) continue;
+            seen.add(domainKey);
+            items.push({ shopDomain: domainKey, shopName: tab.name.trim() });
+          }
+          items.sort((a, b) => {
+            const rankA = activeOrder.get(a.shopDomain) ?? 9999;
+            const rankB = activeOrder.get(b.shopDomain) ?? 9999;
+            return rankA - rankB;
+          });
+          return items;
+        })()
+      : shops.map((s) => ({
+          shopDomain: s.shopDomain,
+          shopName: s.shopName,
+        }));
+
   return {
     configured: true,
     posthogAppUrl,
@@ -2340,10 +2498,9 @@ export async function fetchAnalyticsDashboard({
     },
     excludeDev,
     selectedShop: normalizedShop,
-    availableShops: shops.map((s) => ({
-      shopDomain: s.shopDomain,
-      shopName: s.shopName,
-    })),
+    selectedLink: normalizedLink,
+    availableShops,
+    availableLinks,
     generatedAt: new Date().toISOString(),
     realtime,
     overview,

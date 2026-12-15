@@ -494,12 +494,106 @@ export function isGoogleSheetConfigured(): boolean {
   return Boolean(extractSheetIdFromEnv());
 }
 
+export interface SheetTabMeta {
+  name: string;
+  gid: string;
+}
+
+function decodeJsStringLiteral(raw: string): string {
+  try {
+    return JSON.parse(`"${raw}"`) as string;
+  } catch {
+    return raw;
+  }
+}
+
+function parseSheetTabsFromHtmlView(html: string): SheetTabMeta[] {
+  const tabs: SheetTabMeta[] = [];
+  const seenGids = new Set<string>();
+  const regex =
+    /items\.push\(\{name:\s*"((?:\\.|[^"\\])*)",\s*pageUrl:\s*"[^"]*",\s*gid:\s*"([0-9]+)"/g;
+
+  for (const match of html.matchAll(regex)) {
+    const rawName = match[1];
+    const gid = match[2];
+    if (!rawName || !gid || seenGids.has(gid)) continue;
+    const name = decodeJsStringLiteral(rawName).trim();
+    if (!name) continue;
+    seenGids.add(gid);
+    tabs.push({ name, gid });
+  }
+
+  return tabs;
+}
+
+const fetchGoogleSheetTabsCached = cache(
+  async (): Promise<SheetTabMeta[] | null> => {
+    const sheetId = extractSheetIdFromEnv();
+    if (!sheetId) return null;
+
+    const revalidate = getSheetRevalidateSeconds();
+    const htmlUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/htmlview`;
+
+    try {
+      const res = await fetch(htmlUrl, {
+        next: { revalidate },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const tabs = parseSheetTabsFromHtmlView(html);
+      return tabs.length > 0 ? tabs : null;
+    } catch {
+      return null;
+    }
+  }
+);
+
+/**
+ * Returns the authoritative list of real tabs currently present in the configured Google Sheet,
+ * or `null` if no sheet is configured or metadata could not be retrieved.
+ */
+export async function fetchGoogleSheetTabs(): Promise<SheetTabMeta[] | null> {
+  return fetchGoogleSheetTabsCached();
+}
+
 const fetchShopFromSheetOnlyCached = cache(
   async (tabName: string | null, gid: string | null): Promise<ShopData | null> => {
     const sheetId = extractSheetIdFromEnv();
     if (!sheetId) return null;
 
     const revalidate = getSheetRevalidateSeconds();
+    const sheetTabs = await fetchGoogleSheetTabsCached();
+
+    // 1. Authoritative lookup against the real Google Sheet tab list (prevents gviz fallback & bot phantom shops)
+    if (sheetTabs && sheetTabs.length > 0) {
+      let matchedTab: SheetTabMeta | undefined;
+
+      if (gid) {
+        matchedTab = sheetTabs.find((t) => t.gid === gid);
+      } else if (tabName) {
+        const targetLower = tabName.trim().toLowerCase();
+        matchedTab = sheetTabs.find(
+          (t) => t.name.trim().toLowerCase() === targetLower
+        );
+      } else {
+        matchedTab = sheetTabs[0];
+      }
+
+      if (!matchedTab) {
+        return null;
+      }
+
+      const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(matchedTab.gid)}`;
+      const res = await fetchSheetCsv(csvUrl, revalidate);
+      if (!res) return null;
+
+      const matrix = parseCsvRows(res.text);
+      return parseShopTabMatrix(matrix, matchedTab.name, 'google-sheet');
+    }
+
+    // 2. Fail-closed fallback when htmlview tab metadata is temporarily unavailable
     const targetGid = gid ?? (!tabName ? '0' : null);
 
     if (targetGid) {
@@ -509,42 +603,44 @@ const fetchShopFromSheetOnlyCached = cache(
 
       const detectedTabName =
         tabName || extractTabNameFromContentDisposition(res.contentDisposition);
+      if (!detectedTabName) return null;
+
       const matrix = parseCsvRows(res.text);
       return parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
     }
 
     if (!tabName) return null;
 
-    // Fetch requested tab by name AND fetch gid=0 metadata (cached) so we can detect
-    // Google Sheets' gviz/tq quirk where an unknown sheet name silently falls back to gid=0.
+    // Compare requested gviz tab against the default (first) tab; fail closed if verification fails
     const gvizUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
-    const firstTabUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=0`;
+    const defaultTabUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv`;
 
     const [tabRes, firstTabRes] = await Promise.all([
       fetchSheetCsv(gvizUrl, revalidate),
-      fetchSheetCsv(firstTabUrl, revalidate),
+      fetchSheetCsv(defaultTabUrl, revalidate),
     ]);
 
-    if (!tabRes) return null;
+    if (!tabRes || !firstTabRes) {
+      // Cannot verify whether gviz fell back to the first tab -> reject (fail closed)
+      return null;
+    }
+
     const matrix = parseCsvRows(tabRes.text);
+    const firstTabName = extractTabNameFromContentDisposition(
+      firstTabRes.contentDisposition
+    );
+    const matchesFirstTabName =
+      Boolean(firstTabName) &&
+      firstTabName!.toLowerCase() === tabName.toLowerCase();
 
-    if (firstTabRes) {
-      const firstTabName = extractTabNameFromContentDisposition(
-        firstTabRes.contentDisposition
-      );
-      const matchesFirstTabName =
-        Boolean(firstTabName) &&
-        firstTabName!.toLowerCase() === tabName.toLowerCase();
-
-      if (!matchesFirstTabName) {
-        const firstTabMatrix = parseCsvRows(firstTabRes.text);
-        if (
-          normalizeMatrixForComparison(matrix) ===
-          normalizeMatrixForComparison(firstTabMatrix)
-        ) {
-          // Google Sheets gviz/tq silently returned gid=0 because `tabName` does not exist
-          return null;
-        }
+    if (!matchesFirstTabName) {
+      const firstTabMatrix = parseCsvRows(firstTabRes.text);
+      if (
+        normalizeMatrixForComparison(matrix) ===
+        normalizeMatrixForComparison(firstTabMatrix)
+      ) {
+        // Google Sheets gviz/tq silently returned the first tab because `tabName` does not exist
+        return null;
       }
     }
 

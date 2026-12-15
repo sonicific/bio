@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { fetchGoogleSheetTabs } from "@/lib/google-sheets";
 import {
   type AnalyticsDashboardResponse,
   type AnalyticsDatePreset,
@@ -146,11 +147,11 @@ export async function GET(req: NextRequest) {
     : "day";
 
   const rawPreset = (
-    sp.get("preset") || "30d"
+    sp.get("preset") || "this_month"
   ).toLowerCase() as AnalyticsDatePreset;
   const preset: AnalyticsDatePreset = VALID_PRESETS.has(rawPreset)
     ? rawPreset
-    : "30d";
+    : "this_month";
 
   const from = sp.get("from")?.trim() || null;
   const to = sp.get("to")?.trim() || null;
@@ -158,6 +159,10 @@ export async function GET(req: NextRequest) {
   const rawShop = sp.get("shop")?.trim() || null;
   const selectedShop =
     rawShop && rawShop.length <= 120 && rawShop !== "all" ? rawShop : null;
+
+  const rawLink = sp.get("link")?.trim() || null;
+  const selectedLink =
+    rawLink && rawLink.length <= 500 && rawLink !== "all" ? rawLink : null;
 
   const excludeDevParam = sp.get("excludeDev");
   const excludeDev =
@@ -172,6 +177,7 @@ export async function GET(req: NextRequest) {
     from,
     to,
     selectedShop,
+    selectedLink,
     excludeDev,
   });
 
@@ -193,12 +199,15 @@ export async function GET(req: NextRequest) {
     // Deduplicate concurrent in-flight requests for the exact same dashboard query
     let pending = inFlightRequests.get(cacheKey);
     if (!pending) {
+      const sheetTabs = await fetchGoogleSheetTabs().catch(() => null);
       pending = fetchAnalyticsDashboard({
         preset,
         granularity,
         from,
         to,
         selectedShop,
+        selectedLink,
+        sheetTabs,
         excludeDev,
         forceFresh: wantsFresh,
       });
