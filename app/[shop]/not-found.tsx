@@ -1,5 +1,21 @@
 import { AlertTriangle, ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "404 — Store Not Found | Bio Store",
+  description: "The requested store ID was not found.",
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
+};
 
 export default function ShopNotFound() {
   return (
