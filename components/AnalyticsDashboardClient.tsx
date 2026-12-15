@@ -45,6 +45,7 @@ import {
   Download,
   ExternalLink,
   Eye,
+  EyeOff,
   Filter,
   FlaskConical,
   Gauge,
@@ -53,6 +54,8 @@ import {
   Laptop,
   Layers,
   Link2,
+  Loader2,
+  Lock,
   Mail,
   MapPin,
   Monitor,
@@ -67,6 +70,7 @@ import {
   Search,
   Share2,
   ShieldAlert,
+  ShieldCheck,
   Smartphone,
   Sparkles,
   Store,
@@ -78,7 +82,13 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 type DashboardTab =
   | "overview"
@@ -246,6 +256,43 @@ function getThemeServerSnapshot() {
   return false;
 }
 
+const SESSION_KEY_STORAGE = "mintify-analytics-key";
+const sessionKeyListeners = new Set<() => void>();
+
+function subscribeSessionKey(callback: () => void) {
+  sessionKeyListeners.add(callback);
+  return () => {
+    sessionKeyListeners.delete(callback);
+  };
+}
+
+function getSessionKeySnapshot(): string {
+  try {
+    return (sessionStorage.getItem(SESSION_KEY_STORAGE) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function getSessionKeyServerSnapshot(): string {
+  return "";
+}
+
+function writeSessionKey(value: string | null) {
+  try {
+    if (value) {
+      sessionStorage.setItem(SESSION_KEY_STORAGE, value);
+    } else {
+      sessionStorage.removeItem(SESSION_KEY_STORAGE);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  for (const listener of sessionKeyListeners) {
+    listener();
+  }
+}
+
 function fmtDuration(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "0s";
   if (sec < 60) return `${Math.round(sec)}s`;
@@ -353,7 +400,9 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   lines.push(`Direct Link Clicks,${data.overview.totalLinkClicks}`);
   lines.push(`Total Link Impressions,${data.overview.totalLinkImpressions}`);
   lines.push(`View-to-Copy Rate (%),${data.overview.viewToCopyRatePct ?? ""}`);
-  lines.push(`View-to-Click Rate (%),${data.overview.viewToClickRatePct ?? ""}`);
+  lines.push(
+    `View-to-Click Rate (%),${data.overview.viewToClickRatePct ?? ""}`,
+  );
   lines.push(`Exceptions,${data.overview.totalExceptions}`);
   lines.push(`Dead Clicks,${data.overview.totalDeadClicks}`);
   lines.push(`LCP p75 (ms),${data.webVitals.lcp.p75 ?? ""}`);
@@ -463,7 +512,17 @@ function downloadAnalyticsCsv(data: AnalyticsDashboardResponse) {
   URL.revokeObjectURL(url);
 }
 
-export function AnalyticsDashboardClient() {
+type AuthState = "locked" | "verifying" | "authenticated";
+
+export interface AnalyticsDashboardClientProps {
+  initialRequiresAuth?: boolean;
+  authMisconfigured?: boolean;
+}
+
+export function AnalyticsDashboardClient({
+  initialRequiresAuth = false,
+  authMisconfigured = false,
+}: AnalyticsDashboardClientProps) {
   const isDark = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -483,7 +542,8 @@ export function AnalyticsDashboardClient() {
   const [excludeDev, setExcludeDev] = useState<boolean>(true);
 
   const [linkSearch, setLinkSearch] = useState("");
-  const [shopSortKey, setShopSortKey] = useState<ShopSortKey>("efficiencyScore");
+  const [shopSortKey, setShopSortKey] =
+    useState<ShopSortKey>("efficiencyScore");
   const [shopSortDir, setShopSortDir] = useState<"asc" | "desc">("desc");
   const [shopPage, setShopPage] = useState(1);
 
@@ -491,15 +551,34 @@ export function AnalyticsDashboardClient() {
   const [linkSortDir, setLinkSortDir] = useState<"asc" | "desc">("desc");
   const [linkPage, setLinkPage] = useState(1);
 
+  const savedSessionKey = useSyncExternalStore(
+    subscribeSessionKey,
+    getSessionKeySnapshot,
+    getSessionKeyServerSnapshot,
+  );
+
+  const [requiresAuth, setRequiresAuth] = useState<boolean>(
+    initialRequiresAuth || authMisconfigured,
+  );
+  const [authState, setAuthState] = useState<AuthState>(
+    initialRequiresAuth || authMisconfigured ? "locked" : "authenticated",
+  );
   const [accessKey, setAccessKey] = useState("");
+  const [showAccessKey, setShowAccessKey] = useState(false);
   const [submittedKey, setSubmittedKey] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [forceFresh, setForceFresh] = useState(false);
-  const [requiresAuth, setRequiresAuth] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const manualAuthAttemptRef = useRef(false);
+  const isAuthenticatedRef = useRef(!initialRequiresAuth && !authMisconfigured);
+
+  const effectiveKey = (submittedKey ?? savedSessionKey).trim();
+
   const [data, setData] = useState<AnalyticsDashboardResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(
+    !initialRequiresAuth && !authMisconfigured,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const handleToggleTheme = () => {
@@ -513,19 +592,14 @@ export function AnalyticsDashboardClient() {
   };
 
   useEffect(() => {
+    if (authMisconfigured) return;
+    if (requiresAuth && !effectiveKey) return;
+
     let active = true;
     const controller = new AbortController();
 
     const run = async () => {
-      let keyToUse = submittedKey;
-      if (keyToUse === null) {
-        try {
-          keyToUse = sessionStorage.getItem("mintify-analytics-key") || "";
-        } catch {
-          keyToUse = "";
-        }
-      }
-      keyToUse = keyToUse.trim();
+      const keyToUse = effectiveKey;
 
       const params = new URLSearchParams({
         preset,
@@ -554,22 +628,47 @@ export function AnalyticsDashboardClient() {
         if (!active) return;
 
         if (res.status === 401) {
+          writeSessionKey(null);
+          isAuthenticatedRef.current = false;
           setRequiresAuth(true);
+          setAuthState("locked");
+          setSubmittedKey(null);
+          setData(null);
           setAuthError(
-            keyToUse ? "Mã truy cập không đúng. Vui lòng thử lại." : null,
+            manualAuthAttemptRef.current
+              ? "Mã truy cập không đúng. Vui lòng thử lại."
+              : null,
           );
+          manualAuthAttemptRef.current = false;
           setError(null);
           setLoading(false);
           return;
         }
 
         if (!res.ok) {
-          setError(body.error || `Không thể tải dữ liệu (HTTP ${res.status})`);
+          const errMsg =
+            body.error || `Không thể tải dữ liệu (HTTP ${res.status})`;
+          if (!isAuthenticatedRef.current) {
+            if (res.status === 429 || res.status === 503) {
+              writeSessionKey(null);
+            }
+            setAuthState("locked");
+            setSubmittedKey("");
+            setAuthError(errMsg);
+            manualAuthAttemptRef.current = false;
+          } else {
+            setError(errMsg);
+          }
           setLoading(false);
           return;
         }
 
-        setRequiresAuth(false);
+        if (keyToUse) {
+          writeSessionKey(keyToUse);
+        }
+        manualAuthAttemptRef.current = false;
+        isAuthenticatedRef.current = true;
+        setAuthState("authenticated");
         setAuthError(null);
         setError(null);
         setData(body as AnalyticsDashboardResponse);
@@ -577,7 +676,14 @@ export function AnalyticsDashboardClient() {
       } catch (err) {
         if (!active) return;
         if (err instanceof Error && err.name === "AbortError") return;
-        setError("Lỗi kết nối khi gọi /api/analytics.");
+        if (!isAuthenticatedRef.current) {
+          setAuthState("locked");
+          setSubmittedKey("");
+          setAuthError("Lỗi kết nối máy chủ. Vui lòng thử lại.");
+          manualAuthAttemptRef.current = false;
+        } else {
+          setError("Lỗi kết nối khi gọi /api/analytics.");
+        }
         setLoading(false);
       }
     };
@@ -588,13 +694,15 @@ export function AnalyticsDashboardClient() {
       controller.abort();
     };
   }, [
+    authMisconfigured,
+    requiresAuth,
+    effectiveKey,
     preset,
     granularity,
     customFrom,
     customTo,
     selectedShop,
     excludeDev,
-    submittedKey,
     refreshTick,
     forceFresh,
   ]);
@@ -607,16 +715,33 @@ export function AnalyticsDashboardClient() {
 
   const handleAuthSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (authMisconfigured) return;
     const cleaned = accessKey.trim();
-    try {
-      sessionStorage.setItem("mintify-analytics-key", cleaned);
-    } catch {
-      // Ignore storage errors
+    if (!cleaned) {
+      setAuthError("Vui lòng nhập mã truy cập.");
+      return;
     }
+    manualAuthAttemptRef.current = true;
+    setAuthError(null);
+    setAuthState("verifying");
     setLoading(true);
     setForceFresh(false);
     setSubmittedKey(cleaned);
     setRefreshTick((t) => t + 1);
+  };
+
+  const handleLockDashboard = () => {
+    writeSessionKey(null);
+    isAuthenticatedRef.current = false;
+    manualAuthAttemptRef.current = false;
+    setSubmittedKey(null);
+    setAccessKey("");
+    setShowAccessKey(false);
+    setAuthError(null);
+    setError(null);
+    setData(null);
+    setLoading(false);
+    setAuthState("locked");
   };
 
   const toggleShopSort = (key: ShopSortKey) => {
@@ -839,9 +964,219 @@ export function AnalyticsDashboardClient() {
   ];
 
   const posthogBase = data?.posthogAppUrl || "https://us.posthog.com";
+  const isAuthenticated = authState === "authenticated";
+  const isVerifyingAuth =
+    authState === "verifying" ||
+    (authState === "locked" && !authMisconfigured && Boolean(effectiveKey));
+  const isRefreshing = loading && Boolean(data);
+
+  if (!isAuthenticated) {
+    return (
+      <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 sm:px-6 py-8 pb-[max(2.5rem,env(safe-area-inset-bottom))] overflow-x-hidden">
+        {/* Ambient Liquid Glass Background */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-[#EFF7F1] dark:bg-[#070D0B]"
+        >
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_#9FFDD3_0%,_#E5F4EC_45%,_#F6FBF5_100%)] dark:bg-[radial-gradient(ellipse_at_top_left,_#0A3B2C_0%,_#091411_48%,_#050A08_100%)]" />
+          <div className="hidden dark:block absolute -top-24 -left-24 w-[440px] h-[440px] rounded-full bg-[#10B981]/18 blur-[125px]" />
+          <div className="hidden dark:block absolute top-1/3 -right-28 w-[400px] h-[400px] rounded-full bg-[#3B82F6]/14 blur-[125px]" />
+          <div className="hidden dark:block absolute -bottom-28 left-1/4 w-[380px] h-[380px] rounded-full bg-[#047857]/20 blur-[120px]" />
+        </div>
+
+        {/* Centered Liquid Glass Auth Shell (aligned with Home Gateway) */}
+        <main className="relative z-10 w-full max-w-[460px] flex flex-col gap-5">
+          {/* Compact Top Utility Row: Back + Theme Toggle */}
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <Link
+              href="/"
+              aria-label="Quay lại trang chủ"
+              className="liquid-glass-pill inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-light-surface-container-lowest/55 dark:bg-[#111B17]/55 border border-light-surface-container-lowest/70 dark:border-white/[0.09] text-label-sm text-light-on-surface-variant/75 dark:text-[#A4B9AE]/75 hover:text-light-on-surface dark:hover:text-[#F2F8F5] hover:bg-light-surface-container-lowest/80 dark:hover:bg-[#182621]/80 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Quay lại</span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={handleToggleTheme}
+              title={
+                isDark
+                  ? "Chuyển sang giao diện sáng"
+                  : "Chuyển sang giao diện tối"
+              }
+              aria-label={
+                isDark
+                  ? "Chuyển sang giao diện sáng"
+                  : "Chuyển sang giao diện tối"
+              }
+              aria-pressed={isDark}
+              className="liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/55 dark:bg-[#111B17]/55 border border-light-surface-container-lowest/70 dark:border-white/[0.09] text-light-on-surface-variant/75 dark:text-[#A4B9AE]/75 hover:text-light-on-surface dark:hover:text-[#F2F8F5] hover:bg-light-surface-container-lowest/80 dark:hover:bg-[#182621]/80 active:scale-95 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Moon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+
+          <section
+            aria-labelledby="analytics-auth-heading"
+            className="liquid-glass-card w-full p-6 sm:p-8 rounded-3xl bg-light-surface-container-lowest/90 dark:bg-[#0E1815]/88 border border-light-surface-container-lowest dark:border-white/[0.14] shadow-xl flex flex-col gap-6"
+          >
+            {/* Centered Identity */}
+            <div className="flex flex-col items-center text-center gap-3.5 pt-1">
+              <div className="relative flex items-center justify-center">
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 scale-125 rounded-full bg-[#10B981]/25 dark:bg-[#34D399]/22 blur-xl pointer-events-none"
+                />
+                <div className="relative w-14 h-14 rounded-2xl bg-gradient-to-br from-[#059669] to-[#047857] dark:from-[#10B981] dark:to-[#059669] flex items-center justify-center text-white dark:text-[#042419] shadow-md ring-1 ring-white/40 dark:ring-white/20">
+                  <ShieldCheck className="w-7 h-7" aria-hidden="true" />
+                </div>
+              </div>
+
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#A8BEB3] text-[11px] font-medium">
+                <BarChart3
+                  className="w-3.5 h-3.5 text-[#059669] dark:text-[#34D399] shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Bio Analytics</span>
+              </div>
+
+              <div className="flex flex-col gap-1.5 max-w-85">
+                <h1
+                  id="analytics-auth-heading"
+                  className="font-headline text-[24px] leading-7.5 sm:text-[26px] sm:leading-[32px] font-bold tracking-[-0.3px] text-light-on-surface dark:text-[#F2F8F5]"
+                >
+                  Xác thực Dashboard
+                </h1>
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-[#9FB6AA] leading-relaxed text-pretty">
+                  Nhập mã truy cập quản trị để xem thống kê traffic, chuyển đổi
+                  và hiệu năng.
+                </p>
+              </div>
+            </div>
+
+            {authMisconfigured ? (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-500/30 p-4 text-body-sm text-amber-800 dark:text-amber-200"
+              >
+                <AlertTriangle
+                  className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+                <span>
+                  Biến môi trường <code>ANALYTICS_ACCESS_KEY</code> chưa được
+                  cấu hình trên production nên trang thống kê đang được khóa an
+                  toàn.
+                </span>
+              </div>
+            ) : (
+              <form
+                onSubmit={handleAuthSubmit}
+                className="flex flex-col gap-2.5"
+                noValidate
+              >
+                <div className="flex items-center justify-between px-0.5">
+                  <label
+                    htmlFor="analytics-access-key-input"
+                    className="text-label-sm font-semibold text-light-on-surface dark:text-[#D9E8E0]"
+                  >
+                    Mã truy cập
+                  </label>
+                  <span className="text-[11px] text-light-on-surface-variant/75 dark:text-[#86A094]">
+                    Lưu theo phiên trình duyệt
+                  </span>
+                </div>
+
+                {/* Inline Input + Button on the Same Row */}
+                <div className="flex items-center gap-2.5">
+                  <div className="relative flex-1 min-w-0">
+                    <KeyRound
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-light-outline dark:text-dark-outline"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="analytics-access-key-input"
+                      type={showAccessKey ? "text" : "password"}
+                      autoFocus
+                      autoComplete="current-password"
+                      disabled={isVerifyingAuth}
+                      value={accessKey}
+                      onChange={(e) => {
+                        setAccessKey(e.target.value);
+                        if (authError) setAuthError(null);
+                      }}
+                      placeholder="Nhập mã truy cập..."
+                      className="w-full pl-10 pr-10 py-3 min-h-[48px] rounded-2xl bg-light-surface-container-low/90 dark:bg-[#15221E] border border-light-outline-variant/70 dark:border-white/[0.13] text-body-md text-light-on-surface dark:text-[#F2F8F5] placeholder:text-light-outline/80 dark:placeholder:text-[#7A9287] focus:outline-none focus:border-[#10B981]/70 focus:ring-4 focus:ring-[#10B981]/15 transition-all disabled:opacity-60"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAccessKey((prev) => !prev)}
+                      disabled={isVerifyingAuth}
+                      aria-label={
+                        showAccessKey ? "Ẩn mã truy cập" : "Hiện mã truy cập"
+                      }
+                      title={
+                        showAccessKey ? "Ẩn mã truy cập" : "Hiện mã truy cập"
+                      }
+                      className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center justify-center w-8 h-8 rounded-xl text-light-outline dark:text-[#86A094] hover:text-light-on-surface dark:hover:text-[#E5F2EC] hover:bg-light-surface-container/80 dark:hover:bg-white/[0.06] transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {showAccessKey ? (
+                        <EyeOff className="w-4 h-4" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-4 h-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isVerifyingAuth}
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 px-5 min-h-[48px] rounded-2xl bg-light-primary dark:bg-[#10B981] text-light-on-primary dark:text-[#042419] font-semibold hover:opacity-92 active:scale-[0.98] shadow-sm transition-all text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-60"
+                  >
+                    {isVerifyingAuth ? (
+                      <>
+                        <Loader2
+                          className="w-4 h-4 animate-spin"
+                          aria-hidden="true"
+                        />
+                        <span>Đang mở…</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Mở khóa</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {authError && (
+                  <div
+                    role="alert"
+                    className="mt-0.5 flex items-start gap-2 rounded-xl bg-light-error/10 dark:bg-dark-error/12 border border-light-error/25 dark:border-dark-error/25 px-3.5 py-2.5 text-body-sm text-light-error dark:text-dark-error"
+                  >
+                    <AlertTriangle
+                      className="w-4 h-4 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <span>{authError}</span>
+                  </div>
+                )}
+              </form>
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <div className="relative min-h-[100dvh] w-full px-4 sm:px-6 py-6 overflow-x-hidden">
+    <div className="relative min-h-[100dvh] w-full px-4 sm:px-6 py-5 sm:py-6 overflow-x-hidden">
       {/* Ambient Liquid Glass Background */}
       <div
         aria-hidden="true"
@@ -852,34 +1187,33 @@ export function AnalyticsDashboardClient() {
         <div className="hidden dark:block absolute top-1/3 -right-28 w-[400px] h-[400px] rounded-full bg-[#3B82F6]/14 blur-[125px]" />
       </div>
 
-      <div className="relative z-10 max-w-6xl mx-auto flex flex-col gap-4">
+      <div className="relative z-10 max-w-6xl mx-auto flex flex-col gap-4 sm:gap-5">
         {/* Unified Top Header + Divider + Segmented Tabs & Selectors */}
-        <header className="relative z-30 liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/82 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3.5">
-          {/* Top Row: Brand, Status Pills & Compact Action Controls */}
+        <header className="relative z-30 liquid-glass-card rounded-3xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/82 border border-light-surface-container-lowest/90 dark:border-white/[0.12] flex flex-col gap-3.5">
+          {/* Top Row: Brand, Status & Compact Action Controls */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
               <Link
                 href="/"
-                className="mt-0.5 inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors shrink-0"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12] active:scale-95 transition-all shrink-0"
                 aria-label="Quay lại trang chủ"
+                title="Quay lại trang chủ"
               >
                 <ArrowLeft className="w-4 h-4" />
               </Link>
+
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#059669] to-[#047857] dark:from-[#10B981] dark:to-[#059669] flex items-center justify-center text-white dark:text-[#042419] shadow-xs shrink-0">
+                <BarChart3 className="w-5 h-5" />
+              </div>
+
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="w-7 h-7 rounded-lg bg-[#10B981]/15 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
-                    <BarChart3 className="w-4 h-4" />
-                  </span>
-                  <h1 className="font-headline text-headline-lg text-light-primary dark:text-[#86E6BF]">
+                  <h1 className="font-headline text-xl sm:text-[22px] leading-tight font-bold tracking-tight text-light-on-surface dark:text-[#F2F8F5]">
                     Bio Analytics
                   </h1>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
-                    <Clock className="w-3 h-3" />
-                    GMT+7
-                  </span>
                   {data?.configured && (
                     <span
-                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 text-[#2563EB] dark:text-[#60A5FA]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#2563EB]/12 dark:bg-[#3B82F6]/18 text-[#2563EB] dark:text-[#60A5FA]"
                       title={`5 phút qua: ${data.realtime.active5m} · 30 phút qua: ${data.realtime.active30m} · 24 giờ qua: ${data.realtime.active24h}`}
                     >
                       <span
@@ -894,20 +1228,35 @@ export function AnalyticsDashboardClient() {
                         : `${fmtNum(data.realtime.active24h)} khách / 24h`}
                     </span>
                   )}
-                  {data?.dateRange && (
-                    <span className="inline-flex items-center gap-1 text-xs font-mono text-light-on-surface-variant dark:text-[#9EB5AA]">
-                      <CalendarRange className="w-3.5 h-3.5 opacity-70" />
-                      {data.dateRange.startDate} → {data.dateRange.endDate}
+                  {isRefreshing && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-[#10B981]/12 dark:bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7]">
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Đang cập nhật…
                     </span>
                   )}
                 </div>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] mt-0.5">
-                  Phân tích toàn diện: Traffic/Web Vitals/Retention
-                </p>
+
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                  {data?.dateRange ? (
+                    <span className="inline-flex items-center gap-1 font-mono">
+                      <CalendarRange className="w-3.5 h-3.5 opacity-70" />
+                      {data.dateRange.startDate} → {data.dateRange.endDate}
+                    </span>
+                  ) : (
+                    <span>Traffic, Chuyển đổi &amp; Web Vitals</span>
+                  )}
+                  <span aria-hidden="true" className="opacity-40">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1 font-medium text-[#047857] dark:text-[#6EE7B7]">
+                    <Clock className="w-3 h-3" />
+                    GMT+7
+                  </span>
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleToggleTheme}
@@ -921,7 +1270,7 @@ export function AnalyticsDashboardClient() {
                     ? "Chuyển sang giao diện sáng"
                     : "Chuyển sang giao diện tối"
                 }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12] active:scale-95 transition-all cursor-pointer"
               >
                 {isDark ? (
                   <Sun className="w-4 h-4" />
@@ -947,9 +1296,9 @@ export function AnalyticsDashboardClient() {
                     ? "Chỉ Production — nhấn để gồm Localhost"
                     : "Gồm Localhost — nhấn để chỉ xem Production"
                 }
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-all cursor-pointer border ${
+                className={`inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all cursor-pointer border ${
                   excludeDev
-                    ? "bg-light-surface-container dark:bg-white/[0.08] border-transparent text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white"
+                    ? "bg-light-surface-container/90 dark:bg-white/[0.07] border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12]"
                     : "bg-amber-500/15 dark:bg-amber-500/20 border-amber-500/35 text-amber-700 dark:text-amber-300"
                 }`}
               >
@@ -963,7 +1312,7 @@ export function AnalyticsDashboardClient() {
                   rel="noopener noreferrer"
                   title="Mở PostHog"
                   aria-label="Mở PostHog"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12] active:scale-95 transition-all"
                 >
                   <ExternalLink className="w-4 h-4" />
                 </a>
@@ -975,7 +1324,7 @@ export function AnalyticsDashboardClient() {
                   onClick={() => downloadAnalyticsCsv(data)}
                   title="Tải xuống báo cáo CSV"
                   aria-label="Tải xuống báo cáo CSV"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12] active:scale-95 transition-all cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                 </button>
@@ -987,1180 +1336,1242 @@ export function AnalyticsDashboardClient() {
                 disabled={loading}
                 title="Làm mới dữ liệu"
                 aria-label="Làm mới dữ liệu"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white transition-colors cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-light-on-surface dark:hover:text-white hover:bg-light-surface-container-high dark:hover:bg-white/[0.12] active:scale-95 transition-all cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw
                   className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
                 />
               </button>
+
+              {requiresAuth && (
+                <button
+                  type="button"
+                  onClick={handleLockDashboard}
+                  title="Khóa Dashboard"
+                  aria-label="Khóa Dashboard"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container/90 dark:bg-white/[0.07] border border-light-outline-variant/35 dark:border-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE] hover:text-rose-600 dark:hover:text-rose-300 hover:border-rose-500/35 hover:bg-rose-500/10 active:scale-95 transition-all cursor-pointer"
+                >
+                  <Lock className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
           {/* Divider + Segmented Tabs + Time Select & Shop Select */}
-          {!requiresAuth && (
-            <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
-              {/* Segmented Pill Tab Control (exact h-10 matching select buttons) */}
-              <div
-                role="tablist"
-                aria-label="Mục thống kê"
-                className="inline-flex items-center gap-0.5 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] overflow-x-auto no-scrollbar max-w-full"
-              >
-                {tabs.map((tab) => {
-                  const isActive = activeTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
-                        isActive
-                          ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
-                          : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
-                      }`}
-                    >
-                      {tab.icon}
-                      <span>{tab.label}</span>
-                      {tab.badge !== undefined && (
-                        <span
-                          className={`inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none font-bold tabular-nums ${
-                            tab.badgeTone === "alert"
-                              ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                              : tab.badgeTone === "live"
-                                ? "bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7]"
-                                : isActive
-                                  ? "bg-[#10B981]/14 dark:bg-[#10B981]/22 text-[#047857] dark:text-[#6EE7B7]"
-                                  : "bg-light-surface-container-high/80 dark:bg-white/[0.09] text-light-on-surface-variant dark:text-[#B4C7BE]"
-                          }`}
-                        >
-                          {tab.badge}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Right Selectors: Time Range Select + Shop Select */}
-              <div className="flex items-center gap-2 shrink-0">
-                <GlassDateRangeDropdown
-                  preset={preset}
-                  fromDate={customFrom || data?.dateRange.startDate || ""}
-                  toDate={customTo || data?.dateRange.endDate || ""}
-                  onSelectPreset={handleSelectPreset}
-                  onApplyCustom={(from, to) => {
-                    setLoading(true);
-                    setForceFresh(false);
-                    setCustomFrom(from);
-                    setCustomTo(to);
-                    setPreset("custom");
-                  }}
-                />
-
-                <GlassShopDropdown
-                  shops={data?.availableShops ?? []}
-                  selectedShop={selectedShop}
-                  onChange={(next) => {
-                    setLoading(true);
-                    setForceFresh(false);
-                    setShopPage(1);
-                    setLinkPage(1);
-                    setSelectedShop(next);
-                  }}
-                />
-              </div>
+          <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
+            {/* Segmented Pill Tab Control (exact h-10 matching select buttons) */}
+            <div
+              role="tablist"
+              aria-label="Mục thống kê"
+              className="inline-flex items-center gap-0.5 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/25 dark:border-white/[0.06] overflow-x-auto no-scrollbar max-w-full"
+            >
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
+                        : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
+                    }`}
+                  >
+                    {tab.icon}
+                    <span>{tab.label}</span>
+                    {tab.badge !== undefined && (
+                      <span
+                        className={`inline-flex items-center justify-center h-4 px-1.5 rounded-full text-[10px] leading-none font-bold tabular-nums ${
+                          tab.badgeTone === "alert"
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                            : tab.badgeTone === "live"
+                              ? "bg-[#10B981]/18 text-[#047857] dark:text-[#6EE7B7]"
+                              : isActive
+                                ? "bg-[#10B981]/14 dark:bg-[#10B981]/22 text-[#047857] dark:text-[#6EE7B7]"
+                                : "bg-light-surface-container-high/80 dark:bg-white/[0.09] text-light-on-surface-variant dark:text-[#B4C7BE]"
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
-          )}
+
+            {/* Right Selectors: Time Range Select + Shop Select */}
+            <div className="flex items-center gap-2 shrink-0">
+              <GlassDateRangeDropdown
+                preset={preset}
+                fromDate={customFrom || data?.dateRange.startDate || ""}
+                toDate={customTo || data?.dateRange.endDate || ""}
+                onSelectPreset={handleSelectPreset}
+                onApplyCustom={(from, to) => {
+                  setLoading(true);
+                  setForceFresh(false);
+                  setCustomFrom(from);
+                  setCustomTo(to);
+                  setPreset("custom");
+                }}
+              />
+
+              <GlassShopDropdown
+                shops={data?.availableShops ?? []}
+                selectedShop={selectedShop}
+                onChange={(next) => {
+                  setLoading(true);
+                  setForceFresh(false);
+                  setShopPage(1);
+                  setLinkPage(1);
+                  setSelectedShop(next);
+                }}
+              />
+            </div>
+          </div>
         </header>
 
-        {/* Auth Lock Screen */}
-        {requiresAuth ? (
-          <section className="liquid-glass-card max-w-md mx-auto w-full rounded-2xl p-6 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/80 border border-light-surface-container-lowest dark:border-white/[0.12] flex flex-col gap-4">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-full bg-[#10B981]/15 flex items-center justify-center text-[#047857] dark:text-[#34D399]">
-                <KeyRound className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                  Xác thực Dashboard
-                </h2>
-                <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                  Nhập <code>ANALYTICS_ACCESS_KEY</code> để xem thống kê.
-                </p>
-              </div>
-            </div>
-            <form onSubmit={handleAuthSubmit} className="flex flex-col gap-3">
-              <input
-                type="password"
-                value={accessKey}
-                onChange={(e) => setAccessKey(e.target.value)}
-                placeholder="Nhập mã truy cập..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-light-surface-container-low dark:bg-white/[0.06] border border-light-outline-variant dark:border-white/[0.14] text-body-md text-light-on-surface dark:text-white focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
-              />
-              {authError && (
-                <p className="text-body-sm text-light-error dark:text-dark-error">
-                  {authError}
-                </p>
-              )}
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-full bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] text-label-lg cursor-pointer"
-              >
-                Mở khóa
-              </button>
-            </form>
-          </section>
-        ) : (
-          <>
-            {/* Setup Notice when Personal API Key or Project ID is missing */}
-            {data && !data.configured && (
-              <section className="liquid-glass-card rounded-2xl p-5 bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-500/30 flex flex-col gap-3">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                  <div className="flex flex-col gap-1.5">
-                    <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                      Cần cấu hình PostHog Query API để hiển thị số liệu
-                    </h2>
-                    <p className="text-body-sm text-light-on-surface-variant dark:text-[#C8D8D0]">
-                      Tracking sự kiện đã hoạt động và gửi về PostHog. Để đọc số
-                      liệu về <code>/analytics</code>, thêm 2 biến sau vào{" "}
-                      <code>.env.local</code> (và trên Vercel Environment
-                      Variables):
-                    </p>
-                    <pre className="p-3 rounded-xl bg-black/85 text-emerald-300 text-xs overflow-x-auto font-mono">
-                      {`POSTHOG_PERSONAL_API_KEY="phx_..."
+        <div
+          className={`flex flex-col gap-4 transition-opacity duration-200 ${
+            isRefreshing ? "opacity-70" : "opacity-100"
+          }`}
+        >
+          {/* Setup Notice when Personal API Key or Project ID is missing */}
+          {data && !data.configured && (
+            <section className="liquid-glass-card rounded-2xl p-5 bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/70 dark:border-amber-500/30 flex flex-col gap-3">
+              <div className="flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div className="flex flex-col gap-1.5">
+                  <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                    Cần cấu hình PostHog Query API để hiển thị số liệu
+                  </h2>
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-[#C8D8D0]">
+                    Tracking sự kiện đã hoạt động và gửi về PostHog. Để đọc số
+                    liệu về <code>/analytics</code>, thêm 2 biến sau vào{" "}
+                    <code>.env.local</code> (và trên Vercel Environment
+                    Variables):
+                  </p>
+                  <pre className="p-3 rounded-xl bg-black/85 text-emerald-300 text-xs overflow-x-auto font-mono">
+                    {`POSTHOG_PERSONAL_API_KEY="phx_..."
 POSTHOG_PROJECT_ID="123456"
 # Tuỳ chọn: khoá trang /analytics bằng mật khẩu
 ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
-                    </pre>
-                  </div>
+                  </pre>
                 </div>
-              </section>
-            )}
-
-            {/* Error Banner */}
-            {error && (
-              <section className="rounded-2xl p-4 bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300/70 dark:border-rose-500/35 text-body-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>{error}</span>
-              </section>
-            )}
-
-            {/* ============================================================== */}
-            {/* TAB 1: TỔNG QUAN (OVERVIEW)                                    */}
-            {/* ============================================================== */}
-            {activeTab === "overview" && (
-              <div className="flex flex-col gap-4">
-                {/* 8 KPI Cards (PostHog Web Analytics + Bio Store Conversion) */}
-                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-                  {isFirstLoad ? (
-                    Array.from({ length: 8 }).map((_, idx) => (
-                      <div
-                        key={idx}
-                        className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.10] h-32 animate-pulse"
-                      />
-                    ))
-                  ) : (
-                    <>
-                      {/* 1. Unique Visitors */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Unique Visitors
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA]">
-                            <Users className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <p className="font-headline text-3xl font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums tracking-tight">
-                          {fmtNum(data?.overview.effectiveUniqueVisitors ?? 0)}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge value={data?.deltas.uniqueVisitorsPct} />
-                          <span>
-                            Quay lại:{" "}
-                            <strong className="text-light-on-surface dark:text-white">
-                              {fmtPct(data?.retention.returningRatePct ?? 0)}
-                            </strong>
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 2. Page Views */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Page Views
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA]">
-                            <Eye className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <p className="font-headline text-3xl font-bold text-[#7C3AED] dark:text-[#A78BFA] tabular-nums tracking-tight">
-                          {fmtNum(data?.overview.effectiveVisits ?? 0)}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge value={data?.deltas.pageviewsPct} />
-                          <span>
-                            $pageview:{" "}
-                            {fmtNum(data?.overview.totalWebPageviews ?? 0)}
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 3. Sessions & Bounce Rate */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Sessions &amp; Bounce
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE]">
-                            <Activity className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                          <p className="font-headline text-3xl font-bold text-[#0891B2] dark:text-[#22D3EE] tabular-nums tracking-tight">
-                            {fmtNum(data?.overview.totalSessions ?? 0)}
-                          </p>
-                          <span className="text-xs font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
-                            {fmtPct(data?.overview.bounceRatePct ?? 0)} bounce
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge value={data?.deltas.sessionsPct} />
-                          <span>
-                            TB{" "}
-                            {fmtDuration(
-                              data?.overview.avgSessionDurationSec ?? 0,
-                            )}
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 4. Engaged Visitors */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Khách Engaged
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#0284C7]/12 dark:bg-[#0EA5E9]/20 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8]">
-                            <Sparkles className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                          <p className="font-headline text-3xl font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums tracking-tight">
-                            {fmtNum(data?.overview.uniqueEngagedVisitors ?? 0)}
-                          </p>
-                          <span className="text-xs font-bold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
-                            {fmtPct(data?.overview.engagedVisitorRate ?? 0)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge
-                            value={data?.deltas.engagedRateDiffPts}
-                            suffix="đ%"
-                          />
-                          <span>
-                            Cuộn TB{" "}
-                            {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 5. Total Copy Links */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Copy Links
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#EA580C]/12 dark:bg-[#F97316]/20 flex items-center justify-center text-[#EA580C] dark:text-[#FB923C]">
-                            <Copy className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <p className="font-headline text-3xl font-bold text-[#EA580C] dark:text-[#FB923C] tabular-nums tracking-tight">
-                          {fmtNum(data?.overview.totalLinkCopies ?? 0)}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge value={data?.deltas.linkCopiesPct} />
-                          <span>
-                            Click:{" "}
-                            <strong className="text-[#D97706] dark:text-[#FBBF24]">
-                              {fmtNum(data?.overview.totalLinkClicks ?? 0)}
-                            </strong>
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 6. Unique Copiers */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Unique Copiers
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#0284C7]/12 dark:bg-[#0EA5E9]/20 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8]">
-                            <UserCheck className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <p className="font-headline text-3xl font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums tracking-tight">
-                          {fmtNum(data?.overview.uniqueLinkCopiers ?? 0)}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <DeltaBadge value={data?.deltas.uniqueCopiersPct} />
-                          <span>
-                            Mọi hành động:{" "}
-                            {fmtNum(data?.overview.uniqueAnyLinkActors ?? 0)}
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 7. Conversion Rate */}
-                      <article className="liquid-glass-card rounded-2xl p-4 bg-[#10B981]/[0.09] dark:bg-[#10B981]/[0.13] border border-[#10B981]/35 dark:border-[#34D399]/35 flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-semibold text-[#047857] dark:text-[#6EE7B7]">
-                            Copy Conversion
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-[#16A34A]/15 dark:bg-[#34D399]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399]">
-                            <Target className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <p className="font-headline text-3xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums tracking-tight">
-                          {fmtPct(data?.overview.copyLinkVisitorRate ?? 0)}
-                        </p>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#B4C7BE]">
-                          <DeltaBadge
-                            value={data?.deltas.conversionRateDiffPts}
-                            suffix="đ%"
-                          />
-                          <span>
-                            Link Action:{" "}
-                            <strong className="text-[#047857] dark:text-[#6EE7B7]">
-                              {fmtPct(data?.overview.anyLinkActionRate ?? 0)}
-                            </strong>
-                          </span>
-                        </div>
-                      </article>
-
-                      {/* 8. Web Vitals & Health Quick Card */}
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab("health")}
-                        className="text-left liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#10B981]/45 transition-colors flex flex-col justify-between gap-2 cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
-                            Web Vitals &amp; Lỗi
-                          </span>
-                          <span className="w-8 h-8 rounded-xl bg-amber-500/12 dark:bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-300">
-                            <Gauge className="w-4 h-4" />
-                          </span>
-                        </div>
-                        <div className="flex items-baseline gap-2">
-                          <span
-                            className={`font-headline text-2xl font-bold tabular-nums ${lcpBadge.color}`}
-                          >
-                            LCP {lcpBadge.text}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <span
-                            className={
-                              totalIssuesCount > 0
-                                ? "text-rose-600 dark:text-rose-300 font-semibold"
-                                : "text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                            }
-                          >
-                            {totalIssuesCount > 0
-                              ? `${totalIssuesCount} lỗi / friction`
-                              : "0 lỗi ghi nhận"}
-                          </span>
-                          <span className="inline-flex items-center gap-0.5 text-[#10B981] font-medium">
-                            Chi tiết <ArrowRight className="w-3 h-3" />
-                          </span>
-                        </div>
-                      </button>
-                    </>
-                  )}
-                </section>
-
-                {/* Smooth Area / Line / Bar Trend Chart */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
-                        <TrendingUp className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Traffic &amp; Copy Link Trend
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Xu hướng Visitors, Page Views, Engaged, Copy Links và
-                          Conversion Rate theo{" "}
-                          {data?.bucketUnit === "hour"
-                            ? "từng giờ (GMT+7)"
-                            : data?.bucketUnit === "week"
-                              ? "từng tuần"
-                              : data?.bucketUnit === "month"
-                                ? "từng tháng"
-                                : "từng ngày"}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Layers className="w-3.5 h-3.5 text-[#0891B2] dark:text-[#22D3EE]" />
-                        <span>Đơn vị cột:</span>
-                      </span>
-                      {isSingleDayRange ? (
-                        <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-label-sm font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
-                          <Clock className="w-3.5 h-3.5" />
-                          Theo giờ
-                        </span>
-                      ) : (
-                        <div className="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
-                          {GRANULARITY_OPTIONS.map((opt) => {
-                            const disabled =
-                              (opt.value === "week" && !allowWeekBucket) ||
-                              (opt.value === "month" && !allowMonthBucket);
-                            const isActive =
-                              (data?.bucketUnit ?? granularity) === opt.value;
-                            return (
-                              <button
-                                key={opt.value}
-                                type="button"
-                                disabled={disabled}
-                                title={
-                                  disabled
-                                    ? opt.value === "week"
-                                      ? "Chọn khoảng từ 8 ngày trở lên để nhóm theo tuần"
-                                      : "Chọn khoảng từ 90 ngày / 12 tháng để nhóm theo tháng"
-                                    : `Nhóm biểu đồ theo ${opt.label.toLowerCase()}`
-                                }
-                                onClick={() => {
-                                  setLoading(true);
-                                  setForceFresh(false);
-                                  setGranularity(opt.value);
-                                }}
-                                className={`px-3 py-1 rounded-full text-label-sm transition-all ${
-                                  disabled
-                                    ? "opacity-35 cursor-not-allowed text-light-on-surface-variant dark:text-[#9EB5AA]"
-                                    : isActive
-                                      ? "bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] font-semibold shadow-xs cursor-pointer"
-                                      : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white cursor-pointer"
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {isFirstLoad ? (
-                    <div className="h-60 rounded-xl bg-light-surface-container/60 dark:bg-white/[0.05] animate-pulse" />
-                  ) : (
-                    <SmoothTrendChart
-                      data={data?.timeseries ?? []}
-                      bucketUnit={data?.bucketUnit ?? granularity}
-                    />
-                  )}
-                </section>
-
-                {/* Conversion Funnel + Visitor Conversion Donut */}
-                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#0891B2]/14 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE] shrink-0">
-                        <Filter className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Phễu chuyển đổi hành vi (Conversion Funnel)
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Theo dõi khách đi qua từng bước: Truy cập → Tương tác
-                          → Click/Copy Link
-                        </p>
-                      </div>
-                    </div>
-                    <ConversionFunnelChart
-                      uniqueVisitors={
-                        data?.overview.effectiveUniqueVisitors ?? 0
-                      }
-                      uniqueEngaged={data?.overview.uniqueEngagedVisitors ?? 0}
-                      uniqueAnyLinkActors={
-                        data?.overview.uniqueAnyLinkActors ?? 0
-                      }
-                      uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
-                      uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
-                      engagedDwellCount={data?.overview.engagedDwellCount ?? 0}
-                      engagedScrollCount={
-                        data?.overview.engagedScrollCount ?? 0
-                      }
-                    />
-                  </article>
-
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
-                        <PieChart className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Visitor Conversion (Khách thực hiện Copy Link)
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Tỷ lệ khách duy nhất đã nhấn Copy Link trên tổng số
-                          Unique Visitors cùng kỳ
-                        </p>
-                      </div>
-                    </div>
-                    <ConversionDonutChart
-                      uniqueVisitors={
-                        data?.overview.effectiveUniqueVisitors ?? 0
-                      }
-                      uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
-                      uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
-                      conversionRate={data?.overview.copyLinkVisitorRate ?? 0}
-                    />
-                  </article>
-                </section>
-
-                {/* Peak Hours 24h + Retention Cohort Matrix */}
-                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA] shrink-0">
-                        <Clock className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Khung giờ cao điểm (Peak Hours · GMT+7)
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Phân bổ lượt xem theo 24 giờ trong ngày (màu cam: có
-                          lượt Copy/Click)
-                        </p>
-                      </div>
-                    </div>
-                    <PeakHoursChart data={data?.hourlyPattern ?? []} />
-                  </article>
-
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
-                        <Repeat className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Khách quay lại &amp; Retention Cohort
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Tỷ lệ khách quay lại nhiều phiên và ma trận giữ chân
-                          theo ngày (D0 → D7)
-                        </p>
-                      </div>
-                    </div>
-                    <RetentionCohortPanel
-                      retention={
-                        data?.retention ?? {
-                          newVisitors: 0,
-                          returningVisitors: 0,
-                          returningRatePct: 0,
-                          cohorts: [],
-                        }
-                      }
-                    />
-                  </article>
-                </section>
               </div>
-            )}
+            </section>
+          )}
 
-            {/* ============================================================== */}
-            {/* TAB 2: SHOP & LINKS + ENTRY/EXIT PATHS                         */}
-            {/* ============================================================== */}
-            {activeTab === "shops_links" && (
-              <div className="flex flex-col gap-4">
-                {/* Per-Shop Ranking Table */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2.5">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Store className="w-4 h-4 text-[#10B981]" />
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Bảng xếp hạng Shop
-                        </h2>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
-                          {sortedShops.length} shop
+          {/* Error Banner */}
+          {error && (
+            <section className="rounded-2xl p-4 bg-rose-50/90 dark:bg-rose-950/40 border border-rose-300/70 dark:border-rose-500/35 text-body-sm text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{error}</span>
+            </section>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 1: TỔNG QUAN (OVERVIEW)                                    */}
+          {/* ============================================================== */}
+          {activeTab === "overview" && (
+            <div className="flex flex-col gap-4">
+              {/* 8 KPI Cards (PostHog Web Analytics + Bio Store Conversion) */}
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                {isFirstLoad ? (
+                  Array.from({ length: 8 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.10] h-32 animate-pulse"
+                    />
+                  ))
+                ) : (
+                  <>
+                    {/* 1. Unique Visitors */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#2563EB]/35 dark:hover:border-[#60A5FA]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Unique Visitors
                         </span>
-                        {topEfficientShop && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/12 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
-                            <Award className="w-3 h-3" />
-                            Top hiệu quả: {topEfficientShop.shopName} (
-                            {topEfficientShop.efficiencyScore}/100)
-                          </span>
-                        )}
+                        <span className="w-8 h-8 rounded-xl bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA]">
+                          <Users className="w-4 h-4" />
+                        </span>
                       </div>
-                      <p className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        Điểm hiệu quả (0–100) kết hợp Copy Rate (55đ), Engaged
-                        (25đ), Click Rate (20đ) và làm mịn Bayesian chống nhiễu
-                        mẫu nhỏ — di chuột vào điểm để xem chi tiết
+                      <p className="font-headline text-3xl font-bold text-[#2563EB] dark:text-[#60A5FA] tabular-nums tracking-tight">
+                        {fmtNum(data?.overview.effectiveUniqueVisitors ?? 0)}
                       </p>
-                    </div>
-                    {selectedShop !== "all" && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setLoading(true);
-                          setSelectedShop("all");
-                        }}
-                        className="text-label-sm font-semibold text-[#10B981] hover:underline cursor-pointer"
-                      >
-                        Bỏ lọc · Xem tất cả shop
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-body-sm">
-                      <thead>
-                        <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <th className="py-2.5 pr-4">Shop</th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("efficiencyScore")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Hiệu quả
-                              <SortIcon
-                                active={shopSortKey === "efficiencyScore"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("visits")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Views
-                              <SortIcon
-                                active={shopSortKey === "visits"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("uniqueVisitors")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Visitors
-                              <SortIcon
-                                active={shopSortKey === "uniqueVisitors"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("engagedRatePct")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Engaged
-                              <SortIcon
-                                active={shopSortKey === "engagedRatePct"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("linkCopies")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Copy Links
-                              <SortIcon
-                                active={shopSortKey === "linkCopies"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("linkClicks")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Clicks
-                              <SortIcon
-                                active={shopSortKey === "linkClicks"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleShopSort("copyRatePct")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
-                            >
-                              Tỷ lệ Copy
-                              <SortIcon
-                                active={shopSortKey === "copyRatePct"}
-                                dir={shopSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 pl-3 text-right">Dwell / QR</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagedShops.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={9}
-                              className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
-                            >
-                              Chưa có dữ liệu shop nào trong khoảng thời gian
-                              này.
-                            </td>
-                          </tr>
-                        ) : (
-                          pagedShops.map((shop, idx) => {
-                            const rank = (shopPage - 1) * PAGE_SIZE + idx + 1;
-                            const isSelected = selectedShop === shop.shopDomain;
-                            return (
-                              <tr
-                                key={shop.shopDomain}
-                                onClick={() => {
-                                  setLoading(true);
-                                  setForceFresh(false);
-                                  setLinkPage(1);
-                                  setSelectedShop(
-                                    isSelected ? "all" : shop.shopDomain,
-                                  );
-                                }}
-                                className={`border-b border-light-outline-variant/25 dark:border-white/[0.06] cursor-pointer transition-colors ${
-                                  isSelected
-                                    ? "bg-[#10B981]/10 dark:bg-[#10B981]/15"
-                                    : "hover:bg-light-surface-container/60 dark:hover:bg-white/[0.04]"
-                                }`}
-                              >
-                                <td className="py-2.5 pr-4">
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="w-6 h-6 rounded-lg bg-light-surface-container dark:bg-white/[0.08] text-[11px] font-bold flex items-center justify-center text-light-on-surface-variant dark:text-[#B4C7BE] shrink-0">
-                                      {rank}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <div className="font-semibold text-light-on-surface dark:text-white truncate">
-                                        {shop.shopName}
-                                      </div>
-                                      <div className="text-[11px] font-mono text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
-                                        {shop.shopDomain}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-3 text-right align-middle">
-                                  <ShopEfficiencyBadge shop={shop} />
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
-                                  {fmtNum(shop.visits)}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                  {fmtNum(shop.uniqueVisitors)}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums text-xs">
-                                  <span className="px-2 py-0.5 rounded-full bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 text-[#0891B2] dark:text-[#22D3EE] font-semibold">
-                                    {fmtPct(shop.engagedRatePct)}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-bold text-[#EA580C] dark:text-[#FB923C]">
-                                  {fmtNum(shop.linkCopies)}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-medium text-[#D97706] dark:text-[#FBBF24]">
-                                  {fmtNum(shop.linkClicks)}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums">
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
-                                    {fmtPct(shop.copyRatePct)}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 pl-3 text-right tabular-nums text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                  {fmtDuration(shop.avgTimeSpentSec)} ·{" "}
-                                  {fmtNum(shop.qrOpens)} QR
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  {totalShopPages > 1 && (
-                    <div className="flex items-center justify-between pt-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                      <span>
-                        Trang {shopPage} / {totalShopPages}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={shopPage <= 1}
-                          onClick={() => setShopPage((p) => Math.max(1, p - 1))}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          Trước
-                        </button>
-                        <button
-                          type="button"
-                          disabled={shopPage >= totalShopPages}
-                          onClick={() =>
-                            setShopPage((p) => Math.min(totalShopPages, p + 1))
-                          }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
-                        >
-                          Sau
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge value={data?.deltas.uniqueVisitorsPct} />
+                        <span>
+                          Quay lại:{" "}
+                          <strong className="text-light-on-surface dark:text-white">
+                            {fmtPct(data?.retention.returningRatePct ?? 0)}
+                          </strong>
+                        </span>
                       </div>
-                    </div>
-                  )}
-                </section>
+                    </article>
 
-                {/* Link Impression Analytics (View-to-Copy, View-to-Click, Position Effectiveness & Scroll Reach) */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
-                        <Eye className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Link Impression Analytics (Hiển thị &amp; Hiệu quả vị trí)
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Đo lượt thẻ cửa hàng thực sự xuất hiện trong viewport (≥50% trong 600ms) để tính View-to-Copy, View-to-Click và tỷ lệ khách cuộn tới từng vị trí
+                    {/* 2. Page Views */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#7C3AED]/35 dark:hover:border-[#A78BFA]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Page Views
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA]">
+                          <Eye className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <p className="font-headline text-3xl font-bold text-[#7C3AED] dark:text-[#A78BFA] tabular-nums tracking-tight">
+                        {fmtNum(data?.overview.effectiveVisits ?? 0)}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge value={data?.deltas.pageviewsPct} />
+                        <span>
+                          $pageview:{" "}
+                          {fmtNum(data?.overview.totalWebPageviews ?? 0)}
+                        </span>
+                      </div>
+                    </article>
+
+                    {/* 3. Sessions & Bounce Rate */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#0891B2]/35 dark:hover:border-[#22D3EE]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Sessions &amp; Bounce
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE]">
+                          <Activity className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <p className="font-headline text-3xl font-bold text-[#0891B2] dark:text-[#22D3EE] tabular-nums tracking-tight">
+                          {fmtNum(data?.overview.totalSessions ?? 0)}
                         </p>
+                        <span className="text-xs font-semibold text-amber-600 dark:text-amber-300 tabular-nums">
+                          {fmtPct(data?.overview.bounceRatePct ?? 0)} bounce
+                        </span>
                       </div>
-                    </div>
-                  </div>
-                  <LinkImpressionPanel
-                    links={data?.links ?? []}
-                    positionStats={data?.positionStats ?? []}
-                    totalImpressions={data?.overview.totalLinkImpressions ?? 0}
-                    viewToCopyRatePct={data?.overview.viewToCopyRatePct ?? null}
-                    viewToClickRatePct={data?.overview.viewToClickRatePct ?? null}
-                  />
-                </section>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge value={data?.deltas.sessionsPct} />
+                        <span>
+                          TB{" "}
+                          {fmtDuration(
+                            data?.overview.avgSessionDurationSec ?? 0,
+                          )}
+                        </span>
+                      </div>
+                    </article>
 
-                {/* Per-Link Performance Table */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <Link2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" />
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                        Hiệu suất từng Link trong Shop
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
-                        {filteredLinks.length} link
-                      </span>
-                    </div>
-                    <div className="relative w-full sm:w-64">
-                      <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-[#9EB5AA]" />
-                      <input
-                        type="search"
-                        value={linkSearch}
-                        onChange={(e) => {
-                          setLinkSearch(e.target.value);
-                          setLinkPage(1);
-                        }}
-                        placeholder="Tìm theo tên link, domain, shop..."
-                        className="w-full pl-8 pr-3 py-1.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/50 dark:border-white/[0.10] text-label-sm text-light-on-surface dark:text-white placeholder:text-light-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
-                      />
-                    </div>
-                  </div>
+                    {/* 4. Engaged Visitors */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#0284C7]/35 dark:hover:border-[#38BDF8]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Khách Engaged
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#0284C7]/12 dark:bg-[#0EA5E9]/20 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8]">
+                          <Sparkles className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <p className="font-headline text-3xl font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums tracking-tight">
+                          {fmtNum(data?.overview.uniqueEngagedVisitors ?? 0)}
+                        </p>
+                        <span className="text-xs font-bold text-[#047857] dark:text-[#6EE7B7] tabular-nums">
+                          {fmtPct(data?.overview.engagedVisitorRate ?? 0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge
+                          value={data?.deltas.engagedRateDiffPts}
+                          suffix="đ%"
+                        />
+                        <span>
+                          Cuộn TB{" "}
+                          {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
+                        </span>
+                      </div>
+                    </article>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-body-sm">
-                      <thead>
-                        <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <th className="py-2.5 pr-4">
-                            <button
-                              type="button"
-                              onClick={() => toggleLinkSort("position")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Link trong Shop
-                              <SortIcon
-                                active={linkSortKey === "position"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3">Shop</th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleLinkSort("impressions")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Impressions
-                              <SortIcon
-                                active={linkSortKey === "impressions"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleLinkSort("copyCount")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Copy Links
-                              <SortIcon
-                                active={linkSortKey === "copyCount"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => toggleLinkSort("clickCount")}
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Click Link
-                              <SortIcon
-                                active={linkSortKey === "clickCount"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleLinkSort("viewToCopyRatePct")
-                              }
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              View → Copy
-                              <SortIcon
-                                active={linkSortKey === "viewToCopyRatePct"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleLinkSort("viewToClickRatePct")
-                              }
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              View → Click
-                              <SortIcon
-                                active={linkSortKey === "viewToClickRatePct"}
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                          <th className="py-2.5 pl-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                toggleLinkSort("copyRateOfShopVisitorsPct")
-                              }
-                              className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
-                            >
-                              Copy / Khách
-                              <SortIcon
-                                active={
-                                  linkSortKey === "copyRateOfShopVisitorsPct"
-                                }
-                                dir={linkSortDir}
-                              />
-                            </button>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {pagedLinks.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={8}
-                              className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
-                            >
-                              Chưa có dữ liệu hiển thị, Copy Link hoặc Click Link nào.
-                            </td>
-                          </tr>
-                        ) : (
-                          pagedLinks.map((link) => {
-                            const barPct = Math.round(
-                              (link.copyCount / maxLinkCopies) * 100,
-                            );
-                            return (
-                              <tr
-                                key={`${link.shopDomain}-${link.linkTitle}-${link.linkUrl}`}
-                                className="border-b border-light-outline-variant/25 dark:border-white/[0.06] hover:bg-light-surface-container/50 dark:hover:bg-white/[0.04]"
-                              >
-                                <td className="py-2.5 pr-4 min-w-[220px]">
-                                  <div className="flex items-center gap-2">
-                                    {link.position > 0 && (
-                                      <span className="inline-flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold bg-[#10B981]/12 text-[#047857] dark:text-[#6EE7B7] shrink-0">
-                                        #{link.position}
-                                      </span>
-                                    )}
-                                    <div className="min-w-0">
-                                      <div className="font-semibold text-light-on-surface dark:text-white truncate">
-                                        {link.linkTitle}
-                                      </div>
-                                      <div className="text-[11px] font-mono text-light-primary/85 dark:text-[#7BD8B1] truncate">
-                                        {link.linkDomain || link.linkUrl}
-                                        {link.avgTimeToCopySec > 0 && (
-                                          <span className="ml-2 text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                            · TB{" "}
-                                            {fmtDuration(link.avgTimeToCopySec)}{" "}
-                                            để copy
-                                          </span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                  <div className="mt-1.5 h-1.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
-                                    <div
-                                      className="h-full rounded-full bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#10B981]"
-                                      style={{ width: `${barPct}%` }}
-                                    />
-                                  </div>
-                                </td>
-                                <td className="py-2.5 px-3 font-mono text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                  {link.shopDomain}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums">
-                                  {link.impressions > 0 ? (
-                                    <div>
-                                      <div className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                        {fmtNum(link.impressions)}
-                                      </div>
-                                      {link.scrollReachPct !== null && (
-                                        <div className="text-[10px] text-[#0891B2] dark:text-[#22D3EE]">
-                                          {fmtPct(link.scrollReachPct)} cuộn tới
-                                        </div>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
-                                      --
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums">
-                                  <div className="font-bold text-[#EA580C] dark:text-[#FB923C]">
-                                    {fmtNum(link.copyCount)}
-                                  </div>
-                                  {link.uniqueCopiers > 0 && (
-                                    <div className="text-[10px] text-[#0284C7] dark:text-[#38BDF8]">
-                                      {fmtNum(link.uniqueCopiers)} khách
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums font-medium text-[#7C3AED] dark:text-[#A78BFA]">
-                                  {fmtNum(link.clickCount)}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums">
-                                  {link.viewToCopyRatePct !== null ? (
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
-                                      {fmtPct(link.viewToCopyRatePct)}
-                                    </span>
-                                  ) : (
-                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
-                                      --
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 px-3 text-right tabular-nums">
-                                  {link.viewToClickRatePct !== null ? (
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#A78BFA] font-semibold text-xs">
-                                      {fmtPct(link.viewToClickRatePct)}
-                                    </span>
-                                  ) : (
-                                    <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
-                                      --
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-2.5 pl-3 text-right tabular-nums">
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#D5E6DE] font-semibold text-xs">
-                                    {fmtPct(link.copyRateOfShopVisitorsPct)}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                    {/* 5. Total Copy Links */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#EA580C]/35 dark:hover:border-[#FB923C]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Copy Links
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#EA580C]/12 dark:bg-[#F97316]/20 flex items-center justify-center text-[#EA580C] dark:text-[#FB923C]">
+                          <Copy className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <p className="font-headline text-3xl font-bold text-[#EA580C] dark:text-[#FB923C] tabular-nums tracking-tight">
+                        {fmtNum(data?.overview.totalLinkCopies ?? 0)}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge value={data?.deltas.linkCopiesPct} />
+                        <span>
+                          Click:{" "}
+                          <strong className="text-[#D97706] dark:text-[#FBBF24]">
+                            {fmtNum(data?.overview.totalLinkClicks ?? 0)}
+                          </strong>
+                        </span>
+                      </div>
+                    </article>
 
-                  {totalLinkPages > 1 && (
-                    <div className="flex items-center justify-between pt-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
-                      <span>
-                        Trang {linkPage} / {totalLinkPages} (
-                        {filteredLinks.length} link)
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={linkPage <= 1}
-                          onClick={() => setLinkPage((p) => Math.max(1, p - 1))}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                    {/* 6. Unique Copiers */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#0284C7]/35 dark:hover:border-[#38BDF8]/35 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Unique Copiers
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#0284C7]/12 dark:bg-[#0EA5E9]/20 flex items-center justify-center text-[#0284C7] dark:text-[#38BDF8]">
+                          <UserCheck className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <p className="font-headline text-3xl font-bold text-[#0284C7] dark:text-[#38BDF8] tabular-nums tracking-tight">
+                        {fmtNum(data?.overview.uniqueLinkCopiers ?? 0)}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <DeltaBadge value={data?.deltas.uniqueCopiersPct} />
+                        <span>
+                          Mọi hành động:{" "}
+                          {fmtNum(data?.overview.uniqueAnyLinkActors ?? 0)}
+                        </span>
+                      </div>
+                    </article>
+
+                    {/* 7. Conversion Rate */}
+                    <article className="liquid-glass-card rounded-2xl p-4 bg-gradient-to-br from-[#10B981]/[0.12] via-[#10B981]/[0.06] to-light-surface-container-lowest/85 dark:from-[#10B981]/[0.18] dark:via-[#10B981]/[0.09] dark:to-[#111B17]/82 border border-[#10B981]/35 dark:border-[#34D399]/35 hover:border-[#10B981]/55 dark:hover:border-[#34D399]/55 transition-colors flex flex-col justify-between gap-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-semibold text-[#047857] dark:text-[#6EE7B7]">
+                          Copy Conversion
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-[#16A34A]/15 dark:bg-[#34D399]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399]">
+                          <Target className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <p className="font-headline text-3xl font-bold text-[#16A34A] dark:text-[#34D399] tabular-nums tracking-tight">
+                        {fmtPct(data?.overview.copyLinkVisitorRate ?? 0)}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#B4C7BE]">
+                        <DeltaBadge
+                          value={data?.deltas.conversionRateDiffPts}
+                          suffix="đ%"
+                        />
+                        <span>
+                          Link Action:{" "}
+                          <strong className="text-[#047857] dark:text-[#6EE7B7]">
+                            {fmtPct(data?.overview.anyLinkActionRate ?? 0)}
+                          </strong>
+                        </span>
+                      </div>
+                    </article>
+
+                    {/* 8. Web Vitals & Health Quick Card */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("health")}
+                      className="group text-left liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] hover:border-[#10B981]/45 transition-colors flex flex-col justify-between gap-2.5 cursor-pointer"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-label-sm font-medium text-light-on-surface-variant dark:text-[#A4B9AE]">
+                          Web Vitals &amp; Lỗi
+                        </span>
+                        <span className="w-8 h-8 rounded-xl bg-amber-500/12 dark:bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-300">
+                          <Gauge className="w-4 h-4" />
+                        </span>
+                      </div>
+                      <div className="flex items-baseline gap-2">
+                        <span
+                          className={`font-headline text-3xl font-bold tabular-nums tracking-tight ${lcpBadge.color}`}
                         >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                          Trước
-                        </button>
-                        <button
-                          type="button"
-                          disabled={linkPage >= totalLinkPages}
-                          onClick={() =>
-                            setLinkPage((p) => Math.min(totalLinkPages, p + 1))
+                          {lcpBadge.text}
+                        </span>
+                        <span className="text-xs font-semibold text-light-on-surface-variant dark:text-[#9EB5AA]">
+                          LCP p75
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <span
+                          className={
+                            totalIssuesCount > 0
+                              ? "text-rose-600 dark:text-rose-300 font-semibold"
+                              : "text-[#047857] dark:text-[#6EE7B7] font-semibold"
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
                         >
-                          Sau
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                          {totalIssuesCount > 0
+                            ? `${totalIssuesCount} lỗi / friction`
+                            : "0 lỗi ghi nhận"}
+                        </span>
+                        <span className="inline-flex items-center gap-0.5 text-[#10B981] font-medium group-hover:translate-x-0.5 transition-transform">
+                          Chi tiết <ArrowRight className="w-3 h-3" />
+                        </span>
                       </div>
-                    </div>
-                  )}
-                </section>
+                    </button>
+                  </>
+                )}
+              </section>
 
-                {/* PostHog Entry & Exit Paths Table */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+              {/* Smooth Area / Line / Bar Trend Chart */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="flex items-start gap-2.5">
-                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA] shrink-0">
-                      <Route className="w-4 h-4" />
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#2563EB]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                      <TrendingUp className="w-4 h-4" />
                     </span>
                     <div>
                       <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                        Đường dẫn vào &amp; thoát trang (Entry → Exit Paths)
+                        Traffic &amp; Copy Link Trend
                       </h2>
                       <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        Dữ liệu phiên từ PostHog Web Analytics: trang đầu tiên,
-                        trang cuối cùng, thời lượng và Bounce Rate
+                        Xu hướng Visitors, Page Views, Engaged, Copy Links và
+                        Conversion Rate theo{" "}
+                        {data?.bucketUnit === "hour"
+                          ? "từng giờ (GMT+7)"
+                          : data?.bucketUnit === "week"
+                            ? "từng tuần"
+                            : data?.bucketUnit === "month"
+                              ? "từng tháng"
+                              : "từng ngày"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Layers className="w-3.5 h-3.5 text-[#0891B2] dark:text-[#22D3EE]" />
+                      <span>Đơn vị cột:</span>
+                    </span>
+                    {isSingleDayRange ? (
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-label-sm font-semibold bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                        <Clock className="w-3.5 h-3.5" />
+                        Theo giờ
+                      </span>
+                    ) : (
+                      <div className="inline-flex items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06]">
+                        {GRANULARITY_OPTIONS.map((opt) => {
+                          const disabled =
+                            (opt.value === "week" && !allowWeekBucket) ||
+                            (opt.value === "month" && !allowMonthBucket);
+                          const isActive =
+                            (data?.bucketUnit ?? granularity) === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              disabled={disabled}
+                              title={
+                                disabled
+                                  ? opt.value === "week"
+                                    ? "Chọn khoảng từ 8 ngày trở lên để nhóm theo tuần"
+                                    : "Chọn khoảng từ 90 ngày / 12 tháng để nhóm theo tháng"
+                                  : `Nhóm biểu đồ theo ${opt.label.toLowerCase()}`
+                              }
+                              onClick={() => {
+                                setLoading(true);
+                                setForceFresh(false);
+                                setGranularity(opt.value);
+                              }}
+                              className={`px-3 py-1 rounded-full text-label-sm transition-all ${
+                                disabled
+                                  ? "opacity-35 cursor-not-allowed text-light-on-surface-variant dark:text-[#9EB5AA]"
+                                  : isActive
+                                    ? "bg-light-primary dark:bg-[#10B981] text-white dark:text-[#052E20] font-semibold shadow-xs cursor-pointer"
+                                    : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white cursor-pointer"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {isFirstLoad ? (
+                  <div className="h-60 rounded-xl bg-light-surface-container/60 dark:bg-white/[0.05] animate-pulse" />
+                ) : (
+                  <SmoothTrendChart
+                    data={data?.timeseries ?? []}
+                    bucketUnit={data?.bucketUnit ?? granularity}
+                  />
+                )}
+              </section>
+
+              {/* Conversion Funnel + Visitor Conversion Donut */}
+              <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#0891B2]/14 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE] shrink-0">
+                      <Filter className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Phễu chuyển đổi hành vi (Conversion Funnel)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Theo dõi khách đi qua từng bước: Truy cập → Tương tác →
+                        Click/Copy Link
+                      </p>
+                    </div>
+                  </div>
+                  <ConversionFunnelChart
+                    uniqueVisitors={data?.overview.effectiveUniqueVisitors ?? 0}
+                    uniqueEngaged={data?.overview.uniqueEngagedVisitors ?? 0}
+                    uniqueAnyLinkActors={
+                      data?.overview.uniqueAnyLinkActors ?? 0
+                    }
+                    uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
+                    uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
+                    engagedDwellCount={data?.overview.engagedDwellCount ?? 0}
+                    engagedScrollCount={data?.overview.engagedScrollCount ?? 0}
+                  />
+                </article>
+
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
+                      <PieChart className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Visitor Conversion (Khách thực hiện Copy Link)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Tỷ lệ khách duy nhất đã nhấn Copy Link trên tổng số
+                        Unique Visitors cùng kỳ
+                      </p>
+                    </div>
+                  </div>
+                  <ConversionDonutChart
+                    uniqueVisitors={data?.overview.effectiveUniqueVisitors ?? 0}
+                    uniqueCopiers={data?.overview.uniqueLinkCopiers ?? 0}
+                    uniqueClickers={data?.overview.uniqueLinkClickers ?? 0}
+                    conversionRate={data?.overview.copyLinkVisitorRate ?? 0}
+                  />
+                </article>
+              </section>
+
+              {/* Peak Hours 24h + Retention Cohort Matrix */}
+              <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA] shrink-0">
+                      <Clock className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Khung giờ cao điểm (Peak Hours · GMT+7)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Phân bổ lượt xem theo 24 giờ trong ngày (màu cam: có
+                        lượt Copy/Click)
+                      </p>
+                    </div>
+                  </div>
+                  <PeakHoursChart data={data?.hourlyPattern ?? []} />
+                </article>
+
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
+                      <Repeat className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Khách quay lại &amp; Retention Cohort
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Tỷ lệ khách quay lại nhiều phiên và ma trận giữ chân
+                        theo ngày (D0 → D7)
+                      </p>
+                    </div>
+                  </div>
+                  <RetentionCohortPanel
+                    retention={
+                      data?.retention ?? {
+                        newVisitors: 0,
+                        returningVisitors: 0,
+                        returningRatePct: 0,
+                        cohorts: [],
+                      }
+                    }
+                  />
+                </article>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 2: SHOP & LINKS + ENTRY/EXIT PATHS                         */}
+          {/* ============================================================== */}
+          {activeTab === "shops_links" && (
+            <div className="flex flex-col gap-4">
+              {/* Per-Shop Ranking Table */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2.5">
+                  <div className="flex flex-col gap-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Store className="w-4 h-4 text-[#10B981]" />
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Bảng xếp hạng Shop
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
+                        {sortedShops.length} shop
+                      </span>
+                      {topEfficientShop && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#10B981]/12 dark:bg-[#10B981]/20 text-[#047857] dark:text-[#6EE7B7]">
+                          <Award className="w-3 h-3" />
+                          Top hiệu quả: {topEfficientShop.shopName} (
+                          {topEfficientShop.efficiencyScore}/100)
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Điểm hiệu quả (0–100) kết hợp Copy Rate (55đ), Engaged
+                      (25đ), Click Rate (20đ) và làm mịn Bayesian chống nhiễu
+                      mẫu nhỏ — di chuột vào điểm để xem chi tiết
+                    </p>
+                  </div>
+                  {selectedShop !== "all" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoading(true);
+                        setSelectedShop("all");
+                      }}
+                      className="text-label-sm font-semibold text-[#10B981] hover:underline cursor-pointer"
+                    >
+                      Bỏ lọc · Xem tất cả shop
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <th className="py-2.5 pr-4">Shop</th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("efficiencyScore")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Hiệu quả
+                            <SortIcon
+                              active={shopSortKey === "efficiencyScore"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("visits")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Views
+                            <SortIcon
+                              active={shopSortKey === "visits"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("uniqueVisitors")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Visitors
+                            <SortIcon
+                              active={shopSortKey === "uniqueVisitors"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("engagedRatePct")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Engaged
+                            <SortIcon
+                              active={shopSortKey === "engagedRatePct"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("linkCopies")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Copy Links
+                            <SortIcon
+                              active={shopSortKey === "linkCopies"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("linkClicks")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Clicks
+                            <SortIcon
+                              active={shopSortKey === "linkClicks"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleShopSort("copyRatePct")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white"
+                          >
+                            Tỷ lệ Copy
+                            <SortIcon
+                              active={shopSortKey === "copyRatePct"}
+                              dir={shopSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 pl-3 text-right">Dwell / QR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedShops.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={9}
+                            className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
+                          >
+                            Chưa có dữ liệu shop nào trong khoảng thời gian này.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedShops.map((shop, idx) => {
+                          const rank = (shopPage - 1) * PAGE_SIZE + idx + 1;
+                          const isSelected = selectedShop === shop.shopDomain;
+                          return (
+                            <tr
+                              key={shop.shopDomain}
+                              onClick={() => {
+                                setLoading(true);
+                                setForceFresh(false);
+                                setLinkPage(1);
+                                setSelectedShop(
+                                  isSelected ? "all" : shop.shopDomain,
+                                );
+                              }}
+                              className={`border-b border-light-outline-variant/25 dark:border-white/[0.06] cursor-pointer transition-colors ${
+                                isSelected
+                                  ? "bg-[#10B981]/10 dark:bg-[#10B981]/15"
+                                  : "hover:bg-light-surface-container/60 dark:hover:bg-white/[0.04]"
+                              }`}
+                            >
+                              <td className="py-2.5 pr-4">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="w-6 h-6 rounded-lg bg-light-surface-container dark:bg-white/[0.08] text-[11px] font-bold flex items-center justify-center text-light-on-surface-variant dark:text-[#B4C7BE] shrink-0">
+                                    {rank}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-light-on-surface dark:text-white truncate">
+                                      {shop.shopName}
+                                    </div>
+                                    <div className="text-[11px] font-mono text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                                      {shop.shopDomain}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-right align-middle">
+                                <ShopEfficiencyBadge shop={shop} />
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#7C3AED] dark:text-[#A78BFA]">
+                                {fmtNum(shop.visits)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                {fmtNum(shop.uniqueVisitors)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums text-xs">
+                                <span className="px-2 py-0.5 rounded-full bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 text-[#0891B2] dark:text-[#22D3EE] font-semibold">
+                                  {fmtPct(shop.engagedRatePct)}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-bold text-[#EA580C] dark:text-[#FB923C]">
+                                {fmtNum(shop.linkCopies)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-medium text-[#D97706] dark:text-[#FBBF24]">
+                                {fmtNum(shop.linkClicks)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
+                                  {fmtPct(shop.copyRatePct)}
+                                </span>
+                              </td>
+                              <td className="py-2.5 pl-3 text-right tabular-nums text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                                {fmtDuration(shop.avgTimeSpentSec)} ·{" "}
+                                {fmtNum(shop.qrOpens)} QR
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {totalShopPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                    <span>
+                      Trang {shopPage} / {totalShopPages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={shopPage <= 1}
+                        onClick={() => setShopPage((p) => Math.max(1, p - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={shopPage >= totalShopPages}
+                        onClick={() =>
+                          setShopPage((p) => Math.min(totalShopPages, p + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                      >
+                        Sau
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Link Impression Analytics (View-to-Copy, View-to-Click, Position Effectiveness & Scroll Reach) */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#047857] dark:text-[#34D399] shrink-0">
+                      <Eye className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Link Impression Analytics (Hiển thị &amp; Hiệu quả vị
+                        trí)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Đo lượt thẻ cửa hàng thực sự xuất hiện trong viewport
+                        (≥50% trong 600ms) để tính View-to-Copy, View-to-Click
+                        và tỷ lệ khách cuộn tới từng vị trí
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                <LinkImpressionPanel
+                  links={data?.links ?? []}
+                  positionStats={data?.positionStats ?? []}
+                  totalImpressions={data?.overview.totalLinkImpressions ?? 0}
+                  viewToCopyRatePct={data?.overview.viewToCopyRatePct ?? null}
+                  viewToClickRatePct={data?.overview.viewToClickRatePct ?? null}
+                />
+              </section>
+
+              {/* Per-Link Performance Table */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" />
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Hiệu suất từng Link trong Shop
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
+                      {filteredLinks.length} link
+                    </span>
+                  </div>
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-light-on-surface-variant dark:text-[#9EB5AA]" />
+                    <input
+                      type="search"
+                      value={linkSearch}
+                      onChange={(e) => {
+                        setLinkSearch(e.target.value);
+                        setLinkPage(1);
+                      }}
+                      placeholder="Tìm theo tên link, domain, shop..."
+                      className="w-full pl-8 pr-3 py-1.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/50 dark:border-white/[0.10] text-label-sm text-light-on-surface dark:text-white placeholder:text-light-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-[#10B981]/50"
+                    />
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <th className="py-2.5 pr-4">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("position")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Link trong Shop
+                            <SortIcon
+                              active={linkSortKey === "position"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3">Shop</th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("impressions")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Impressions
+                            <SortIcon
+                              active={linkSortKey === "impressions"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("copyCount")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Copy Links
+                            <SortIcon
+                              active={linkSortKey === "copyCount"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("clickCount")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Click Link
+                            <SortIcon
+                              active={linkSortKey === "clickCount"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("viewToCopyRatePct")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            View → Copy
+                            <SortIcon
+                              active={linkSortKey === "viewToCopyRatePct"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => toggleLinkSort("viewToClickRatePct")}
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            View → Click
+                            <SortIcon
+                              active={linkSortKey === "viewToClickRatePct"}
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                        <th className="py-2.5 pl-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              toggleLinkSort("copyRateOfShopVisitorsPct")
+                            }
+                            className="cursor-pointer hover:text-light-on-surface dark:hover:text-white whitespace-nowrap"
+                          >
+                            Copy / Khách
+                            <SortIcon
+                              active={
+                                linkSortKey === "copyRateOfShopVisitorsPct"
+                              }
+                              dir={linkSortDir}
+                            />
+                          </button>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pagedLinks.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={8}
+                            className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
+                          >
+                            Chưa có dữ liệu hiển thị, Copy Link hoặc Click Link
+                            nào.
+                          </td>
+                        </tr>
+                      ) : (
+                        pagedLinks.map((link) => {
+                          const barPct = Math.round(
+                            (link.copyCount / maxLinkCopies) * 100,
+                          );
+                          return (
+                            <tr
+                              key={`${link.shopDomain}-${link.linkTitle}-${link.linkUrl}`}
+                              className="border-b border-light-outline-variant/25 dark:border-white/[0.06] hover:bg-light-surface-container/50 dark:hover:bg-white/[0.04]"
+                            >
+                              <td className="py-2.5 pr-4 min-w-[220px]">
+                                <div className="flex items-center gap-2">
+                                  {link.position > 0 && (
+                                    <span className="inline-flex items-center justify-center w-5 h-5 rounded text-[11px] font-bold bg-[#10B981]/12 text-[#047857] dark:text-[#6EE7B7] shrink-0">
+                                      #{link.position}
+                                    </span>
+                                  )}
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-light-on-surface dark:text-white truncate">
+                                      {link.linkTitle}
+                                    </div>
+                                    <div className="text-[11px] font-mono text-light-primary/85 dark:text-[#7BD8B1] truncate">
+                                      {link.linkDomain || link.linkUrl}
+                                      {link.avgTimeToCopySec > 0 && (
+                                        <span className="ml-2 text-light-on-surface-variant dark:text-[#9EB5AA]">
+                                          · TB{" "}
+                                          {fmtDuration(link.avgTimeToCopySec)}{" "}
+                                          để copy
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="mt-1.5 h-1.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full bg-gradient-to-r from-[#EA580C] via-[#F59E0B] to-[#10B981]"
+                                    style={{ width: `${barPct}%` }}
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                                {link.shopDomain}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums">
+                                {link.impressions > 0 ? (
+                                  <div>
+                                    <div className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                      {fmtNum(link.impressions)}
+                                    </div>
+                                    {link.scrollReachPct !== null && (
+                                      <div className="text-[10px] text-[#0891B2] dark:text-[#22D3EE]">
+                                        {fmtPct(link.scrollReachPct)} cuộn tới
+                                      </div>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                    --
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums">
+                                <div className="font-bold text-[#EA580C] dark:text-[#FB923C]">
+                                  {fmtNum(link.copyCount)}
+                                </div>
+                                {link.uniqueCopiers > 0 && (
+                                  <div className="text-[10px] text-[#0284C7] dark:text-[#38BDF8]">
+                                    {fmtNum(link.uniqueCopiers)} khách
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums font-medium text-[#7C3AED] dark:text-[#A78BFA]">
+                                {fmtNum(link.clickCount)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums">
+                                {link.viewToCopyRatePct !== null ? (
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs">
+                                    {fmtPct(link.viewToCopyRatePct)}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                    --
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right tabular-nums">
+                                {link.viewToClickRatePct !== null ? (
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 text-[#7C3AED] dark:text-[#A78BFA] font-semibold text-xs">
+                                    {fmtPct(link.viewToClickRatePct)}
+                                  </span>
+                                ) : (
+                                  <span className="text-xs text-light-on-surface-variant/60 dark:text-[#9EB5AA]/50">
+                                    --
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 pl-3 text-right tabular-nums">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#D5E6DE] font-semibold text-xs">
+                                  {fmtPct(link.copyRateOfShopVisitorsPct)}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {totalLinkPages > 1 && (
+                  <div className="flex items-center justify-between pt-2 text-xs text-light-on-surface-variant dark:text-[#9EB5AA]">
+                    <span>
+                      Trang {linkPage} / {totalLinkPages} (
+                      {filteredLinks.length} link)
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={linkPage <= 1}
+                        onClick={() => setLinkPage((p) => Math.max(1, p - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={linkPage >= totalLinkPages}
+                        onClick={() =>
+                          setLinkPage((p) => Math.min(totalLinkPages, p + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-white/[0.08] disabled:opacity-40 cursor-pointer"
+                      >
+                        Sau
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* PostHog Entry & Exit Paths Table */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#7C3AED]/12 dark:bg-[#8B5CF6]/20 flex items-center justify-center text-[#7C3AED] dark:text-[#A78BFA] shrink-0">
+                    <Route className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Đường dẫn vào &amp; thoát trang (Entry → Exit Paths)
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      Dữ liệu phiên từ PostHog Web Analytics: trang đầu tiên,
+                      trang cuối cùng, thời lượng và Bounce Rate
+                    </p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <th className="py-2 pr-3">Entry Path → Exit Path</th>
+                        <th className="py-2 px-3 text-right">Sessions</th>
+                        <th className="py-2 px-3 text-right">Pageviews</th>
+                        <th className="py-2 px-3 text-right">Bounce Rate</th>
+                        <th className="py-2 pl-3 text-right">Thời lượng TB</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data?.pagePaths ?? []).length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="py-6 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
+                          >
+                            Chưa có dữ liệu đường dẫn phiên.
+                          </td>
+                        </tr>
+                      ) : (
+                        (data?.pagePaths ?? []).map((p) => (
+                          <tr
+                            key={`${p.entryPath}::${p.exitPath}`}
+                            className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
+                          >
+                            <td className="py-2 pr-3 font-mono text-xs text-light-on-surface dark:text-white">
+                              <span>{p.entryPath}</span>
+                              {p.exitPath !== p.entryPath && (
+                                <span className="text-[#10B981] font-semibold">
+                                  {" "}
+                                  → {p.exitPath}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                              {fmtNum(p.sessions)}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums text-light-on-surface-variant dark:text-[#B4C7BE]">
+                              {fmtNum(p.pageviews)}
+                            </td>
+                            <td className="py-2 px-3 text-right tabular-nums">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
+                                  p.bounceRatePct >= 65
+                                    ? "bg-rose-500/12 text-rose-600 dark:text-rose-300"
+                                    : p.bounceRatePct >= 40
+                                      ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
+                                      : "bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7]"
+                                }`}
+                              >
+                                {fmtPct(p.bounceRatePct)}
+                              </span>
+                            </td>
+                            <td className="py-2 pl-3 text-right tabular-nums font-medium text-[#0891B2] dark:text-[#22D3EE]">
+                              {fmtDuration(p.avgDurationSec)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 3: TRAFFIC & KHÁN GIẢ (AUDIENCE)                           */}
+          {/* ============================================================== */}
+          {activeTab === "audience" && (
+            <div className="flex flex-col gap-4">
+              {/* Acquisition Channels + Referrer/UTM Donut */}
+              <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE] shrink-0">
+                      <Activity className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Kênh thu hút (PostHog Channels)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Phân loại tự động Direct, Organic Social, Referral kèm
+                        Bounce Rate &amp; thời lượng phiên
                       </p>
                     </div>
                   </div>
@@ -2168,61 +2579,41 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                     <table className="w-full text-left border-collapse text-body-sm">
                       <thead>
                         <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <th className="py-2 pr-3">Entry Path → Exit Path</th>
-                          <th className="py-2 px-3 text-right">Sessions</th>
-                          <th className="py-2 px-3 text-right">Pageviews</th>
-                          <th className="py-2 px-3 text-right">Bounce Rate</th>
-                          <th className="py-2 pl-3 text-right">
-                            Thời lượng TB
-                          </th>
+                          <th className="py-2 pr-3">Kênh</th>
+                          <th className="py-2 px-2 text-right">Sessions</th>
+                          <th className="py-2 px-2 text-right">Bounce</th>
+                          <th className="py-2 pl-2 text-right">TB Phiên</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {(data?.pagePaths ?? []).length === 0 ? (
+                        {(data?.channels ?? []).length === 0 ? (
                           <tr>
                             <td
-                              colSpan={5}
+                              colSpan={4}
                               className="py-6 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
                             >
-                              Chưa có dữ liệu đường dẫn phiên.
+                              Chưa có dữ liệu kênh phiên.
                             </td>
                           </tr>
                         ) : (
-                          (data?.pagePaths ?? []).map((p) => (
+                          (data?.channels ?? []).map((ch) => (
                             <tr
-                              key={`${p.entryPath}::${p.exitPath}`}
+                              key={ch.channel}
                               className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
                             >
-                              <td className="py-2 pr-3 font-mono text-xs text-light-on-surface dark:text-white">
-                                <span>{p.entryPath}</span>
-                                {p.exitPath !== p.entryPath && (
-                                  <span className="text-[#10B981] font-semibold">
-                                    {" "}
-                                    → {p.exitPath}
-                                  </span>
-                                )}
+                              <td className="py-2.5 pr-3 font-semibold text-light-on-surface dark:text-white">
+                                {ch.channel}
                               </td>
-                              <td className="py-2 px-3 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                {fmtNum(p.sessions)}
+                              <td className="py-2.5 px-2 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                {fmtNum(ch.sessions)}
                               </td>
-                              <td className="py-2 px-3 text-right tabular-nums text-light-on-surface-variant dark:text-[#B4C7BE]">
-                                {fmtNum(p.pageviews)}
-                              </td>
-                              <td className="py-2 px-3 text-right tabular-nums">
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
-                                    p.bounceRatePct >= 65
-                                      ? "bg-rose-500/12 text-rose-600 dark:text-rose-300"
-                                      : p.bounceRatePct >= 40
-                                        ? "bg-amber-500/12 text-amber-700 dark:text-amber-300"
-                                        : "bg-[#10B981]/14 text-[#047857] dark:text-[#6EE7B7]"
-                                  }`}
-                                >
-                                  {fmtPct(p.bounceRatePct)}
+                              <td className="py-2.5 px-2 text-right tabular-nums text-xs">
+                                <span className="px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#D5E6DE] font-semibold">
+                                  {fmtPct(ch.bounceRatePct)}
                                 </span>
                               </td>
-                              <td className="py-2 pl-3 text-right tabular-nums font-medium text-[#0891B2] dark:text-[#22D3EE]">
-                                {fmtDuration(p.avgDurationSec)}
+                              <td className="py-2.5 pl-2 text-right tabular-nums text-[#0891B2] dark:text-[#22D3EE] font-medium">
+                                {fmtDuration(ch.avgDurationSec)}
                               </td>
                             </tr>
                           ))
@@ -2230,842 +2621,761 @@ ANALYTICS_ACCESS_KEY="mat-khau-cua-ban"`}
                       </tbody>
                     </table>
                   </div>
-                </section>
-              </div>
-            )}
+                </article>
 
-            {/* ============================================================== */}
-            {/* TAB 3: TRAFFIC & KHÁN GIẢ (AUDIENCE)                           */}
-            {/* ============================================================== */}
-            {activeTab === "audience" && (
-              <div className="flex flex-col gap-4">
-                {/* Acquisition Channels + Referrer/UTM Donut */}
-                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#0891B2]/12 dark:bg-[#06B6D4]/20 flex items-center justify-center text-[#0891B2] dark:text-[#22D3EE] shrink-0">
-                        <Activity className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Kênh thu hút (PostHog Channels)
-                        </h2>
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#3B82F6]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
+                      <Compass className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Nguồn Referrer / UTM chi tiết
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Tỷ trọng lượt truy cập theo domain giới thiệu (Telegram,
+                        Facebook, Direct, UTM...)
+                      </p>
+                    </div>
+                  </div>
+                  <TrafficSourceDonut referrers={data?.referrers ?? []} />
+                </article>
+              </section>
+
+              {/* Geography (Countries + Cities Toggle) & Browsers/OS Toggle */}
+              <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Geography: Cities vs Countries */}
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-[#0891B2] dark:text-[#22D3EE]" />
+                      <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                        Địa lý (GeoIP)
+                      </h2>
+                    </div>
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setGeoMode("cities")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                          geoMode === "cities"
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                        }`}
+                      >
+                        Tỉnh / TP ({data?.cities.length ?? 0})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setGeoMode("countries")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                          geoMode === "countries"
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                        }`}
+                      >
+                        Quốc gia ({data?.countries.length ?? 0})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5 max-h-80 overflow-y-auto pr-1">
+                    {geoMode === "cities" ? (
+                      (data?.cities ?? []).length === 0 ? (
                         <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Phân loại tự động Direct, Organic Social, Referral kèm
-                          Bounce Rate &amp; thời lượng phiên
-                        </p>
-                      </div>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left border-collapse text-body-sm">
-                        <thead>
-                          <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                            <th className="py-2 pr-3">Kênh</th>
-                            <th className="py-2 px-2 text-right">Sessions</th>
-                            <th className="py-2 px-2 text-right">Bounce</th>
-                            <th className="py-2 pl-2 text-right">TB Phiên</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(data?.channels ?? []).length === 0 ? (
-                            <tr>
-                              <td
-                                colSpan={4}
-                                className="py-6 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
-                              >
-                                Chưa có dữ liệu kênh phiên.
-                              </td>
-                            </tr>
-                          ) : (
-                            (data?.channels ?? []).map((ch) => (
-                              <tr
-                                key={ch.channel}
-                                className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
-                              >
-                                <td className="py-2.5 pr-3 font-semibold text-light-on-surface dark:text-white">
-                                  {ch.channel}
-                                </td>
-                                <td className="py-2.5 px-2 text-right tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                  {fmtNum(ch.sessions)}
-                                </td>
-                                <td className="py-2.5 px-2 text-right tabular-nums text-xs">
-                                  <span className="px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#D5E6DE] font-semibold">
-                                    {fmtPct(ch.bounceRatePct)}
-                                  </span>
-                                </td>
-                                <td className="py-2.5 pl-2 text-right tabular-nums text-[#0891B2] dark:text-[#22D3EE] font-medium">
-                                  {fmtDuration(ch.avgDurationSec)}
-                                </td>
-                              </tr>
-                            ))
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </article>
-
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#3B82F6]/12 dark:bg-[#3B82F6]/20 flex items-center justify-center text-[#2563EB] dark:text-[#60A5FA] shrink-0">
-                        <Compass className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Nguồn Referrer / UTM chi tiết
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Tỷ trọng lượt truy cập theo domain giới thiệu
-                          (Telegram, Facebook, Direct, UTM...)
-                        </p>
-                      </div>
-                    </div>
-                    <TrafficSourceDonut referrers={data?.referrers ?? []} />
-                  </article>
-                </section>
-
-                {/* Geography (Countries + Cities Toggle) & Browsers/OS Toggle */}
-                <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Geography: Cities vs Countries */}
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-[#0891B2] dark:text-[#22D3EE]" />
-                        <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                          Địa lý (GeoIP)
-                        </h2>
-                      </div>
-                      <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setGeoMode("cities")}
-                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
-                            geoMode === "cities"
-                              ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                              : "text-light-on-surface-variant dark:text-[#9EB5AA]"
-                          }`}
-                        >
-                          Tỉnh / TP ({data?.cities.length ?? 0})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGeoMode("countries")}
-                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
-                            geoMode === "countries"
-                              ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                              : "text-light-on-surface-variant dark:text-[#9EB5AA]"
-                          }`}
-                        >
-                          Quốc gia ({data?.countries.length ?? 0})
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1.5 max-h-80 overflow-y-auto pr-1">
-                      {geoMode === "cities" ? (
-                        (data?.cities ?? []).length === 0 ? (
-                          <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                            Chưa có dữ liệu tỉnh/thành phố.
-                          </p>
-                        ) : (
-                          (data?.cities ?? []).map((city) => (
-                            <div
-                              key={`${city.countryCode}-${city.regionName}-${city.cityName}`}
-                              className="flex items-center justify-between gap-2 py-1.5 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0 text-body-sm"
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] font-mono text-[10px] font-bold text-light-on-surface-variant dark:text-[#B4C7BE] shrink-0">
-                                  {city.countryCode}
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="font-medium text-light-on-surface dark:text-white truncate">
-                                    {city.cityName}
-                                  </div>
-                                  <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
-                                    {city.countryName}
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0 tabular-nums text-xs">
-                                <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                  {fmtNum(city.visits)} views
-                                </span>
-                                <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                  ({fmtNum(city.uniqueVisitors)} u)
-                                </span>
-                              </div>
-                            </div>
-                          ))
-                        )
-                      ) : (data?.countries ?? []).length === 0 ? (
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Chưa có dữ liệu quốc gia.
+                          Chưa có dữ liệu tỉnh/thành phố.
                         </p>
                       ) : (
-                        (data?.countries ?? []).map((c) => (
+                        (data?.cities ?? []).map((city) => (
                           <div
-                            key={`${c.countryCode}-${c.countryName}`}
+                            key={`${city.countryCode}-${city.regionName}-${city.cityName}`}
                             className="flex items-center justify-between gap-2 py-1.5 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0 text-body-sm"
                           >
                             <div className="flex items-center gap-2 min-w-0">
-                              <span className="px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] font-mono text-[10px] font-bold text-light-on-surface-variant dark:text-[#B4C7BE]">
-                                {c.countryCode}
+                              <span className="px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] font-mono text-[10px] font-bold text-light-on-surface-variant dark:text-[#B4C7BE] shrink-0">
+                                {city.countryCode}
                               </span>
-                              <span className="font-medium text-light-on-surface dark:text-white truncate">
-                                {c.countryName}
-                              </span>
+                              <div className="min-w-0">
+                                <div className="font-medium text-light-on-surface dark:text-white truncate">
+                                  {city.cityName}
+                                </div>
+                                <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA] truncate">
+                                  {city.countryName}
+                                </div>
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2.5 shrink-0 tabular-nums text-xs">
+                            <div className="flex items-center gap-2 shrink-0 tabular-nums text-xs">
                               <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                {fmtNum(c.visits)} views
+                                {fmtNum(city.visits)} views
                               </span>
-                              <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
-                                {fmtNum(c.linkCopies)} copy
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
-                                {fmtPct(c.copyRatePct)}
+                              <span className="text-light-on-surface-variant dark:text-[#9EB5AA]">
+                                ({fmtNum(city.uniqueVisitors)} u)
                               </span>
                             </div>
                           </div>
                         ))
-                      )}
-                    </div>
-                  </article>
-
-                  {/* Web Browsers ($browser) & Operating Systems ($os) */}
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Laptop className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
-                        <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                          Trình duyệt &amp; Hệ điều hành
-                        </h2>
-                      </div>
-                      <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
-                        <button
-                          type="button"
-                          onClick={() => setTechMode("browsers")}
-                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
-                            techMode === "browsers"
-                              ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                              : "text-light-on-surface-variant dark:text-[#9EB5AA]"
-                          }`}
+                      )
+                    ) : (data?.countries ?? []).length === 0 ? (
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Chưa có dữ liệu quốc gia.
+                      </p>
+                    ) : (
+                      (data?.countries ?? []).map((c) => (
+                        <div
+                          key={`${c.countryCode}-${c.countryName}`}
+                          className="flex items-center justify-between gap-2 py-1.5 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0 text-body-sm"
                         >
-                          Trình duyệt
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTechMode("os")}
-                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
-                            techMode === "os"
-                              ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                              : "text-light-on-surface-variant dark:text-[#9EB5AA]"
-                          }`}
-                        >
-                          Hệ điều hành
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
-                      {(() => {
-                        const list =
-                          techMode === "browsers"
-                            ? (data?.webBrowsers ?? [])
-                            : (data?.operatingSystems ?? []);
-                        const totalTech = list.reduce(
-                          (s, x) => s + x.visits,
-                          0,
-                        );
-                        if (list.length === 0) {
-                          return (
-                            <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                              Chưa có dữ liệu.
-                            </p>
-                          );
-                        }
-                        return list.map((item) => {
-                          const share =
-                            totalTech > 0
-                              ? Math.round((item.visits / totalTech) * 1000) /
-                                10
-                              : 0;
-                          return (
-                            <div
-                              key={item.name}
-                              className="flex flex-col gap-1"
-                            >
-                              <div className="flex items-center justify-between text-body-sm">
-                                <span className="font-medium text-light-on-surface dark:text-white truncate">
-                                  {item.name}
-                                </span>
-                                <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
-                                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                    {fmtNum(item.visits)} ({share}%)
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
-                                    CVR {fmtPct(item.copyRatePct)}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="h-1.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#3B82F6]"
-                                  style={{ width: `${share}%` }}
-                                />
-                              </div>
-                            </div>
-                          );
-                        });
-                      })()}
-                    </div>
-                  </article>
-
-                  {/* In-App Browser */}
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-center gap-2">
-                      <Smartphone className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
-                      <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                        In-App Browser (TikTok, FB, IG, Zalo)
-                      </h2>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      {(data?.browsers ?? []).length === 0 ? (
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Chưa có dữ liệu trình duyệt.
-                        </p>
-                      ) : (
-                        (data?.browsers ?? []).map((b) => (
-                          <div
-                            key={b.inAppBrowser}
-                            className="flex items-center justify-between gap-2 py-1.5 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0 text-body-sm"
-                          >
-                            <div className="min-w-0">
-                              <div className="font-medium text-light-on-surface dark:text-white truncate">
-                                {BROWSER_LABELS[b.inAppBrowser] ||
-                                  b.inAppBrowser}
-                              </div>
-                              <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                                <span className="text-[#2563EB] dark:text-[#60A5FA] font-medium">
-                                  {fmtNum(b.visits)} views
-                                </span>{" "}
-                                ·{" "}
-                                <span className="text-[#EA580C] dark:text-[#FB923C] font-medium">
-                                  {fmtNum(b.linkCopies)} copy
-                                </span>
-                              </div>
-                            </div>
-                            <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs tabular-nums">
-                              {fmtPct(b.copyRatePct)}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-1.5 py-0.5 rounded bg-light-surface-container dark:bg-white/[0.08] font-mono text-[10px] font-bold text-light-on-surface-variant dark:text-[#B4C7BE]">
+                              {c.countryCode}
+                            </span>
+                            <span className="font-medium text-light-on-surface dark:text-white truncate">
+                              {c.countryName}
                             </span>
                           </div>
-                        ))
-                      )}
-                    </div>
-                  </article>
+                          <div className="flex items-center gap-2.5 shrink-0 tabular-nums text-xs">
+                            <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                              {fmtNum(c.visits)} views
+                            </span>
+                            <span className="font-semibold text-[#EA580C] dark:text-[#FB923C]">
+                              {fmtNum(c.linkCopies)} copy
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
+                              {fmtPct(c.copyRatePct)}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </article>
 
-                  {/* Device Types */}
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                {/* Web Browsers ($browser) & Operating Systems ($os) */}
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Monitor className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                      <Laptop className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
                       <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                        Thiết bị truy cập (Device Types)
+                        Trình duyệt &amp; Hệ điều hành
                       </h2>
                     </div>
-                    <div className="flex flex-col gap-3">
-                      {(data?.devices ?? []).length === 0 ? (
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Chưa có dữ liệu thiết bị.
-                        </p>
-                      ) : (
-                        (data?.devices ?? []).map((d) => {
-                          const sharePct =
-                            totalDeviceVisits > 0
-                              ? Math.round(
-                                  (d.visits / totalDeviceVisits) * 1000,
-                                ) / 10
-                              : 0;
-                          const isMobile = d.deviceType === "Mobile";
-                          const isTablet = d.deviceType === "Tablet";
-                          return (
-                            <div
-                              key={d.deviceType}
-                              className="flex flex-col gap-1"
-                            >
-                              <div className="flex items-center justify-between text-body-sm">
-                                <span className="inline-flex items-center gap-2 font-medium text-light-on-surface dark:text-white">
-                                  {isMobile ? (
-                                    <Smartphone className="w-3.5 h-3.5 text-[#2563EB]" />
-                                  ) : isTablet ? (
-                                    <Tablet className="w-3.5 h-3.5 text-[#7C3AED]" />
-                                  ) : (
-                                    <Monitor className="w-3.5 h-3.5 text-[#0891B2]" />
-                                  )}
-                                  {d.deviceType}
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
+                      <button
+                        type="button"
+                        onClick={() => setTechMode("browsers")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                          techMode === "browsers"
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                        }`}
+                      >
+                        Trình duyệt
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTechMode("os")}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                          techMode === "os"
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                        }`}
+                      >
+                        Hệ điều hành
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
+                    {(() => {
+                      const list =
+                        techMode === "browsers"
+                          ? (data?.webBrowsers ?? [])
+                          : (data?.operatingSystems ?? []);
+                      const totalTech = list.reduce((s, x) => s + x.visits, 0);
+                      if (list.length === 0) {
+                        return (
+                          <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                            Chưa có dữ liệu.
+                          </p>
+                        );
+                      }
+                      return list.map((item) => {
+                        const share =
+                          totalTech > 0
+                            ? Math.round((item.visits / totalTech) * 1000) / 10
+                            : 0;
+                        return (
+                          <div key={item.name} className="flex flex-col gap-1">
+                            <div className="flex items-center justify-between text-body-sm">
+                              <span className="font-medium text-light-on-surface dark:text-white truncate">
+                                {item.name}
+                              </span>
+                              <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
+                                <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                  {fmtNum(item.visits)} ({share}%)
                                 </span>
-                                <div className="flex items-center gap-2 text-xs tabular-nums">
-                                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
-                                    {fmtNum(d.visits)} ({sharePct}%)
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
-                                    CVR {fmtPct(d.copyRatePct)}
-                                  </span>
-                                </div>
-                              </div>
-                              <div className="h-2 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
-                                <div
-                                  className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#06B6D4]"
-                                  style={{ width: `${sharePct}%` }}
-                                />
+                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
+                                  CVR {fmtPct(item.copyRatePct)}
+                                </span>
                               </div>
                             </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </article>
-                </section>
-              </div>
-            )}
+                            <div className="h-1.5 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#3B82F6]"
+                                style={{ width: `${share}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      });
+                    })()}
+                  </div>
+                </article>
 
-            {/* ============================================================== */}
-            {/* TAB 4: HIỆU NĂNG & LỖI (WEB VITALS, ERRORS, FRICTION, QUALITY) */}
-            {/* ============================================================== */}
-            {activeTab === "health" && (
-              <div className="flex flex-col gap-4">
-                {/* Core Web Vitals */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
-                        <Gauge className="w-4 h-4" />
+                {/* In-App Browser */}
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <Smartphone className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
+                    <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                      In-App Browser (TikTok, FB, IG, Zalo)
+                    </h2>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {(data?.browsers ?? []).length === 0 ? (
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Chưa có dữ liệu trình duyệt.
+                      </p>
+                    ) : (
+                      (data?.browsers ?? []).map((b) => (
+                        <div
+                          key={b.inAppBrowser}
+                          className="flex items-center justify-between gap-2 py-1.5 border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0 text-body-sm"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-medium text-light-on-surface dark:text-white truncate">
+                              {BROWSER_LABELS[b.inAppBrowser] || b.inAppBrowser}
+                            </div>
+                            <div className="text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                              <span className="text-[#2563EB] dark:text-[#60A5FA] font-medium">
+                                {fmtNum(b.visits)} views
+                              </span>{" "}
+                              ·{" "}
+                              <span className="text-[#EA580C] dark:text-[#FB923C] font-medium">
+                                {fmtNum(b.linkCopies)} copy
+                              </span>
+                            </div>
+                          </div>
+                          <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/20 text-[#16A34A] dark:text-[#34D399] font-bold text-xs tabular-nums">
+                            {fmtPct(b.copyRatePct)}
+                          </span>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </article>
+
+                {/* Device Types */}
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <Monitor className="w-4 h-4 text-[#0284C7] dark:text-[#38BDF8]" />
+                    <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                      Thiết bị truy cập (Device Types)
+                    </h2>
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    {(data?.devices ?? []).length === 0 ? (
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Chưa có dữ liệu thiết bị.
+                      </p>
+                    ) : (
+                      (data?.devices ?? []).map((d) => {
+                        const sharePct =
+                          totalDeviceVisits > 0
+                            ? Math.round(
+                                (d.visits / totalDeviceVisits) * 1000,
+                              ) / 10
+                            : 0;
+                        const isMobile = d.deviceType === "Mobile";
+                        const isTablet = d.deviceType === "Tablet";
+                        return (
+                          <div
+                            key={d.deviceType}
+                            className="flex flex-col gap-1"
+                          >
+                            <div className="flex items-center justify-between text-body-sm">
+                              <span className="inline-flex items-center gap-2 font-medium text-light-on-surface dark:text-white">
+                                {isMobile ? (
+                                  <Smartphone className="w-3.5 h-3.5 text-[#2563EB]" />
+                                ) : isTablet ? (
+                                  <Tablet className="w-3.5 h-3.5 text-[#7C3AED]" />
+                                ) : (
+                                  <Monitor className="w-3.5 h-3.5 text-[#0891B2]" />
+                                )}
+                                {d.deviceType}
+                              </span>
+                              <div className="flex items-center gap-2 text-xs tabular-nums">
+                                <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                  {fmtNum(d.visits)} ({sharePct}%)
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#10B981]/14 text-[#16A34A] dark:text-[#34D399] font-semibold">
+                                  CVR {fmtPct(d.copyRatePct)}
+                                </span>
+                              </div>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-light-surface-container dark:bg-white/[0.08] overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#06B6D4]"
+                                style={{ width: `${sharePct}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </article>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 4: HIỆU NĂNG & LỖI (WEB VITALS, ERRORS, FRICTION, QUALITY) */}
+          {/* ============================================================== */}
+          {activeTab === "health" && (
+            <div className="flex flex-col gap-4">
+              {/* Core Web Vitals */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 w-8 h-8 rounded-xl bg-[#10B981]/14 dark:bg-[#10B981]/20 flex items-center justify-center text-[#16A34A] dark:text-[#34D399] shrink-0">
+                      <Gauge className="w-4 h-4" />
+                    </span>
+                    <div>
+                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                        Core Web Vitals (PostHog Real User Monitoring)
+                      </h2>
+                      <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        Đo tốc độ tải trang thực tế trên thiết bị khách (p75 ·{" "}
+                        {fmtNum(data?.webVitals.samples ?? 0)} mẫu đo)
+                      </p>
+                    </div>
+                  </div>
+                  <a
+                    href={`${posthogBase}/web/vitals`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981] hover:underline"
+                  >
+                    Mở trên PostHog <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <WebVitalsPanel
+                  webVitals={
+                    data?.webVitals ?? {
+                      samples: 0,
+                      lcp: {
+                        p75: null,
+                        good: 0,
+                        needsImprovement: 0,
+                        poor: 0,
+                      },
+                      fcp: {
+                        p75: null,
+                        good: 0,
+                        needsImprovement: 0,
+                        poor: 0,
+                      },
+                      inp: {
+                        p75: null,
+                        good: 0,
+                        needsImprovement: 0,
+                        poor: 0,
+                      },
+                      cls: {
+                        p75: null,
+                        good: 0,
+                        needsImprovement: 0,
+                        poor: 0,
+                      },
+                      byPath: [],
+                    }
+                  }
+                />
+              </section>
+
+              {/* Error Tracking ($exception) & UX Friction ($dead_click / $rageclick) */}
+              <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Bug className="w-4 h-4 text-rose-500" />
+                      <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                        Lỗi Client ($exception)
+                      </h2>
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-300 tabular-nums">
+                        {fmtNum(data?.overview.totalExceptions ?? 0)}
                       </span>
-                      <div>
-                        <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                          Core Web Vitals (PostHog Real User Monitoring)
-                        </h2>
-                        <p className="text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          Đo tốc độ tải trang thực tế trên thiết bị khách (p75 ·{" "}
-                          {fmtNum(data?.webVitals.samples ?? 0)} mẫu đo)
-                        </p>
-                      </div>
                     </div>
                     <a
-                      href={`${posthogBase}/web/vitals`}
+                      href={`${posthogBase}/error_tracking`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981] hover:underline"
                     >
-                      Mở trên PostHog <ExternalLink className="w-3 h-3" />
+                      Error Tracking <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
-                  <WebVitalsPanel
-                    webVitals={
-                      data?.webVitals ?? {
-                        samples: 0,
-                        lcp: {
-                          p75: null,
-                          good: 0,
-                          needsImprovement: 0,
-                          poor: 0,
-                        },
-                        fcp: {
-                          p75: null,
-                          good: 0,
-                          needsImprovement: 0,
-                          poor: 0,
-                        },
-                        inp: {
-                          p75: null,
-                          good: 0,
-                          needsImprovement: 0,
-                          poor: 0,
-                        },
-                        cls: {
-                          p75: null,
-                          good: 0,
-                          needsImprovement: 0,
-                          poor: 0,
-                        },
-                        byPath: [],
-                      }
-                    }
-                  />
-                </section>
 
-                {/* Error Tracking ($exception) & UX Friction ($dead_click / $rageclick) */}
-                <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Bug className="w-4 h-4 text-rose-500" />
-                        <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                          Lỗi Client ($exception)
-                        </h2>
-                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/12 text-rose-600 dark:text-rose-300 tabular-nums">
-                          {fmtNum(data?.overview.totalExceptions ?? 0)}
-                        </span>
-                      </div>
-                      <a
-                        href={`${posthogBase}/error_tracking`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981] hover:underline"
-                      >
-                        Error Tracking <ExternalLink className="w-3 h-3" />
-                      </a>
+                  {(data?.exceptions ?? []).length === 0 ? (
+                    <div className="py-6 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-[#047857] dark:text-[#6EE7B7]">
+                      <CheckCircle2 className="w-6 h-6" />
+                      <p>
+                        Không ghi nhận ngoại lệ JavaScript nào trong kỳ này.
+                      </p>
                     </div>
-
-                    {(data?.exceptions ?? []).length === 0 ? (
-                      <div className="py-6 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-[#047857] dark:text-[#6EE7B7]">
-                        <CheckCircle2 className="w-6 h-6" />
-                        <p>
-                          Không ghi nhận ngoại lệ JavaScript nào trong kỳ này.
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        {(data?.exceptions ?? []).map((ex, idx) => (
-                          <div
-                            key={`${ex.type}-${ex.path}-${idx}`}
-                            className="p-3 rounded-xl bg-rose-500/[0.06] dark:bg-rose-500/[0.10] border border-rose-500/20 flex flex-col gap-1"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-300">
-                                {ex.type}
-                              </span>
-                              <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[11px] font-bold tabular-nums">
-                                {fmtNum(ex.count)}x
-                              </span>
-                            </div>
-                            <p className="text-xs text-light-on-surface dark:text-[#E5F2EC] break-words">
-                              {ex.message}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                              <span className="font-mono">{ex.path}</span>
-                              <span>·</span>
-                              <span>
-                                {ex.browser} / {ex.os}
-                              </span>
-                              <span>·</span>
-                              <span>{fmtVnTimestamp(ex.lastSeen)}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-
-                  <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                    <div className="flex items-center gap-2">
-                      <MousePointerClick className="w-4 h-4 text-amber-500" />
-                      <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                        Điểm nghẽn UX (Dead Clicks &amp; Rage Clicks)
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/14 text-amber-700 dark:text-amber-300 tabular-nums">
-                        {fmtNum(
-                          (data?.overview.totalDeadClicks ?? 0) +
-                            (data?.overview.totalRageClicks ?? 0),
-                        )}
-                      </span>
-                    </div>
-
-                    {(data?.friction ?? []).length === 0 ? (
-                      <div className="py-6 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-[#047857] dark:text-[#6EE7B7]">
-                        <CheckCircle2 className="w-6 h-6" />
-                        <p>Không ghi nhận Dead Click hay Rage Click nào.</p>
-                      </div>
-                    ) : (
-                      <div className="flex flex-col gap-2">
-                        {(data?.friction ?? []).map((fr, idx) => (
-                          <div
-                            key={`${fr.event}-${fr.path}-${idx}`}
-                            className="p-3 rounded-xl bg-amber-500/[0.06] dark:bg-amber-500/[0.10] border border-amber-500/20 flex items-center justify-between gap-2"
-                          >
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/18 text-amber-700 dark:text-amber-300">
-                                  {fr.event === "$rageclick"
-                                    ? "Rage Click"
-                                    : "Dead Click"}
-                                </span>
-                                <span className="font-mono text-xs text-light-on-surface dark:text-white truncate">
-                                  {fr.path}
-                                </span>
-                              </div>
-                              <div className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA] mt-1 truncate">
-                                Phần tử: {fr.elementText} ·{" "}
-                                {fmtVnTimestamp(fr.lastSeen)}
-                              </div>
-                            </div>
-                            <span className="shrink-0 font-headline text-base font-bold text-amber-600 dark:text-amber-300 tabular-nums">
-                              {fmtNum(fr.count)}x
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {(data?.exceptions ?? []).map((ex, idx) => (
+                        <div
+                          key={`${ex.type}-${ex.path}-${idx}`}
+                          className="p-3 rounded-xl bg-rose-500/[0.06] dark:bg-rose-500/[0.10] border border-rose-500/20 flex flex-col gap-1"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono text-xs font-bold text-rose-600 dark:text-rose-300">
+                              {ex.type}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[11px] font-bold tabular-nums">
+                              {fmtNum(ex.count)}x
                             </span>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </article>
-                </section>
-
-                {/* Session Quality, Theme Preference, Copy Method & Other Engagement */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#16A34A] dark:text-[#34D399]" />
-                    <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
-                      Chất lượng phiên, Giao diện &amp; Tương tác phụ
-                    </h2>
-                  </div>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-body-sm">
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Clock className="w-3.5 h-3.5 text-[#0891B2]" />
-                        <span>Dwell TB / Median</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#0891B2] dark:text-[#22D3EE] mt-0.5 tabular-nums">
-                        {fmtDuration(data?.overview.avgSessionDurationSec ?? 0)}{" "}
-                        <span className="text-xs font-normal text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          /{" "}
-                          {fmtDuration(
-                            data?.overview.medianSessionDurationSec ?? 0,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <ArrowDownToLine className="w-3.5 h-3.5 text-[#7C3AED]" />
-                        <span>Cuộn trang TB</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#7C3AED] dark:text-[#A78BFA] mt-0.5 tabular-nums">
-                        {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Sun className="w-3.5 h-3.5 text-amber-500" />
-                        <span>Theme (Sáng / Tối)</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-light-on-surface dark:text-white mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.themeLightVisitors ?? 0)} /{" "}
-                        {fmtNum(data?.overview.themeDarkVisitors ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Copy className="w-3.5 h-3.5 text-[#EA580C]" />
-                        <span>API / Fallback Copy</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.copyClipboardApiCount ?? 0)} /{" "}
-                        {fmtNum(data?.overview.copyExecCommandCount ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
-                        <span>Chia sẻ / Copy Domain</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#2563EB] dark:text-[#60A5FA] mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.totalShares ?? 0)} /{" "}
-                        {fmtNum(data?.overview.totalDomainCopies ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <QrCode className="w-3.5 h-3.5 text-[#16A34A]" />
-                        <span>Mở / Tải QR</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.totalQrOpens ?? 0)} /{" "}
-                        {fmtNum(data?.overview.totalQrDownloads ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
-                        <span>Click Email liên hệ</span>
-                      </div>
-                      <div className="font-headline text-xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-0.5 tabular-nums">
-                        {fmtNum(data?.overview.totalContactClicks ?? 0)}
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
-                      <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
-                        <AlertOctagon className="w-3.5 h-3.5 text-rose-500" />
-                        <span>Lỗi Copy Link</span>
-                      </div>
-                      <div
-                        className={`font-headline text-xl font-bold mt-0.5 tabular-nums ${
-                          (data?.overview.totalCopyFailures ?? 0) > 0
-                            ? "text-rose-600 dark:text-rose-400"
-                            : "text-light-on-surface dark:text-white"
-                        }`}
-                      >
-                        {fmtNum(data?.overview.totalCopyFailures ?? 0)}
-                      </div>
-                    </div>
-                  </div>
-                </section>
-              </div>
-            )}
-
-            {/* ============================================================== */}
-            {/* TAB 5: HOẠT ĐỘNG GẦN ĐÂY (LIVE EVENTS & POSTHOG SHORTCUTS)    */}
-            {/* ============================================================== */}
-            {activeTab === "activity" && (
-              <div className="flex flex-col gap-4">
-                {/* PostHog Quick Deep-Links */}
-                <section className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-body-sm">
-                    <ShieldAlert className="w-4 h-4 text-[#10B981]" />
-                    <span className="font-medium text-light-on-surface dark:text-white">
-                      Mở nhanh các trang chuyên sâu trên PostHog:
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {[
-                      { label: "Web Analytics", path: "/web" },
-                      { label: "Dashboards", path: "/dashboard" },
-                      { label: "Activity", path: "/activity/explore" },
-                      { label: "Session Replay", path: "/replay/home" },
-                      { label: "Error Tracking", path: "/error_tracking" },
-                    ].map((shortcut) => (
-                      <a
-                        key={shortcut.path}
-                        href={`${posthogBase}${shortcut.path}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#E5F2EC] hover:border-[#10B981]/50 border border-transparent transition-colors font-medium"
-                      >
-                        <span>{shortcut.label}</span>
-                        <ExternalLink className="w-3 h-3 opacity-70" />
-                      </a>
-                    ))}
-                  </div>
-                </section>
-
-                {/* Recent Activity Stream */}
-                <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
-                    <div className="flex items-center gap-2">
-                      <Radio className="w-4 h-4 text-[#10B981]" />
-                      <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
-                        Dòng sự kiện gần nhất (Activity Stream)
-                      </h2>
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
-                        {filteredLiveEvents.length} sự kiện
-                      </span>
-                    </div>
-
-                    <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
-                      {(
-                        [
-                          { id: "all", label: "Tất cả" },
-                          { id: "views", label: "Xem Shop" },
-                          { id: "engaged", label: "Tương tác" },
-                          { id: "actions", label: "Copy / Click" },
-                          { id: "issues", label: "Lỗi / UX" },
-                        ] as const
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setActivityFilter(f.id)}
-                          className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
-                            activityFilter === f.id
-                              ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
-                              : "text-light-on-surface-variant dark:text-[#9EB5AA]"
-                          }`}
-                        >
-                          {f.label}
-                        </button>
+                          <p className="text-xs text-light-on-surface dark:text-[#E5F2EC] break-words">
+                            {ex.message}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                            <span className="font-mono">{ex.path}</span>
+                            <span>·</span>
+                            <span>
+                              {ex.browser} / {ex.os}
+                            </span>
+                            <span>·</span>
+                            <span>{fmtVnTimestamp(ex.lastSeen)}</span>
+                          </div>
+                        </div>
                       ))}
                     </div>
+                  )}
+                </article>
+
+                <article className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                  <div className="flex items-center gap-2">
+                    <MousePointerClick className="w-4 h-4 text-amber-500" />
+                    <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                      Điểm nghẽn UX (Dead Clicks &amp; Rage Clicks)
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/14 text-amber-700 dark:text-amber-300 tabular-nums">
+                      {fmtNum(
+                        (data?.overview.totalDeadClicks ?? 0) +
+                          (data?.overview.totalRageClicks ?? 0),
+                      )}
+                    </span>
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse text-body-sm">
-                      <thead>
-                        <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
-                          <th className="py-2 pr-3">Thời gian (GMT+7)</th>
-                          <th className="py-2 px-3">Sự kiện</th>
-                          <th className="py-2 px-3">Shop / Đường dẫn / Link</th>
-                          <th className="py-2 px-3">Vị trí</th>
-                          <th className="py-2 pl-3 text-right">Thiết bị</th>
+                  {(data?.friction ?? []).length === 0 ? (
+                    <div className="py-6 flex flex-col items-center justify-center gap-1.5 text-center text-body-sm text-[#047857] dark:text-[#6EE7B7]">
+                      <CheckCircle2 className="w-6 h-6" />
+                      <p>Không ghi nhận Dead Click hay Rage Click nào.</p>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {(data?.friction ?? []).map((fr, idx) => (
+                        <div
+                          key={`${fr.event}-${fr.path}-${idx}`}
+                          className="p-3 rounded-xl bg-amber-500/[0.06] dark:bg-amber-500/[0.10] border border-amber-500/20 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/18 text-amber-700 dark:text-amber-300">
+                                {fr.event === "$rageclick"
+                                  ? "Rage Click"
+                                  : "Dead Click"}
+                              </span>
+                              <span className="font-mono text-xs text-light-on-surface dark:text-white truncate">
+                                {fr.path}
+                              </span>
+                            </div>
+                            <div className="text-xs text-light-on-surface-variant dark:text-[#9EB5AA] mt-1 truncate">
+                              Phần tử: {fr.elementText} ·{" "}
+                              {fmtVnTimestamp(fr.lastSeen)}
+                            </div>
+                          </div>
+                          <span className="shrink-0 font-headline text-base font-bold text-amber-600 dark:text-amber-300 tabular-nums">
+                            {fmtNum(fr.count)}x
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              </section>
+
+              {/* Session Quality, Theme Preference, Copy Method & Other Engagement */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#16A34A] dark:text-[#34D399]" />
+                  <h2 className="font-headline text-title-md text-light-on-surface dark:text-white">
+                    Chất lượng phiên, Giao diện &amp; Tương tác phụ
+                  </h2>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-body-sm">
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Clock className="w-3.5 h-3.5 text-[#0891B2]" />
+                      <span>Dwell TB / Median</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#0891B2] dark:text-[#22D3EE] mt-0.5 tabular-nums">
+                      {fmtDuration(data?.overview.avgSessionDurationSec ?? 0)}{" "}
+                      <span className="text-xs font-normal text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        /{" "}
+                        {fmtDuration(
+                          data?.overview.medianSessionDurationSec ?? 0,
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <ArrowDownToLine className="w-3.5 h-3.5 text-[#7C3AED]" />
+                      <span>Cuộn trang TB</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#7C3AED] dark:text-[#A78BFA] mt-0.5 tabular-nums">
+                      {fmtPct(data?.overview.avgScrollDepthPct ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Sun className="w-3.5 h-3.5 text-amber-500" />
+                      <span>Theme (Sáng / Tối)</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-light-on-surface dark:text-white mt-0.5 tabular-nums">
+                      {fmtNum(data?.overview.themeLightVisitors ?? 0)} /{" "}
+                      {fmtNum(data?.overview.themeDarkVisitors ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Copy className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <span>API / Fallback Copy</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-0.5 tabular-nums">
+                      {fmtNum(data?.overview.copyClipboardApiCount ?? 0)} /{" "}
+                      {fmtNum(data?.overview.copyExecCommandCount ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Share2 className="w-3.5 h-3.5 text-[#2563EB]" />
+                      <span>Chia sẻ / Copy Domain</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#2563EB] dark:text-[#60A5FA] mt-0.5 tabular-nums">
+                      {fmtNum(data?.overview.totalShares ?? 0)} /{" "}
+                      {fmtNum(data?.overview.totalDomainCopies ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <QrCode className="w-3.5 h-3.5 text-[#16A34A]" />
+                      <span>Mở / Tải QR</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#16A34A] dark:text-[#34D399] mt-0.5 tabular-nums">
+                      {fmtNum(data?.overview.totalQrOpens ?? 0)} /{" "}
+                      {fmtNum(data?.overview.totalQrDownloads ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <Mail className="w-3.5 h-3.5 text-[#EA580C]" />
+                      <span>Click Email liên hệ</span>
+                    </div>
+                    <div className="font-headline text-xl font-bold text-[#EA580C] dark:text-[#FB923C] mt-0.5 tabular-nums">
+                      {fmtNum(data?.overview.totalContactClicks ?? 0)}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-light-surface-container/70 dark:bg-white/[0.05]">
+                    <div className="flex items-center gap-1.5 text-[11px] text-light-on-surface-variant dark:text-[#9EB5AA]">
+                      <AlertOctagon className="w-3.5 h-3.5 text-rose-500" />
+                      <span>Lỗi Copy Link</span>
+                    </div>
+                    <div
+                      className={`font-headline text-xl font-bold mt-0.5 tabular-nums ${
+                        (data?.overview.totalCopyFailures ?? 0) > 0
+                          ? "text-rose-600 dark:text-rose-400"
+                          : "text-light-on-surface dark:text-white"
+                      }`}
+                    >
+                      {fmtNum(data?.overview.totalCopyFailures ?? 0)}
+                    </div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          )}
+
+          {/* ============================================================== */}
+          {/* TAB 5: HOẠT ĐỘNG GẦN ĐÂY (LIVE EVENTS & POSTHOG SHORTCUTS)    */}
+          {/* ============================================================== */}
+          {activeTab === "activity" && (
+            <div className="flex flex-col gap-4">
+              {/* PostHog Quick Deep-Links */}
+              <section className="liquid-glass-card rounded-2xl p-4 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-body-sm">
+                  <ShieldAlert className="w-4 h-4 text-[#10B981]" />
+                  <span className="font-medium text-light-on-surface dark:text-white">
+                    Mở nhanh các trang chuyên sâu trên PostHog:
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {[
+                    { label: "Web Analytics", path: "/web" },
+                    { label: "Dashboards", path: "/dashboard" },
+                    { label: "Activity", path: "/activity/explore" },
+                    { label: "Session Replay", path: "/replay/home" },
+                    { label: "Error Tracking", path: "/error_tracking" },
+                  ].map((shortcut) => (
+                    <a
+                      key={shortcut.path}
+                      href={`${posthogBase}${shortcut.path}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface dark:text-[#E5F2EC] hover:border-[#10B981]/50 border border-transparent transition-colors font-medium"
+                    >
+                      <span>{shortcut.label}</span>
+                      <ExternalLink className="w-3 h-3 opacity-70" />
+                    </a>
+                  ))}
+                </div>
+              </section>
+
+              {/* Recent Activity Stream */}
+              <section className="liquid-glass-card rounded-2xl p-4 sm:p-5 bg-light-surface-container-lowest/85 dark:bg-[#111B17]/78 border border-light-surface-container-lowest/90 dark:border-white/[0.11] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-[#10B981]" />
+                    <h2 className="font-headline text-headline-md text-light-on-surface dark:text-white">
+                      Dòng sự kiện gần nhất (Activity Stream)
+                    </h2>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]">
+                      {filteredLiveEvents.length} sự kiện
+                    </span>
+                  </div>
+
+                  <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] text-xs">
+                    {(
+                      [
+                        { id: "all", label: "Tất cả" },
+                        { id: "views", label: "Xem Shop" },
+                        { id: "engaged", label: "Tương tác" },
+                        { id: "actions", label: "Copy / Click" },
+                        { id: "issues", label: "Lỗi / UX" },
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setActivityFilter(f.id)}
+                        className={`px-2.5 py-1 rounded-full cursor-pointer transition-all ${
+                          activityFilter === f.id
+                            ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                            : "text-light-on-surface-variant dark:text-[#9EB5AA]"
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-body-sm">
+                    <thead>
+                      <tr className="border-b border-light-outline-variant/40 dark:border-white/[0.10] text-label-sm text-light-on-surface-variant dark:text-[#9EB5AA]">
+                        <th className="py-2 pr-3">Thời gian (GMT+7)</th>
+                        <th className="py-2 px-3">Sự kiện</th>
+                        <th className="py-2 px-3">Shop / Đường dẫn / Link</th>
+                        <th className="py-2 px-3">Vị trí</th>
+                        <th className="py-2 pl-3 text-right">Thiết bị</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredLiveEvents.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={5}
+                            className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
+                          >
+                            Không có sự kiện nào khớp bộ lọc trong khoảng thời
+                            gian này.
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {filteredLiveEvents.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={5}
-                              className="py-8 text-center text-light-on-surface-variant dark:text-[#9EB5AA]"
+                      ) : (
+                        filteredLiveEvents.map((ev, idx) => {
+                          const badge = EVENT_BADGES[ev.event] || {
+                            label: ev.event,
+                            badgeClass:
+                              "bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]",
+                            category: "all" as ActivityFilter,
+                          };
+                          return (
+                            <tr
+                              key={`${ev.timestamp}-${ev.event}-${idx}`}
+                              className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
                             >
-                              Không có sự kiện nào khớp bộ lọc trong khoảng thời
-                              gian này.
-                            </td>
-                          </tr>
-                        ) : (
-                          filteredLiveEvents.map((ev, idx) => {
-                            const badge = EVENT_BADGES[ev.event] || {
-                              label: ev.event,
-                              badgeClass:
-                                "bg-light-surface-container dark:bg-white/[0.08] text-light-on-surface-variant dark:text-[#B4C7BE]",
-                              category: "all" as ActivityFilter,
-                            };
-                            return (
-                              <tr
-                                key={`${ev.timestamp}-${ev.event}-${idx}`}
-                                className="border-b border-light-outline-variant/25 dark:border-white/[0.06] last:border-0"
-                              >
-                                <td className="py-2 pr-3 font-mono text-xs text-light-on-surface-variant dark:text-[#9EB5AA] whitespace-nowrap">
-                                  {fmtVnTimestamp(ev.timestamp)}
-                                </td>
-                                <td className="py-2 px-3 whitespace-nowrap">
-                                  <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.badgeClass}`}
-                                  >
-                                    {badge.label}
-                                  </span>
-                                </td>
-                                <td className="py-2 px-3 min-w-[200px]">
-                                  <div className="font-mono text-xs text-light-on-surface dark:text-white truncate">
-                                    {ev.shopDomain || ev.path}
-                                    {ev.path && ev.shopDomain && (
-                                      <span className="text-light-on-surface-variant dark:text-[#9EB5AA] ml-1.5">
-                                        ({ev.path})
-                                      </span>
-                                    )}
-                                  </div>
-                                  {ev.linkTitle && (
-                                    <div className="text-[11px] text-[#047857] dark:text-[#6EE7B7] truncate">
-                                      Link: {ev.linkTitle}
-                                    </div>
-                                  )}
-                                </td>
-                                <td className="py-2 px-3 text-xs text-light-on-surface dark:text-[#D5E6DE] whitespace-nowrap">
-                                  {ev.location}
-                                </td>
-                                <td className="py-2 pl-3 text-right text-xs text-light-on-surface-variant dark:text-[#9EB5AA] whitespace-nowrap">
-                                  {ev.device} · {ev.browser}
-                                  {ev.inAppBrowser !== "none" && (
-                                    <span className="ml-1 text-[#7C3AED] dark:text-[#A78BFA] font-medium">
-                                      ({ev.inAppBrowser})
+                              <td className="py-2 pr-3 font-mono text-xs text-light-on-surface-variant dark:text-[#9EB5AA] whitespace-nowrap">
+                                {fmtVnTimestamp(ev.timestamp)}
+                              </td>
+                              <td className="py-2 px-3 whitespace-nowrap">
+                                <span
+                                  className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.badgeClass}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </td>
+                              <td className="py-2 px-3 min-w-[200px]">
+                                <div className="font-mono text-xs text-light-on-surface dark:text-white truncate">
+                                  {ev.shopDomain || ev.path}
+                                  {ev.path && ev.shopDomain && (
+                                    <span className="text-light-on-surface-variant dark:text-[#9EB5AA] ml-1.5">
+                                      ({ev.path})
                                     </span>
                                   )}
-                                </td>
-                              </tr>
-                            );
-                          })
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
-            )}
-          </>
-        )}
+                                </div>
+                                {ev.linkTitle && (
+                                  <div className="text-[11px] text-[#047857] dark:text-[#6EE7B7] truncate">
+                                    Link: {ev.linkTitle}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 text-xs text-light-on-surface dark:text-[#D5E6DE] whitespace-nowrap">
+                                {ev.location}
+                              </td>
+                              <td className="py-2 pl-3 text-right text-xs text-light-on-surface-variant dark:text-[#9EB5AA] whitespace-nowrap">
+                                {ev.device} · {ev.browser}
+                                {ev.inAppBrowser !== "none" && (
+                                  <span className="ml-1 text-[#7C3AED] dark:text-[#A78BFA] font-medium">
+                                    ({ev.inAppBrowser})
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
