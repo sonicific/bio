@@ -241,7 +241,7 @@ export function resolveBrowserExperience(
       badgeLabel: "Direct Access",
       guideHeading: "Ready to Shop",
       guideSubtitle: "You're on a desktop browser — no copy-paste needed:",
-      guideActionText: "Click any store below to visit directly, or use the copy icon anytime.",
+      guideActionText: "Click Visit store below to open directly, or Copy link anytime.",
       iconVariant,
       recommendedExternalBrowser: "your browser",
     };
@@ -257,7 +257,7 @@ export function resolveBrowserExperience(
       badgeLabel: "Chrome",
       guideHeading: "Ready to Shop",
       guideSubtitle: "You're already in Chrome for the best experience:",
-      guideActionText: "Tap Visit store below to shop directly — no copy-paste needed!",
+      guideActionText: "Tap any store below to shop directly — no copy-paste needed!",
       iconVariant: "chrome",
       recommendedExternalBrowser: "Chrome",
     };
@@ -273,7 +273,7 @@ export function resolveBrowserExperience(
       badgeLabel: "Safari",
       guideHeading: "Ready to Shop",
       guideSubtitle: "You're already in Safari for the best experience:",
-      guideActionText: "Tap Visit store below to shop directly — no copy-paste needed!",
+      guideActionText: "Tap any store below to shop directly — no copy-paste needed!",
       iconVariant: "safari",
       recommendedExternalBrowser: "Safari",
     };
@@ -288,7 +288,7 @@ export function resolveBrowserExperience(
     badgeLabel: "Direct Access",
     guideHeading: "Ready to Shop",
     guideSubtitle: "Your browser supports direct store visits:",
-    guideActionText: "Tap Visit store below to open directly, or copy any link to share.",
+    guideActionText: "Tap any store below to open directly, or tap Copy link to share.",
     iconVariant: "both",
     recommendedExternalBrowser: recommended.label,
   };

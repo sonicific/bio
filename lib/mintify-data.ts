@@ -48,6 +48,40 @@ export const DEFAULT_AVATAR_URL =
   "https://lh3.googleusercontent.com/aida/ALJJyrDcvE8PqRHl5v1uad7dQITwbersGF26quJOmVoAXFdHOgfV5rPZDo0jDaLn82I_0Iaop3lsFXNYeTb5UnYILoof1r7-18qtUITyDgc5oOKSbCcFBEVzcWdE-UtAJWQbvKGJaqOH71C55erN51renno8_jzFRGHpMNE2NStWGyPnPDinBDuB6aSopNwAaUATvV0z6rhNY43A5aQ2ClRm8gvKNN3cvklbGoiUOOgBoupP26W9wjwkEs80Rk94";
 
 export const CONTACT_EMAIL = "thuongtruongofficial@gmail.com";
+export const DESKTOP_CONTACT_URL = "https://mail.google.com/mail/u/0/";
+
+export function buildContactMailHref({
+  isMobile,
+  email = CONTACT_EMAIL,
+  shopName,
+}: {
+  isMobile: boolean;
+  email?: string;
+  shopName?: string;
+}): string {
+  const cleanEmail = email.replace(/^mailto:/i, "").trim() || CONTACT_EMAIL;
+  const targetName = shopName?.trim() || PROFILE.name;
+  const subject = `[${targetName}] Inquiry / Partnership`;
+  const body = [
+    `Hi ${targetName} Team,`,
+    "",
+    "Topic: [Partnership / Store Inquiry / Support]",
+    "Name / Brand: ",
+    "Message: ",
+    "",
+    "Thanks!",
+  ].join("\n");
+
+  const encTo = encodeURIComponent(cleanEmail);
+  const encSubject = encodeURIComponent(subject);
+  const encBody = encodeURIComponent(body);
+
+  if (isMobile) {
+    return `mailto:${cleanEmail}?subject=${encSubject}&body=${encBody}`;
+  }
+
+  return `${DESKTOP_CONTACT_URL}?view=cm&fs=1&to=${encTo}&su=${encSubject}&body=${encBody}`;
+}
 
 export function getAppBaseUrl(): string {
   const raw = (
