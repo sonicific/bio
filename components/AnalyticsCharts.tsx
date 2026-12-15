@@ -104,7 +104,7 @@ export function GlassShopDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[215px] ${
+        className={`liquid-glass-pill inline-flex items-center gap-1.5 h-10 px-3 rounded-full border text-label-sm transition-all cursor-pointer max-w-[168px] ${
           open
             ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
             : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
@@ -303,7 +303,7 @@ export function GlassLinkDropdown({
         onClick={() => setOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer max-w-[215px] ${
+        className={`liquid-glass-pill inline-flex items-center gap-1.5 h-10 px-3 rounded-full border text-label-sm transition-all cursor-pointer max-w-[168px] ${
           open
             ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
             : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"
@@ -539,7 +539,7 @@ export function GlassDateRangeDropdown({
         onClick={handleToggle}
         aria-haspopup="listbox"
         aria-expanded={open}
-        className={`liquid-glass-pill inline-flex items-center gap-2 h-10 px-3.5 rounded-full border text-label-sm transition-all cursor-pointer whitespace-nowrap ${
+        className={`liquid-glass-pill inline-flex items-center gap-1.5 h-10 px-3 rounded-full border text-label-sm transition-all cursor-pointer whitespace-nowrap ${
           open
             ? "bg-white/95 dark:bg-[#162721]/95 border-[#10B981]/60 dark:border-[#34D399]/55 ring-2 ring-[#10B981]/20 text-light-on-surface dark:text-white"
             : "bg-white/80 dark:bg-[#13201B]/85 border-light-outline-variant/65 dark:border-white/[0.14] hover:border-[#10B981]/50 text-light-on-surface dark:text-[#E5F2EC]"

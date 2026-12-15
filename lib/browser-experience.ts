@@ -33,7 +33,13 @@ export interface BrowserExperienceProfile {
 
 export function detectInAppBrowserFromUa(userAgent: string): InAppBrowserType {
   const ua = userAgent || "";
-  if (/BytedanceWebview|TikTok|musical_ly|Trill/i.test(ua)) return "tiktok";
+  if (
+    /BytedanceWebview|TikTok|musical_ly|Trill|TTWebView|ByteLocale|Aweme|JsSdk/i.test(
+      ua,
+    )
+  ) {
+    return "tiktok";
+  }
   if (/Instagram/i.test(ua)) return "instagram";
   if (/Barcelona/i.test(ua)) return "threads";
   if (/Messenger|FB_IAB.*Orca/i.test(ua)) return "messenger";
@@ -44,6 +50,15 @@ export function detectInAppBrowserFromUa(userAgent: string): InAppBrowserType {
   if (/Snapchat/i.test(ua)) return "snapchat";
   if (/MicroMessenger/i.test(ua)) return "wechat";
   if (/; wv\)|\bWebView\b/i.test(ua)) return "other_webview";
+  // iOS WKWebView omits "Safari/" from UA while keeping AppleWebKit
+  if (
+    /iPhone|iPad|iPod/i.test(ua) &&
+    /AppleWebKit/i.test(ua) &&
+    !/Safari\//i.test(ua) &&
+    !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua)
+  ) {
+    return "other_webview";
+  }
   return "none";
 }
 
@@ -101,24 +116,19 @@ const OTHER_IN_APP_NAMES: Partial<Record<InAppBrowserType, string>> = {
   other_webview: "In-App Browser",
 };
 
-function getRecommendedExternalBrowser(osHint: MobileOsHint): {
-  label: string;
-  iconVariant: BrowserIconVariant;
-} {
-  if (osHint === "ios") {
-    return { label: "Safari or Chrome", iconVariant: "both" };
-  }
-  if (osHint === "android") {
-    return { label: "Chrome", iconVariant: "chrome" };
-  }
-  return { label: "Chrome or Safari", iconVariant: "both" };
-}
+const COPY_FIRST_ACTION_TEXT =
+  "Copy Link → Open Chrome or Safari → Paste & Shop!";
 
 export function resolveBrowserExperience(
   userAgent: string,
-  options?: { maxTouchPoints?: number; previewOverride?: string | null },
+  options?: {
+    maxTouchPoints?: number;
+    viewportWidth?: number;
+    previewOverride?: string | null;
+  },
 ): BrowserExperienceProfile {
   const maxTouchPoints = options?.maxTouchPoints ?? 0;
+  const viewportWidth = options?.viewportWidth ?? 0;
   const preview = options?.previewOverride?.trim().toLowerCase() || null;
 
   const osHint: MobileOsHint =
@@ -128,11 +138,14 @@ export function resolveBrowserExperience(
         ? "android"
         : detectMobileOsHint(userAgent, maxTouchPoints);
 
-  const recommended = getRecommendedExternalBrowser(osHint);
-
   let inAppBrowser = detectInAppBrowserFromUa(userAgent);
   let deviceCategory = detectDeviceCategoryFromUa(userAgent, maxTouchPoints);
   let nativeBrowser = detectNativeBrowser(userAgent);
+
+  // Treat narrow mobile viewports as mobile copy-first (e.g. TikTok / mobile webviews & responsive size)
+  if (viewportWidth > 0 && viewportWidth < 768 && preview !== "desktop") {
+    deviceCategory = "mobile";
+  }
 
   if (preview === "tiktok") {
     inAppBrowser = "tiktok";
@@ -168,10 +181,11 @@ export function resolveBrowserExperience(
       osHint,
       badgeLabel: "TikTok Browser",
       guideHeading: "Shopping from TikTok?",
-      guideSubtitle: "TikTok's built-in browser may limit checkout & sign-in:",
-      guideActionText: `Tap Copy link below → Paste in ${recommended.label} (or tap ⋯ → Open in browser).`,
-      iconVariant: recommended.iconVariant,
-      recommendedExternalBrowser: recommended.label,
+      guideSubtitle:
+        "TikTok's in-app browser blocks direct store links — open externally:",
+      guideActionText: COPY_FIRST_ACTION_TEXT,
+      iconVariant: "both",
+      recommendedExternalBrowser: "Chrome or Safari",
     };
   }
 
@@ -184,10 +198,10 @@ export function resolveBrowserExperience(
       osHint,
       badgeLabel: "Instagram Browser",
       guideHeading: "Shopping from Instagram?",
-      guideSubtitle: "For faster checkout outside Instagram:",
-      guideActionText: `Tap Copy link → Open ${recommended.label} (or tap ⋯ top-right → Open in browser).`,
-      iconVariant: recommended.iconVariant,
-      recommendedExternalBrowser: recommended.label,
+      guideSubtitle: "For the best shopping & checkout experience:",
+      guideActionText: COPY_FIRST_ACTION_TEXT,
+      iconVariant: "both",
+      recommendedExternalBrowser: "Chrome or Safari",
     };
   }
 
@@ -201,11 +215,11 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: appLabel,
-      guideHeading: "Open in Default Browser",
-      guideSubtitle: "For the smoothest checkout experience:",
-      guideActionText: `Tap ⋯ top-right → Open in external browser, or tap Copy link below.`,
-      iconVariant: recommended.iconVariant,
-      recommendedExternalBrowser: recommended.label,
+      guideHeading: "Open in Chrome or Safari",
+      guideSubtitle: "In-app browsers may restrict direct store links:",
+      guideActionText: COPY_FIRST_ACTION_TEXT,
+      iconVariant: "both",
+      recommendedExternalBrowser: "Chrome or Safari",
     };
   }
 
@@ -219,9 +233,9 @@ export function resolveBrowserExperience(
       badgeLabel: OTHER_IN_APP_NAMES[inAppBrowser] ?? "In-App Browser",
       guideHeading: "Ready to Shop?",
       guideSubtitle: "For the best shopping experience:",
-      guideActionText: `Copy link → Open ${recommended.label} → Paste & Shop!`,
-      iconVariant: recommended.iconVariant,
-      recommendedExternalBrowser: recommended.label,
+      guideActionText: COPY_FIRST_ACTION_TEXT,
+      iconVariant: "both",
+      recommendedExternalBrowser: "Chrome or Safari",
     };
   }
 
@@ -241,56 +255,34 @@ export function resolveBrowserExperience(
       badgeLabel: "Direct Access",
       guideHeading: "Ready to Shop",
       guideSubtitle: "You're on a desktop browser — no copy-paste needed:",
-      guideActionText: "Click Visit store below to open directly, or Copy link anytime.",
+      guideActionText:
+        "Click Visit store below to open directly, or Copy link anytime.",
       iconVariant,
       recommendedExternalBrowser: "your browser",
     };
   }
 
-  if (nativeBrowser === "chrome") {
-    return {
-      environment: "chrome",
-      mode: "visit_first",
-      inAppBrowser: "none",
-      deviceCategory,
-      osHint,
-      badgeLabel: "Chrome",
-      guideHeading: "Ready to Shop",
-      guideSubtitle: "You're already in Chrome for the best experience:",
-      guideActionText: "Tap any store below to shop directly — no copy-paste needed!",
-      iconVariant: "chrome",
-      recommendedExternalBrowser: "Chrome",
-    };
-  }
-
-  if (nativeBrowser === "safari") {
-    return {
-      environment: "safari",
-      mode: "visit_first",
-      inAppBrowser: "none",
-      deviceCategory,
-      osHint,
-      badgeLabel: "Safari",
-      guideHeading: "Ready to Shop",
-      guideSubtitle: "You're already in Safari for the best experience:",
-      guideActionText: "Tap any store below to shop directly — no copy-paste needed!",
-      iconVariant: "safari",
-      recommendedExternalBrowser: "Safari",
-    };
-  }
+  // On mobile / tablet, always guide copy-paste with Chrome & Safari icons because
+  // TikTok and social in-app WebViews often mask their User-Agent and block direct external links.
+  const mobileEnvironment: BrowserEnvironmentId =
+    nativeBrowser === "chrome"
+      ? "chrome"
+      : nativeBrowser === "safari"
+        ? "safari"
+        : "mobile_browser";
 
   return {
-    environment: "mobile_browser",
-    mode: "visit_first",
+    environment: mobileEnvironment,
+    mode: "copy_first",
     inAppBrowser: "none",
     deviceCategory,
     osHint,
-    badgeLabel: "Direct Access",
-    guideHeading: "Ready to Shop",
-    guideSubtitle: "Your browser supports direct store visits:",
-    guideActionText: "Tap any store below to open directly, or tap Copy link to share.",
+    badgeLabel: "",
+    guideHeading: "Ready to Shop?",
+    guideSubtitle: "For the best shopping experience:",
+    guideActionText: COPY_FIRST_ACTION_TEXT,
     iconVariant: "both",
-    recommendedExternalBrowser: recommended.label,
+    recommendedExternalBrowser: "Chrome or Safari",
   };
 }
 
@@ -304,7 +296,7 @@ export const SERVER_BROWSER_EXPERIENCE: BrowserExperienceProfile = {
   badgeLabel: "",
   guideHeading: "Ready to Shop?",
   guideSubtitle: "For the best shopping experience:",
-  guideActionText: "Copy Link → Open Chrome or Safari → Paste & Shop!",
+  guideActionText: COPY_FIRST_ACTION_TEXT,
   iconVariant: "both",
   recommendedExternalBrowser: "Chrome or Safari",
 };
@@ -319,6 +311,8 @@ export function getClientBrowserExperience(): BrowserExperienceProfile {
 
   const ua = navigator.userAgent || "";
   const maxTouchPoints = navigator.maxTouchPoints || 0;
+  const viewportWidth = window.innerWidth || 0;
+  const isNarrowViewport = viewportWidth > 0 && viewportWidth < 768;
   const host = window.location.hostname.toLowerCase();
   const isLocalDev =
     process.env.NODE_ENV !== "production" ||
@@ -328,7 +322,7 @@ export function getClientBrowserExperience(): BrowserExperienceProfile {
     ? new URLSearchParams(window.location.search).get("preview_browser")
     : null;
 
-  const key = `${ua}|${maxTouchPoints}|${previewOverride || ""}`;
+  const key = `${ua}|${maxTouchPoints}|${isNarrowViewport ? "m" : "d"}|${previewOverride || ""}`;
   if (cachedClientProfile && cachedClientKey === key) {
     return cachedClientProfile;
   }
@@ -336,11 +330,17 @@ export function getClientBrowserExperience(): BrowserExperienceProfile {
   cachedClientKey = key;
   cachedClientProfile = resolveBrowserExperience(ua, {
     maxTouchPoints,
+    viewportWidth,
     previewOverride,
   });
   return cachedClientProfile;
 }
 
-export function subscribeBrowserExperience(): () => void {
-  return () => {};
+export function subscribeBrowserExperience(callback: () => void): () => void {
+  if (typeof window === "undefined" || !window.matchMedia) {
+    return () => {};
+  }
+  const mql = window.matchMedia("(max-width: 767px)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
 }

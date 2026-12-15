@@ -949,13 +949,13 @@ export function AnalyticsDashboardClient({
     },
     {
       id: "audience",
-      label: "Traffic & Khán giả",
+      label: "Traffic",
       icon: <Globe className="w-3.5 h-3.5" />,
       badge: data?.channels.length ? data.channels.length : undefined,
     },
     {
       id: "health",
-      label: "Hiệu năng & Lỗi",
+      label: "Hiệu năng",
       icon: <Gauge className="w-3.5 h-3.5" />,
       badge: totalIssuesCount > 0 ? totalIssuesCount : undefined,
       badgeTone: totalIssuesCount > 0 ? "alert" : "default",
@@ -1208,10 +1208,6 @@ export function AnalyticsDashboardClient({
                 <ArrowLeft className="w-4 h-4" />
               </Link>
 
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#059669] to-[#047857] dark:from-[#10B981] dark:to-[#059669] flex items-center justify-center text-white dark:text-[#042419] shadow-xs shrink-0">
-                <BarChart3 className="w-5 h-5" />
-              </div>
-
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="font-headline text-xl sm:text-[22px] leading-tight font-bold tracking-tight text-light-on-surface dark:text-[#F2F8F5]">
@@ -1363,13 +1359,13 @@ export function AnalyticsDashboardClient({
             </div>
           </div>
 
-          {/* Divider + Segmented Tabs + Time Select & Shop Select */}
-          <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-2.5">
+          {/* Divider + Segmented Tabs + Time / Shop / Link Selectors (single row on desktop) */}
+          <div className="pt-3 border-t border-light-outline-variant/25 dark:border-white/[0.08] flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
             {/* Segmented Pill Tab Control (exact h-10 matching select buttons) */}
             <div
               role="tablist"
               aria-label="Mục thống kê"
-              className="inline-flex items-center gap-0.5 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/25 dark:border-white/[0.06] overflow-x-auto no-scrollbar max-w-full"
+              className="min-w-0 inline-flex items-center gap-0.5 h-10 p-1 rounded-full bg-light-surface-container/85 dark:bg-white/[0.06] border border-light-outline-variant/25 dark:border-white/[0.06] overflow-x-auto no-scrollbar max-w-full"
             >
               {tabs.map((tab) => {
                 const isActive = activeTab === tab.id;
@@ -1380,7 +1376,7 @@ export function AnalyticsDashboardClient({
                     role="tab"
                     aria-selected={isActive}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`shrink-0 inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
+                    className={`shrink-0 inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-label-sm whitespace-nowrap transition-all cursor-pointer ${
                       isActive
                         ? "bg-white dark:bg-white/[0.16] text-[#047857] dark:text-[#6EE7B7] font-semibold shadow-xs"
                         : "text-light-on-surface-variant dark:text-[#9EB5AA] hover:text-light-on-surface dark:hover:text-white"
@@ -1409,7 +1405,7 @@ export function AnalyticsDashboardClient({
             </div>
 
             {/* Right Selectors: Time Range Select + Shop Select + Link Select */}
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
               <GlassDateRangeDropdown
                 preset={preset}
                 fromDate={customFrom || data?.dateRange.startDate || ""}
