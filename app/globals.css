@@ -192,6 +192,129 @@
   box-shadow: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.35), 0 14px 32px -6px rgba(4, 120, 87, 0.32);
 }
 
+/* Seasonal template surface shadows & overscroll harmony (keeps default Mint theme untouched) */
+[data-shop-theme="halloween"] .liquid-glass-pill,
+[data-shop-theme="black-friday"] .liquid-glass-pill,
+[data-shop-theme="flash-sale"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 6px 20px -6px rgba(0, 0, 0, 0.55);
+}
+
+[data-shop-theme="halloween"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 10px 28px -8px rgba(14, 6, 28, 0.55);
+}
+
+[data-shop-theme="black-friday"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(248, 212, 119, 0.14), 0 14px 34px -10px rgba(0, 0, 0, 0.8);
+}
+
+[data-shop-theme="black-friday"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(248, 212, 119, 0.32), 0 0 28px -6px rgba(229, 184, 75, 0.36), 0 16px 36px -10px rgba(0, 0, 0, 0.85);
+}
+
+[data-shop-theme="halloween"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(253, 186, 116, 0.25), 0 12px 32px -8px rgba(249, 115, 22, 0.34);
+}
+
+[data-shop-theme="flash-sale"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(251, 191, 36, 0.28), 0 12px 32px -8px rgba(239, 68, 68, 0.38);
+}
+
+[data-shop-theme="flash-sale"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(251, 146, 60, 0.18), 0 12px 30px -8px rgba(0, 0, 0, 0.72);
+}
+
+[data-shop-theme="thanksgiving"] .liquid-glass-pill,
+[data-shop-theme="christmas"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 248, 232, 0.28), 0 6px 18px -4px rgba(20, 10, 4, 0.28);
+}
+
+[data-shop-theme="thanksgiving"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 250, 240, 0.48), 0 10px 26px -8px rgba(68, 22, 6, 0.26);
+}
+
+[data-shop-theme="july4"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.25), 0 4px 14px -4px rgba(10, 25, 58, 0.35);
+}
+
+[data-shop-theme="july4"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.6), 0 8px 24px -8px rgba(22, 54, 108, 0.16);
+}
+
+[data-shop-theme="christmas"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 252, 240, 0.42), 0 10px 28px -8px rgba(4, 24, 16, 0.36);
+}
+
+[data-shop-theme="valentine"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 4px 16px -4px rgba(190, 18, 60, 0.14);
+}
+
+[data-shop-theme="valentine"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65), 0 10px 26px -8px rgba(190, 18, 60, 0.15);
+}
+
+.dark [data-shop-theme="thanksgiving"] .liquid-glass-card,
+.dark [data-shop-theme="july4"] .liquid-glass-card,
+.dark [data-shop-theme="christmas"] .liquid-glass-card,
+.dark [data-shop-theme="valentine"] .liquid-glass-card,
+.dark [data-shop-theme="halloween"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 14px 32px -10px rgba(0, 0, 0, 0.68);
+}
+
+html[data-shop-theme="halloween"],
+html[data-shop-theme="halloween"] body {
+  background-color: #1A0E2B;
+}
+
+html[data-shop-theme="thanksgiving"],
+html[data-shop-theme="thanksgiving"] body {
+  background-color: #B85422;
+}
+
+html.dark[data-shop-theme="thanksgiving"],
+html.dark[data-shop-theme="thanksgiving"] body {
+  background-color: #2A1308;
+}
+
+html[data-shop-theme="july4"],
+html[data-shop-theme="july4"] body {
+  background-color: #EEF4FC;
+}
+
+html.dark[data-shop-theme="july4"],
+html.dark[data-shop-theme="july4"] body {
+  background-color: #09142B;
+}
+
+html[data-shop-theme="black-friday"],
+html[data-shop-theme="black-friday"] body {
+  background-color: #07090F;
+}
+
+html[data-shop-theme="christmas"],
+html[data-shop-theme="christmas"] body {
+  background-color: #0E3A2B;
+}
+
+html.dark[data-shop-theme="christmas"],
+html.dark[data-shop-theme="christmas"] body {
+  background-color: #071F17;
+}
+
+html[data-shop-theme="valentine"],
+html[data-shop-theme="valentine"] body {
+  background-color: #FFF0F4;
+}
+
+html.dark[data-shop-theme="valentine"],
+html.dark[data-shop-theme="valentine"] body {
+  background-color: #220912;
+}
+
+html[data-shop-theme="flash-sale"],
+html[data-shop-theme="flash-sale"] body {
+  background-color: #0B0E1D;
+}
+
 /* Lighter blur on mobile viewports for smooth 60fps scrolling in TikTok/FB in-app browsers */
 @media (max-width: 640px) {
   .liquid-glass-pill {

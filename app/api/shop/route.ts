@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
       shop_domain: shopData.profile.domain,
       shop_tab: shopData.profile.tabName,
       shop_source: shopData.source,
+      shop_theme: shopData.profile.theme,
       link_count: shopData.channels.length,
     },
   });

@@ -2,6 +2,10 @@
 
 import React from 'react';
 import { QrCode, Moon, Sun, Share2, Check } from 'lucide-react';
+import {
+  THEME_TEMPLATES,
+  type ThemeTemplateConfig,
+} from '@/lib/theme-templates';
 
 interface LiquidGlassHeaderProps {
   domain: string;
@@ -11,6 +15,7 @@ interface LiquidGlassHeaderProps {
   onShare: () => void;
   onCopyDomain: () => void;
   justShared: boolean;
+  themeConfig?: ThemeTemplateConfig;
 }
 
 export function LiquidGlassHeader({
@@ -21,9 +26,9 @@ export function LiquidGlassHeader({
   onShare,
   onCopyDomain,
   justShared,
+  themeConfig = THEME_TEMPLATES.default,
 }: LiquidGlassHeaderProps) {
-  const subtleActionBtnClass =
-    'liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-lowest/60 dark:bg-[#111B17]/65 border border-light-surface-container-lowest/75 dark:border-white/[0.11] text-light-on-surface-variant/70 dark:text-[#A4B9AE] hover:text-light-on-surface dark:hover:text-[#F2F8F5] hover:bg-light-surface-container-lowest/85 dark:hover:bg-[#182621]/85 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer';
+  const subtleActionBtnClass = `liquid-glass-pill inline-flex items-center justify-center w-9 h-9 rounded-full border active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer ${themeConfig.header.actionBtn}`;
 
   return (
     <header className="flex items-center justify-between gap-2.5">
@@ -32,9 +37,11 @@ export function LiquidGlassHeader({
         onClick={onCopyDomain}
         aria-label={`Copy ${domain} URL`}
         title="Tap to copy store URL"
-        className="liquid-glass-pill inline-flex items-center px-3 py-1.5 min-h-[36px] max-w-[62%] rounded-full bg-light-surface-container-lowest/60 dark:bg-[#111B17]/65 border border-light-surface-container-lowest/75 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/85 dark:hover:bg-[#182621]/85 active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+        className={`liquid-glass-pill inline-flex items-center px-3 py-1.5 min-h-[36px] max-w-[62%] rounded-full border active:scale-95 transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer ${themeConfig.header.domainPill}`}
       >
-        <span className="font-mono text-[11px] leading-4 text-light-on-surface-variant/85 dark:text-[#B4C7BE] truncate">
+        <span
+          className={`font-mono text-[11px] leading-4 truncate ${themeConfig.header.domainText}`}
+        >
           {domain}
         </span>
       </button>
@@ -73,7 +80,10 @@ export function LiquidGlassHeader({
           className={subtleActionBtnClass}
         >
           {justShared ? (
-            <Check className="w-4 h-4 text-accent" aria-hidden="true" />
+            <Check
+              className={`w-4 h-4 ${themeConfig.header.sharedCheckIcon}`}
+              aria-hidden="true"
+            />
           ) : (
             <Share2 className="w-4 h-4" aria-hidden="true" />
           )}

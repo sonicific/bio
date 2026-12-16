@@ -36,6 +36,7 @@ export interface ShopAnalyticsContext {
   shop_url: string;
   shop_source: ShopData["source"];
   shop_link_count: number;
+  shop_theme: ShopProfile["theme"];
 }
 
 export interface LinkAnalyticsContext {
@@ -167,11 +168,14 @@ export function buildShopContext(shopData: ShopData): ShopAnalyticsContext {
     shop_url: profile.fullUrl,
     shop_source: source,
     shop_link_count: channels.length,
+    shop_theme: profile.theme || "default",
   };
 }
 
 export function buildShopContextFromProfile(
-  profile: Pick<ShopProfile, "tabName" | "name" | "domain" | "fullUrl">,
+  profile: Pick<ShopProfile, "tabName" | "name" | "domain" | "fullUrl"> & {
+    theme?: ShopProfile["theme"];
+  },
   extra?: { source?: ShopData["source"]; linkCount?: number },
 ): ShopAnalyticsContext {
   const shopId = (profile.tabName || profile.domain || profile.name)
@@ -186,6 +190,7 @@ export function buildShopContextFromProfile(
     shop_url: profile.fullUrl,
     shop_source: extra?.source ?? "google-sheet",
     shop_link_count: extra?.linkCount ?? 0,
+    shop_theme: profile.theme || "default",
   };
 }
 
@@ -285,6 +290,7 @@ export function registerShopSessionContext(shopCtx: ShopAnalyticsContext) {
       shop_name: shopCtx.shop_name,
       shop_domain: shopCtx.shop_domain,
       shop_source: shopCtx.shop_source,
+      shop_theme: shopCtx.shop_theme,
       in_app_browser: env.in_app_browser,
       is_in_app_browser: env.is_in_app_browser,
       device_category: env.device_category,

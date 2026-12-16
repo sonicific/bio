@@ -1,4 +1,5 @@
 import { ChannelPlatform } from "@/lib/channel-platforms";
+import type { ThemeTemplateId } from "@/lib/theme-templates";
 
 export type ChannelIconType = ChannelPlatform;
 
@@ -12,6 +13,7 @@ export interface ShopProfile {
   bio: string;
   wallpaperUrl: string;
   avatarUrl: string;
+  theme: ThemeTemplateId;
 }
 
 export interface SocialLinkItem {
@@ -124,6 +126,7 @@ export const PROFILE: ShopProfile = {
   bio: "Discover our curated collection of specialty stores — home espresso tools, cozy crochet kits, compact fitness gear, ergonomic accessories, and bento meal-prep essentials.",
   wallpaperUrl: DEFAULT_WALLPAPER_URL,
   avatarUrl: DEFAULT_AVATAR_URL,
+  theme: "default",
 };
 
 export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [

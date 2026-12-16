@@ -8,6 +8,10 @@ import {
   copyTextToClipboard,
   trackShopEvent,
 } from '@/lib/analytics';
+import {
+  THEME_TEMPLATES,
+  type ThemeTemplateConfig,
+} from '@/lib/theme-templates';
 import { X, Copy, Check, Download } from 'lucide-react';
 
 interface QrCodeModalProps {
@@ -18,6 +22,7 @@ interface QrCodeModalProps {
   shopContext: ShopAnalyticsContext;
   onClose: () => void;
   onNotify: (message: string) => void;
+  themeConfig?: ThemeTemplateConfig;
 }
 
 export function QrCodeModal({
@@ -28,6 +33,7 @@ export function QrCodeModal({
   shopContext,
   onClose,
   onNotify,
+  themeConfig = THEME_TEMPLATES.default,
 }: QrCodeModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -44,7 +50,7 @@ export function QrCodeModal({
       width: 320,
       margin: 2,
       color: {
-        dark: '#181D1A',
+        dark: themeConfig.qrModal.qrDarkColor,
         light: '#FFFFFF',
       },
       errorCorrectionLevel: 'M',
@@ -59,7 +65,7 @@ export function QrCodeModal({
     return () => {
       active = false;
     };
-  }, [open, targetUrl]);
+  }, [open, targetUrl, themeConfig.qrModal.qrDarkColor]);
 
   useEffect(() => {
     if (!open) return;
@@ -111,26 +117,28 @@ export function QrCodeModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="animate-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-light-on-surface/50 dark:bg-black/65 backdrop-blur-sm"
+      className={`animate-modal-backdrop fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 backdrop-blur-sm ${themeConfig.qrModal.backdrop}`}
     >
-      <div className="animate-modal-sheet liquid-glass-card w-full sm:max-w-sm rounded-t-3xl sm:rounded-xl bg-light-surface-container-lowest/95 dark:bg-[#0F1916]/94 border-t sm:border border-light-surface-container-lowest dark:border-white/[0.12] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 text-light-on-surface dark:text-[#F2F8F5]">
+      <div
+        className={`animate-modal-sheet liquid-glass-card w-full sm:max-w-sm rounded-t-3xl sm:rounded-xl border-t sm:border px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6 ${themeConfig.qrModal.sheet}`}
+      >
         {/* Mobile Bottom Sheet Grab Handle */}
         <div
           aria-hidden="true"
-          className="sm:hidden w-10 h-1 rounded-full bg-light-outline-variant/80 dark:bg-dark-outline-variant mx-auto mb-4"
+          className={`sm:hidden w-10 h-1 rounded-full mx-auto mb-4 ${themeConfig.qrModal.grabHandle}`}
         />
 
         <header className="flex items-start justify-between gap-3 mb-4">
           <div>
             <h2
               id="qr-modal-title"
-              className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface"
+              className={`font-headline text-headline-md ${themeConfig.qrModal.title}`}
             >
               Profile QR Code
             </h2>
             <p
               id="qr-modal-desc"
-              className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant mt-0.5"
+              className={`font-body text-body-sm mt-0.5 ${themeConfig.qrModal.subtitle}`}
             >
               Scan to open {shopName}
             </p>
@@ -139,14 +147,16 @@ export function QrCodeModal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="w-11 h-11 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer"
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer ${themeConfig.qrModal.closeBtn}`}
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </header>
 
         <div className="flex flex-col items-center gap-3 py-2">
-          <div className="p-4 rounded-lg bg-light-surface-container-lowest border border-light-outline-variant">
+          <div
+            className={`p-4 rounded-lg border ${themeConfig.qrModal.qrFrame}`}
+          >
             {qrDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -162,7 +172,9 @@ export function QrCodeModal({
               </div>
             )}
           </div>
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-center break-all">
+          <span
+            className={`font-mono text-mono-sm text-center break-all ${themeConfig.qrModal.domain}`}
+          >
             {shopDomain}
           </span>
         </div>
@@ -172,7 +184,7 @@ export function QrCodeModal({
             type="button"
             onClick={handleDownload}
             disabled={!qrDataUrl}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-highest active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-50"
+            className={`inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer disabled:opacity-50 ${themeConfig.qrModal.secondaryBtn}`}
           >
             <Download className="w-4 h-4" aria-hidden="true" />
             <span>Save PNG</span>
@@ -181,7 +193,7 @@ export function QrCodeModal({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary hover:opacity-90 active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer"
+            className={`inline-flex items-center justify-center gap-2 px-4 py-3 min-h-[48px] rounded-full hover:opacity-90 active:scale-[0.98] transition-transform text-label-lg whitespace-nowrap touch-manipulation cursor-pointer ${themeConfig.qrModal.primaryBtn}`}
           >
             {copied ? (
               <Check className="w-4 h-4" aria-hidden="true" />

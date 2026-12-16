@@ -16,6 +16,10 @@ import {
   getAppBaseUrl,
   getDefaultShopData,
 } from '@/lib/mintify-data';
+import {
+  type ThemeTemplateId,
+  parseThemeTemplateKey,
+} from '@/lib/theme-templates';
 
 const SHEET_ID_REGEX = /^[a-zA-Z0-9_-]{10,120}$/;
 const TAB_NAME_REGEX = /^[a-zA-Z0-9._\-\s]{1,80}$/;
@@ -234,10 +238,12 @@ function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
 function buildProfileFromTab(
   tabName: string | null,
   shopDesc?: string,
-  shopAvatarUrl?: string
+  shopAvatarUrl?: string,
+  shopTheme?: ThemeTemplateId
 ): ShopProfile {
   const cleanTab = tabName?.trim();
   const avatarUrl = shopAvatarUrl || DEFAULT_AVATAR_URL;
+  const theme: ThemeTemplateId = shopTheme || 'default';
 
   if (!cleanTab) {
     return {
@@ -245,6 +251,7 @@ function buildProfileFromTab(
       tagline: shopDesc || PROFILE.tagline,
       bio: shopDesc || PROFILE.bio,
       avatarUrl,
+      theme,
     };
   }
 
@@ -263,6 +270,7 @@ function buildProfileFromTab(
     bio: shopDesc || PROFILE.bio,
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
     avatarUrl,
+    theme,
   };
 }
 
@@ -285,7 +293,7 @@ function isSimpleHeaderRow(row: string[]): boolean {
 /**
  * Parses a shop tab using the exact user format:
  * - Tab name = shop displayed domain (and derived shop display name)
- * - Row 1 = Col 1: Shop description | Col 2: Shop avatar URL (optional)
+ * - Row 1 = Col 1: Shop description | Col 2: Shop avatar URL (optional) | Col 3: Theme template key (optional)
  * - Row 2+ = Col 1: URL | Col 2: Description
  */
 function parseShopTabMatrix(
@@ -297,21 +305,25 @@ function parseShopTabMatrix(
 
   let shopDescription: string | undefined;
   let shopAvatarUrl: string | undefined;
+  let shopTheme: ThemeTemplateId | undefined;
   let linkStartIndex = 0;
 
-  // Check Row 1 (index 0): Col 1 = Shop description, Col 2 = Shop avatar URL
+  // Check Row 1 (index 0): Col 1 = Shop description, Col 2 = Shop avatar URL, Col 3 = Theme key
   const line1 = matrix[0] || [];
   const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
   const line1Col1 = (line1[1] || '').trim();
+  const line1Col2 = (line1[2] || '').trim();
+  const parsedLine1Theme = parseThemeTemplateKey(line1Col2);
 
   if (isSimpleHeaderRow(line1)) {
     linkStartIndex = 1;
   } else if (
     (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
-    (!line1Col0 && Boolean(sanitizeAvatarUrl(line1Col1)))
+    (!line1Col0 && (Boolean(sanitizeAvatarUrl(line1Col1)) || Boolean(parsedLine1Theme)))
   ) {
     shopDescription = line1Col0 || undefined;
     shopAvatarUrl = sanitizeAvatarUrl(line1Col1);
+    shopTheme = parsedLine1Theme ?? 'default';
     linkStartIndex = 1;
     // Skip optional header row on Line 2 right below the shop info row
     const line2 = matrix[1];
@@ -320,7 +332,12 @@ function parseShopTabMatrix(
     }
   }
 
-  const profile = buildProfileFromTab(resolvedTabName, shopDescription, shopAvatarUrl);
+  const profile = buildProfileFromTab(
+    resolvedTabName,
+    shopDescription,
+    shopAvatarUrl,
+    shopTheme
+  );
   const channels: ChannelLinkItem[] = [];
 
   for (let i = linkStartIndex; i < matrix.length; i++) {

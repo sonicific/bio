@@ -3,6 +3,11 @@
 import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
 import {
+  ThemeBackdropDecorations,
+  ThemeCardCornerDecor,
+  ThemeHeroDecorations,
+} from "@/components/ThemeDecorations";
+import {
   ANALYTICS_EVENTS,
   buildShopContext,
   copyTextToClipboard,
@@ -28,6 +33,13 @@ import {
   ShopData,
   buildContactMailHref,
 } from "@/lib/mintify-data";
+import {
+  type ThemeTemplateId,
+  getThemeOrdinalBadge,
+  getThemeTemplateConfig,
+  parseThemeTemplateKey,
+  resolveThemeTemplateId,
+} from "@/lib/theme-templates";
 import { ArrowDown, ArrowUpRight, Check, Copy, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
@@ -73,67 +85,20 @@ function getThemeServerSnapshot() {
   return false;
 }
 
-const ORDINAL_BADGE_THEMES = [
-  {
-    box: "bg-[#10B981]/[0.10] dark:bg-[#10B981]/[0.18] border-[#10B981]/35 dark:border-[#34D399]/40 group-hover:border-[#059669]/65 dark:group-hover:border-[#34D399]/70",
-    text: "text-[#047857] dark:text-[#6EE7B7]",
-  },
-  {
-    box: "bg-[#0EA5E9]/[0.10] dark:bg-[#0EA5E9]/[0.18] border-[#0EA5E9]/35 dark:border-[#38BDF8]/40 group-hover:border-[#0284C7]/65 dark:group-hover:border-[#38BDF8]/70",
-    text: "text-[#0369A1] dark:text-[#7DD3FC]",
-  },
-  {
-    box: "bg-[#F43F5E]/[0.10] dark:bg-[#F43F5E]/[0.18] border-[#F43F5E]/35 dark:border-[#FB7185]/40 group-hover:border-[#E11D48]/65 dark:group-hover:border-[#FB7185]/70",
-    text: "text-[#BE123C] dark:text-[#FDA4AF]",
-  },
-  {
-    box: "bg-[#F59E0B]/[0.11] dark:bg-[#F59E0B]/[0.18] border-[#F59E0B]/40 dark:border-[#FBBF24]/40 group-hover:border-[#D97706]/70 dark:group-hover:border-[#FBBF24]/70",
-    text: "text-[#B45309] dark:text-[#FCD34D]",
-  },
-  {
-    box: "bg-[#8B5CF6]/[0.10] dark:bg-[#8B5CF6]/[0.18] border-[#8B5CF6]/35 dark:border-[#A78BFA]/40 group-hover:border-[#7C3AED]/65 dark:group-hover:border-[#A78BFA]/70",
-    text: "text-[#6D28D9] dark:text-[#C4B5FD]",
-  },
-  {
-    box: "bg-[#EC4899]/[0.10] dark:bg-[#EC4899]/[0.18] border-[#EC4899]/35 dark:border-[#F472B6]/40 group-hover:border-[#DB2777]/65 dark:group-hover:border-[#F472B6]/70",
-    text: "text-[#BE185D] dark:text-[#F9A8D4]",
-  },
-  {
-    box: "bg-[#06B6D4]/[0.10] dark:bg-[#06B6D4]/[0.18] border-[#06B6D4]/35 dark:border-[#22D3EE]/40 group-hover:border-[#0891B2]/65 dark:group-hover:border-[#22D3EE]/70",
-    text: "text-[#0E7490] dark:text-[#67E8F9]",
-  },
-  {
-    box: "bg-[#EA580C]/[0.10] dark:bg-[#F97316]/[0.18] border-[#EA580C]/35 dark:border-[#FB923C]/40 group-hover:border-[#C2410C]/65 dark:group-hover:border-[#FB923C]/70",
-    text: "text-[#C2410C] dark:text-[#FDBA74]",
-  },
-  {
-    box: "bg-[#4F46E5]/[0.10] dark:bg-[#6366F1]/[0.18] border-[#6366F1]/35 dark:border-[#818CF8]/40 group-hover:border-[#4338CA]/65 dark:group-hover:border-[#818CF8]/70",
-    text: "text-[#4338CA] dark:text-[#A5B4FC]",
-  },
-  {
-    box: "bg-[#14B8A6]/[0.10] dark:bg-[#14B8A6]/[0.18] border-[#14B8A6]/35 dark:border-[#2DD4BF]/40 group-hover:border-[#0D9488]/65 dark:group-hover:border-[#2DD4BF]/70",
-    text: "text-[#0F766E] dark:text-[#5EEAD4]",
-  },
-  {
-    box: "bg-[#D946EF]/[0.10] dark:bg-[#D946EF]/[0.18] border-[#D946EF]/35 dark:border-[#E879F9]/40 group-hover:border-[#C026D3]/65 dark:group-hover:border-[#E879F9]/70",
-    text: "text-[#A21CAF] dark:text-[#F0ABFC]",
-  },
-  {
-    box: "bg-[#65A30D]/[0.10] dark:bg-[#84CC16]/[0.18] border-[#65A30D]/35 dark:border-[#A3E635]/40 group-hover:border-[#4D7C0F]/65 dark:group-hover:border-[#A3E635]/70",
-    text: "text-[#4D7C0F] dark:text-[#BEF264]",
-  },
-] as const;
+function subscribePreviewTheme(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
 
-function getOrdinalBadgeTheme(seed: string, index: number) {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  // Use a coprime step (5) with palette length (12) so consecutive items always get distinct colors
-  const paletteIndex =
-    (Math.abs(hash) + index * 5) % ORDINAL_BADGE_THEMES.length;
-  return ORDINAL_BADGE_THEMES[paletteIndex];
+function getPreviewThemeSnapshot(): ThemeTemplateId | null {
+  if (typeof window === "undefined") return null;
+  return parseThemeTemplateKey(
+    new URLSearchParams(window.location.search).get("theme"),
+  );
+}
+
+function getPreviewThemeServerSnapshot(): ThemeTemplateId | null {
+  return null;
 }
 
 interface MintifyHubClientProps {
@@ -154,6 +119,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     getClientBrowserExperience,
     () => SERVER_BROWSER_EXPERIENCE,
   );
+  const previewThemeOverride = useSyncExternalStore(
+    subscribePreviewTheme,
+    getPreviewThemeSnapshot,
+    getPreviewThemeServerSnapshot,
+  );
   const isVisitFirst = browserExp.mode === "visit_first";
   const [qrOpen, setQrOpen] = useState(false);
   const [justShared, setJustShared] = useState(false);
@@ -162,6 +132,45 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const [bgLoaded, setBgLoaded] = useState(false);
   const [bgError, setBgError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+
+  // Primary production theme key comes from Google Sheet Row 1 Col 3 via `profile.theme`;
+  // optional `?theme=<key>` query param allows instant live preview without editing the sheet.
+  const activeThemeId: ThemeTemplateId =
+    previewThemeOverride ?? resolveThemeTemplateId(profile.theme);
+  const themeConfig = useMemo(
+    () => getThemeTemplateConfig(activeThemeId),
+    [activeThemeId],
+  );
+
+  // Sync theme attribute and browser chrome theme-color for scrollbars & iOS safe-area overscroll
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.shopTheme = activeThemeId;
+
+    const desiredColor = isDark
+      ? themeConfig.themeColorDark
+      : themeConfig.themeColorLight;
+    let meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"][data-dynamic-shop-theme="1"]',
+    );
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      meta.setAttribute("data-dynamic-shop-theme", "1");
+      document.head.appendChild(meta);
+    }
+    meta.content = desiredColor;
+
+    return () => {
+      delete root.dataset.shopTheme;
+      meta?.remove();
+    };
+  }, [
+    activeThemeId,
+    isDark,
+    themeConfig.themeColorDark,
+    themeConfig.themeColorLight,
+  ]);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -532,17 +541,20 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const canOptimizeAvatar = isNextImageOptimizable(profile.avatarUrl);
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col items-center px-4 sm:px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden">
-      {/* Strictly Viewport-Fixed Liquid Glass Ambient Background Stack with instant fallback color */}
+    <div
+      data-shop-theme={activeThemeId}
+      className="relative min-h-[100dvh] w-full flex flex-col items-center px-4 sm:px-5 pt-4 pb-[max(2rem,env(safe-area-inset-bottom))] overflow-x-hidden"
+    >
+      {/* Strictly Viewport-Fixed Ambient Background Stack with instant fallback color */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#E5F4EC] dark:bg-[#070D0B]"
+        className={`pointer-events-none fixed inset-0 z-0 overflow-hidden ${themeConfig.backdrop.base}`}
       >
-        {/* Solid + Gradient Fallback Layer rendered immediately before wallpaper finishes loading */}
-        <div className="absolute inset-0 bg-[#E5F4EC] dark:bg-[#070D0B]" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,_#9FFDD3_0%,_#E5F4EC_45%,_#F6FBF5_100%)] dark:bg-[radial-gradient(ellipse_at_top_left,_#0A3B2C_0%,_#091411_48%,_#050A08_100%)]" />
+        {/* Solid + Gradient Fallback Layer rendered immediately */}
+        <div className={`absolute inset-0 ${themeConfig.backdrop.base}`} />
+        <div className={`absolute inset-0 ${themeConfig.backdrop.gradient}`} />
 
-        {!bgError && profile.wallpaperUrl && (
+        {themeConfig.showWallpaper && !bgError && profile.wallpaperUrl && (
           <Image
             src={profile.wallpaperUrl}
             alt=""
@@ -561,15 +573,20 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           />
         )}
 
-        {/* Soft Obsidian-Emerald Aurora Pools for rich Dark Mode glass refraction */}
-        <div className="hidden dark:block absolute -top-24 -left-24 w-[420px] h-[420px] rounded-full bg-[#10B981]/20 blur-[110px]" />
-        <div className="hidden dark:block absolute top-1/3 -right-28 w-[380px] h-[380px] rounded-full bg-[#0EA5E9]/14 blur-[120px]" />
-        <div className="hidden dark:block absolute -bottom-28 left-1/4 w-[400px] h-[400px] rounded-full bg-[#047857]/22 blur-[120px]" />
+        <ThemeBackdropDecorations theme={activeThemeId} />
 
-        <div className="absolute inset-0 bg-light-surface/30 dark:bg-[#070D0B]/58" />
+        <div className={`absolute inset-0 ${themeConfig.backdrop.scrim}`} />
       </div>
 
-      {/* Mobile-First Centered Liquid Glass Shell */}
+      {/* Optional Full-Width Seasonal Top Header Band (e.g. Patriotic Navy bar for 4th of July) */}
+      {themeConfig.backdrop.topBand && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-0 inset-x-0 h-[66px] z-[1] ${themeConfig.backdrop.topBand}`}
+        />
+      )}
+
+      {/* Mobile-First Centered Shell */}
       <div className="relative z-10 w-full max-w-[460px] flex-1 flex flex-col gap-4 sm:gap-5">
         <LiquidGlassHeader
           domain={profile.domain}
@@ -583,13 +600,35 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           onShare={handleShare}
           onCopyDomain={handleCopyDomain}
           justShared={justShared}
+          themeConfig={themeConfig}
         />
 
         <main className="flex-1 flex flex-col gap-4">
           {/* Profile Identity Card — immediately visible in SSR for fast FCP/LCP */}
-          <section aria-labelledby="profile-heading">
-            <div className="liquid-glass-card w-full p-4 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/70 border border-light-surface-container-lowest/85 dark:border-white/[0.11] flex items-center gap-4">
-              <div className="liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] bg-white/95 dark:bg-white/90 border border-white dark:border-white/95 flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out hover:scale-[1.04]">
+          <section
+            aria-labelledby="profile-heading"
+            className={themeConfig.hero.eyebrowLabel ? "relative mt-2" : "relative"}
+          >
+            {themeConfig.hero.eyebrowLabel && (
+              <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-20">
+                <span
+                  className={`inline-flex items-center px-3 py-0.5 rounded-full border text-[10px] leading-4 font-bold tracking-[0.08em] uppercase whitespace-nowrap ${themeConfig.hero.eyebrowClass || ""}`}
+                >
+                  {themeConfig.hero.eyebrowLabel}
+                </span>
+              </div>
+            )}
+
+            <div
+              className={`theme-hero-card relative overflow-hidden liquid-glass-card w-full p-4 rounded-lg border flex items-center gap-4 ${themeConfig.hero.card} ${
+                themeConfig.hero.eyebrowLabel ? "pt-5" : ""
+              }`}
+            >
+              <ThemeHeroDecorations theme={activeThemeId} />
+
+              <div
+                className={`relative z-10 liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] border flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out hover:scale-[1.04] ${themeConfig.hero.avatarRing}`}
+              >
                 {!avatarError ? (
                   <Image
                     src={profile.avatarUrl}
@@ -605,13 +644,15 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                     className="w-full h-full rounded-full object-cover"
                   />
                 ) : (
-                  <span className="font-headline text-headline-md text-light-primary dark:text-dark-primary">
+                  <span
+                    className={`font-headline text-headline-md ${themeConfig.hero.avatarFallbackText}`}
+                  >
                     {initials || "MS"}
                   </span>
                 )}
               </div>
 
-              <div className="min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
+              <div className="relative z-10 min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
                 <a
                   href={profile.fullUrl}
                   target="_blank"
@@ -624,16 +665,18 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                       { destination_url: profile.fullUrl },
                     );
                   }}
-                  className="group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                  className={`group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 rounded-sm ${themeConfig.storeCard.focusRing}`}
                 >
                   <h1
                     id="profile-heading"
-                    className="font-headline text-display-md-mobile sm:text-display-md text-shadow-shop bg-gradient-to-r from-light-primary via-light-primary-container to-accent dark:from-[#ECFFF7] dark:via-[#86E6BF] dark:to-[#34D399] bg-clip-text text-transparent truncate"
+                    className={`font-headline text-display-md-mobile sm:text-display-md truncate ${themeConfig.hero.title}`}
                   >
                     {profile.name}
                   </h1>
                 </a>
-                <p className="font-body text-body-md text-light-on-surface-variant dark:text-[#A8BEB3] text-pretty">
+                <p
+                  className={`font-body text-body-md text-pretty ${themeConfig.hero.tagline}`}
+                >
                   {profile.tagline}
                 </p>
               </div>
@@ -641,7 +684,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           </section>
 
           {/* Adaptive Smart Browser Shopping Guide Card */}
-          <ShoppingGuideCard experience={browserExp} />
+          <ShoppingGuideCard experience={browserExp} themeConfig={themeConfig} />
 
           {/* Store Web Links Stack from Sheet */}
           <section
@@ -651,7 +694,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             <div className="flex items-center justify-center py-0.5">
               <h2
                 id="store-links-heading"
-                className="inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-light-primary dark:text-[#86E6BF] text-shadow-title select-none"
+                className={`inline-flex items-center font-headline text-lg leading-5 font-semibold tracking-[0.02em] text-shadow-title select-none ${themeConfig.sectionHeading.text}`}
               >
                 <span className="sr-only">Explore Our Stores</span>
                 <span
@@ -679,7 +722,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                     className="animate-explore-arrow inline-flex items-center ml-1.5"
                   >
                     <ArrowDown
-                      className="w-3.5 h-3.5 text-accent"
+                      className={`w-3.5 h-3.5 ${themeConfig.sectionHeading.arrow}`}
                       strokeWidth={2.4}
                     />
                   </span>
@@ -690,10 +733,19 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
             <ul className="flex flex-col gap-3">
               {channels.map((channel, index) => {
                 const isCopied = copiedId === channel.id;
-                const badgeTheme = getOrdinalBadgeTheme(
+                const badgeTheme = getThemeOrdinalBadge(
+                  themeConfig,
                   profile.domain || profile.name,
                   index,
                 );
+                const cardSurface =
+                  themeConfig.storeCard.surfaces[
+                    index % themeConfig.storeCard.surfaces.length
+                  ];
+                const visitBtnClass =
+                  themeConfig.storeCard.visitBtns[
+                    index % themeConfig.storeCard.visitBtns.length
+                  ];
 
                 return (
                   <li
@@ -707,7 +759,14 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                       }
                     }}
                   >
-                    <article className="relative liquid-glass-card group w-full p-3.5 rounded-lg bg-light-surface-container-lowest/75 dark:bg-[#111B17]/68 border border-light-surface-container-lowest/85 dark:border-white/[0.11] hover:bg-light-surface-container-lowest/92 dark:hover:bg-[#172620]/84 dark:hover:border-white/[0.18] hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation">
+                    <article
+                      className={`relative overflow-hidden liquid-glass-card group w-full p-3.5 rounded-lg border hover:-translate-y-[2px] transition-all duration-200 ease-out flex flex-col gap-2.5 touch-manipulation ${cardSurface}`}
+                    >
+                      <ThemeCardCornerDecor
+                        theme={activeThemeId}
+                        index={index}
+                      />
+
                       {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
                       <div className="flex items-start gap-3">
                         <div
@@ -722,7 +781,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                         </div>
 
                         <div className="min-w-0 flex-1 text-left">
-                          <h3 className="font-body text-title-md text-shadow-title text-light-on-surface dark:text-[#F2F8F5] truncate">
+                          <h3
+                            className={`font-body text-title-md text-shadow-title truncate ${themeConfig.storeCard.title}`}
+                          >
                             {channel.actionType === "contact" ? (
                               <a
                                 href={buildContactMailHref({
@@ -747,7 +808,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                     },
                                   );
                                 }}
-                                className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                                className={`block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 rounded-sm ${themeConfig.storeCard.focusRing}`}
                               >
                                 {channel.title}
                               </a>
@@ -771,14 +832,16 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                                     },
                                   );
                                 }}
-                                className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary rounded-sm"
+                                className={`block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 rounded-sm ${themeConfig.storeCard.focusRing}`}
                               >
                                 {channel.title}
                               </a>
                             )}
                           </h3>
                           {channel.displayDomain && (
-                            <p className="font-body text-[12px] font-medium leading-4 text-light-primary/85 dark:text-[#7BD8B1]/90 truncate mt-0.5">
+                            <p
+                              className={`font-body text-[12px] font-medium leading-4 truncate mt-0.5 ${themeConfig.storeCard.domain}`}
+                            >
                               {channel.displayDomain}
                             </p>
                           )}
@@ -793,18 +856,18 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                             }
                             aria-label={`Copy link for ${channel.title}`}
                             title={`Copy ${channel.displayDomain || channel.href}`}
-                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary touch-manipulation cursor-pointer whitespace-nowrap ${
+                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer whitespace-nowrap ${themeConfig.storeCard.focusRing} ${
                               isCopied
-                                ? "bg-[#10B981]/20 dark:bg-[#10B981]/28 border-[#10B981]/55 text-[#047857] dark:text-[#6EE7B7] font-semibold"
+                                ? themeConfig.storeCard.copyBtnCopied
                                 : isVisitFirst
-                                  ? "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]"
-                                  : "bg-[#10B981]/12 dark:bg-[#10B981]/18 border-[#10B981]/38 dark:border-[#34D399]/35 text-[#047857] dark:text-[#6EE7B7] font-semibold hover:bg-[#10B981]/20 dark:hover:bg-[#10B981]/26"
+                                  ? themeConfig.storeCard.copyBtnVisitFirst
+                                  : themeConfig.storeCard.copyBtnDefault
                             }`}
                           >
                             {isCopied ? (
                               <>
                                 <Check
-                                  className="w-3.5 h-3.5 text-accent"
+                                  className={`w-3.5 h-3.5 ${themeConfig.storeCard.copyIconCopied}`}
                                   aria-hidden="true"
                                 />
                                 <span>Copied</span>
@@ -823,7 +886,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           {isVisitFirst && (
                             <span
                               aria-hidden="true"
-                              className="hidden md:inline-flex pointer-events-none items-center justify-center gap-1 px-2.5 min-h-[32px] rounded-full border text-label-sm font-semibold whitespace-nowrap bg-[#10B981]/14 dark:bg-[#10B981]/20 border-[#10B981]/40 dark:border-[#34D399]/35 text-[#047857] dark:text-[#6EE7B7] group-hover:bg-[#10B981]/22 dark:group-hover:bg-[#10B981]/30 transition-colors duration-150"
+                              className={`hidden md:inline-flex pointer-events-none items-center justify-center gap-1 px-2.5 min-h-[32px] rounded-full border text-label-sm font-semibold whitespace-nowrap transition-colors duration-150 ${visitBtnClass}`}
                             >
                               {channel.actionType === "contact" ? (
                                 <>
@@ -842,7 +905,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                       </div>
 
                       {/* Full-Width Link Description */}
-                      <p className="w-full font-body text-body-sm text-light-on-surface-variant dark:text-[#9EB5AA] break-words text-pretty leading-relaxed text-left">
+                      <p
+                        className={`w-full font-body text-body-sm break-words text-pretty leading-relaxed text-left ${themeConfig.storeCard.subtitle}`}
+                      >
                         {channel.subtitle}
                       </p>
                     </article>
@@ -863,7 +928,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         {toastMessage && (
           <div
             key={toastMessage}
-            className="animate-toast-in liquid-glass-pill px-4 py-2.5 rounded-full bg-light-on-surface text-light-surface dark:bg-[#172620] dark:text-[#F2F8F5] dark:border dark:border-white/15 text-label-sm shadow-lg whitespace-nowrap"
+            className={`animate-toast-in liquid-glass-pill px-4 py-2.5 rounded-full text-label-sm shadow-lg whitespace-nowrap ${themeConfig.toast.pill}`}
           >
             {toastMessage}
           </div>
@@ -880,6 +945,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           shopContext={shopCtx}
           onClose={() => setQrOpen(false)}
           onNotify={showToast}
+          themeConfig={themeConfig}
         />
       )}
     </div>
