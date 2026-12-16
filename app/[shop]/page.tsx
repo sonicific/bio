@@ -4,6 +4,7 @@ import {
   resolveShopIdentifier,
 } from "@/lib/google-sheets";
 import { buildShopJsonLd, buildShopMetadata } from "@/lib/shop-seo";
+import { buildSeasonalModeInitScript } from "@/lib/theme-templates";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -72,9 +73,13 @@ export default async function ShopPage({ params }: ShopRoutePageProps) {
     shopData,
     `/${encodeURIComponent(decodeShopSegment(shop))}`,
   );
+  const seasonalModeScript = buildSeasonalModeInitScript(shopData.profile.theme);
 
   return (
     <>
+      {seasonalModeScript && (
+        <script dangerouslySetInnerHTML={{ __html: seasonalModeScript }} />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd }}

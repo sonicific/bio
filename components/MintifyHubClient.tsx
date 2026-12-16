@@ -34,7 +34,9 @@ import {
   buildContactMailHref,
 } from "@/lib/mintify-data";
 import {
+  GLOBAL_COLOR_MODE_STORAGE_KEY,
   type ThemeTemplateId,
+  getThemeColorModeStorageKey,
   getThemeOrdinalBadge,
   getThemeTemplateConfig,
   parseThemeTemplateKey,
@@ -79,6 +81,37 @@ function subscribeTheme(callback: () => void) {
 
 function getThemeSnapshot() {
   return document.documentElement.classList.contains("dark");
+}
+
+function resolveStoredGlobalDarkMode(): boolean {
+  try {
+    const saved = localStorage.getItem(GLOBAL_COLOR_MODE_STORAGE_KEY);
+    if (saved === "dark") return true;
+    if (saved === "light") return false;
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+  return Boolean(
+    window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+}
+
+function resolveDesiredDarkModeForTheme(
+  themeId: ThemeTemplateId,
+  preferredMode: "system" | "light" | "dark",
+): boolean {
+  if (themeId === "default" || preferredMode === "system") {
+    return resolveStoredGlobalDarkMode();
+  }
+  try {
+    const saved = localStorage.getItem(getThemeColorModeStorageKey(themeId));
+    if (saved === "dark") return true;
+    if (saved === "light") return false;
+  } catch {
+    // Ignore storage errors in restricted contexts
+  }
+  return preferredMode === "dark";
 }
 
 function getThemeServerSnapshot() {
@@ -141,6 +174,25 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     () => getThemeTemplateConfig(activeThemeId),
     [activeThemeId],
   );
+
+  // Apply each seasonal theme's harmonious default color mode (unless user manually toggled it),
+  // and restore global preference when navigating away from the shop page.
+  useEffect(() => {
+    const desiredDark = resolveDesiredDarkModeForTheme(
+      activeThemeId,
+      themeConfig.preferredMode,
+    );
+    document.documentElement.classList.toggle("dark", desiredDark);
+
+    return () => {
+      if (activeThemeId !== "default") {
+        document.documentElement.classList.toggle(
+          "dark",
+          resolveStoredGlobalDarkMode(),
+        );
+      }
+    };
+  }, [activeThemeId, themeConfig.preferredMode]);
 
   // Sync theme attribute and browser chrome theme-color for scrollbars & iOS safe-area overscroll
   useEffect(() => {
@@ -428,9 +480,13 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     markEngaged("interaction");
     trackShopEvent(ANALYTICS_EVENTS.THEME_TOGGLED, shopCtx, {
       theme: nextDark ? "dark" : "light",
+      shop_theme: activeThemeId,
     });
     try {
-      localStorage.setItem("yourlink-theme", nextDark ? "dark" : "light");
+      localStorage.setItem(
+        getThemeColorModeStorageKey(activeThemeId),
+        nextDark ? "dark" : "light",
+      );
     } catch {
       // Ignore storage errors in restricted contexts
     }

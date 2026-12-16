@@ -16,10 +16,19 @@ export interface OrdinalBadgeStyle {
   text: string;
 }
 
+export type ThemePreferredMode = "system" | "light" | "dark";
+
 export interface ThemeTemplateConfig {
   id: ThemeTemplateId;
   label: string;
   season: string;
+  /**
+   * Default color mode when this template loads without a manual per-theme toggle override:
+   * - `"system"`: follow user's global saved mode or OS `prefers-color-scheme` (used by `default`)
+   * - `"dark"`: open in dark mode by default (user can still toggle to light)
+   * - `"light"`: open in light mode by default (user can still toggle to dark)
+   */
+  preferredMode: ThemePreferredMode;
   /** Light/dark browser chrome theme-color values */
   themeColorLight: string;
   themeColorDark: string;
@@ -215,20 +224,20 @@ const JULY4_ORDINAL_BADGES: readonly OrdinalBadgeStyle[] = [
 
 const BLACK_FRIDAY_ORDINAL_BADGES: readonly OrdinalBadgeStyle[] = [
   {
-    box: "bg-[#F59E0B]/14 border-[#E5B84B]/50 group-hover:border-[#FCD34D]/85 shadow-[0_0_10px_rgba(229,184,75,0.16)]",
-    text: "text-[#F8D477]",
+    box: "bg-[#F59E0B]/12 dark:bg-[#F59E0B]/14 border-[#D97706]/40 dark:border-[#E5B84B]/50 group-hover:border-[#B45309]/75 dark:group-hover:border-[#FCD34D]/85 dark:shadow-[0_0_10px_rgba(229,184,75,0.16)]",
+    text: "text-[#92400E] dark:text-[#F8D477]",
   },
   {
-    box: "bg-[#EC4899]/14 border-[#EC4899]/50 group-hover:border-[#F472B6]/85 shadow-[0_0_10px_rgba(236,72,153,0.18)]",
-    text: "text-[#F9A8D4]",
+    box: "bg-[#EC4899]/10 dark:bg-[#EC4899]/14 border-[#DB2777]/38 dark:border-[#EC4899]/50 group-hover:border-[#BE185D]/75 dark:group-hover:border-[#F472B6]/85 dark:shadow-[0_0_10px_rgba(236,72,153,0.18)]",
+    text: "text-[#BE185D] dark:text-[#F9A8D4]",
   },
   {
-    box: "bg-[#06B6D4]/14 border-[#22D3EE]/50 group-hover:border-[#67E8F9]/85 shadow-[0_0_10px_rgba(34,211,238,0.18)]",
-    text: "text-[#67E8F9]",
+    box: "bg-[#06B6D4]/10 dark:bg-[#06B6D4]/14 border-[#0891B2]/38 dark:border-[#22D3EE]/50 group-hover:border-[#0E7490]/75 dark:group-hover:border-[#67E8F9]/85 dark:shadow-[0_0_10px_rgba(34,211,238,0.18)]",
+    text: "text-[#0E7490] dark:text-[#67E8F9]",
   },
   {
-    box: "bg-[#F59E0B]/14 border-[#FBBF24]/50 group-hover:border-[#FDE68A]/85 shadow-[0_0_10px_rgba(251,191,36,0.16)]",
-    text: "text-[#FCD34D]",
+    box: "bg-[#F59E0B]/12 dark:bg-[#F59E0B]/14 border-[#D97706]/40 dark:border-[#FBBF24]/50 group-hover:border-[#B45309]/75 dark:group-hover:border-[#FDE68A]/85 dark:shadow-[0_0_10px_rgba(251,191,36,0.16)]",
+    text: "text-[#92400E] dark:text-[#FCD34D]",
   },
 ] as const;
 
@@ -264,16 +273,16 @@ const VALENTINE_ORDINAL_BADGES: readonly OrdinalBadgeStyle[] = [
 
 const FLASH_SALE_ORDINAL_BADGES: readonly OrdinalBadgeStyle[] = [
   {
-    box: "bg-[#EF4444]/16 border-[#F87171]/50 group-hover:border-[#FCA5A5]/85",
-    text: "text-[#FCA5A5]",
+    box: "bg-[#EF4444]/12 dark:bg-[#EF4444]/16 border-[#DC2626]/38 dark:border-[#F87171]/50 group-hover:border-[#B91C1C]/70 dark:group-hover:border-[#FCA5A5]/85",
+    text: "text-[#B91C1C] dark:text-[#FCA5A5]",
   },
   {
-    box: "bg-[#F59E0B]/16 border-[#FBBF24]/50 group-hover:border-[#FDE68A]/85",
-    text: "text-[#FCD34D]",
+    box: "bg-[#F59E0B]/12 dark:bg-[#F59E0B]/16 border-[#D97706]/38 dark:border-[#FBBF24]/50 group-hover:border-[#B45309]/70 dark:group-hover:border-[#FDE68A]/85",
+    text: "text-[#B45309] dark:text-[#FCD34D]",
   },
   {
-    box: "bg-[#F97316]/16 border-[#FB923C]/50 group-hover:border-[#FDBA74]/85",
-    text: "text-[#FDBA74]",
+    box: "bg-[#F97316]/12 dark:bg-[#F97316]/16 border-[#EA580C]/38 dark:border-[#FB923C]/50 group-hover:border-[#C2410C]/70 dark:group-hover:border-[#FDBA74]/85",
+    text: "text-[#C2410C] dark:text-[#FDBA74]",
   },
 ] as const;
 
@@ -282,6 +291,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "default",
     label: "Default Mint Glass",
     season: "Evergreen",
+    preferredMode: "system",
     themeColorLight: "#F6FBF5",
     themeColorDark: "#070D0B",
     showWallpaper: true,
@@ -335,7 +345,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       focusRing:
         "focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary",
       copyBtnDefault:
-        "bg-[#10B981]/12 dark:bg-[#10B981]/18 border-[#10B981]/38 dark:border-[#34D399]/35 text-[#047857] dark:text-[#6EE7B7] font-semibold hover:bg-[#10B981]/20 dark:hover:bg-[#10B981]/26",
+        "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]",
       copyBtnVisitFirst:
         "bg-light-surface-container/75 dark:bg-white/[0.06] border-light-outline-variant/45 dark:border-white/[0.10] text-light-on-surface-variant dark:text-[#B4C7BE] hover:bg-light-surface-container dark:hover:bg-white/[0.12] hover:text-light-on-surface dark:hover:text-[#F2F8F5]",
       copyBtnCopied:
@@ -372,14 +382,15 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "halloween",
     label: "Halloween",
     season: "October E-commerce",
+    preferredMode: "light",
     themeColorLight: "#1D1030",
-    themeColorDark: "#140A24",
+    themeColorDark: "#120820",
     showWallpaper: false,
     backdrop: {
-      base: "bg-[#1A0E2B]",
+      base: "bg-[#1D1030] dark:bg-[#120820]",
       gradient:
-        "bg-[radial-gradient(ellipse_at_top,_#3B1D5E_0%,_#1F1133_46%,_#120920_100%)]",
-      scrim: "bg-[#120920]/25",
+        "bg-[radial-gradient(ellipse_at_top,_#3B1D5E_0%,_#1F1133_46%,_#120920_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#2D154A_0%,_#170B29_48%,_#0D0618_100%)]",
+      scrim: "bg-[#120920]/22 dark:bg-[#0B0414]/35",
     },
     header: {
       domainPill:
@@ -460,6 +471,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "thanksgiving",
     label: "Thanksgiving & Fall Harvest",
     season: "November E-commerce",
+    preferredMode: "light",
     themeColorLight: "#B65322",
     themeColorDark: "#2E150A",
     showWallpaper: false,
@@ -550,6 +562,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "july4",
     label: "4th of July / Summer Sale",
     season: "July US Retail Event",
+    preferredMode: "light",
     themeColorLight: "#1B3F7A",
     themeColorDark: "#0B1933",
     showWallpaper: false,
@@ -639,22 +652,23 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "black-friday",
     label: "Black Friday / Cyber Week",
     season: "Peak US Shopping Season",
-    themeColorLight: "#080A10",
+    preferredMode: "dark",
+    themeColorLight: "#F3F4F7",
     themeColorDark: "#05070B",
     showWallpaper: false,
     backdrop: {
-      base: "bg-[#07090F]",
+      base: "bg-[#F2F3F7] dark:bg-[#07090F]",
       gradient:
-        "bg-[radial-gradient(ellipse_at_top,_#171C2B_0%,_#0A0D14_50%,_#050609_100%)]",
-      scrim: "bg-[#050609]/30",
+        "bg-[radial-gradient(ellipse_at_top,_#FFFFFF_0%,_#F2F3F7_52%,_#E9ECF2_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#171C2B_0%,_#0A0D14_50%,_#050609_100%)]",
+      scrim: "bg-transparent dark:bg-[#050609]/30",
     },
     header: {
       domainPill:
-        "bg-[#141824]/88 border-[#E5B84B]/30 hover:border-[#F6D37B]/55 hover:bg-[#1B2030]/95 focus-visible:ring-[#F6D37B]",
-      domainText: "text-[#E5E7EB]",
+        "bg-white/85 dark:bg-[#141824]/88 border-[#D4AF37]/45 dark:border-[#E5B84B]/30 hover:bg-white dark:hover:border-[#F6D37B]/55 dark:hover:bg-[#1B2030]/95 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
+      domainText: "text-[#1E293B] dark:text-[#E5E7EB]",
       actionBtn:
-        "bg-[#141824]/88 border-[#E5B84B]/28 text-[#CBD5E1] hover:text-[#F8D477] hover:border-[#F6D37B]/55 hover:bg-[#1B2030]/95 focus-visible:ring-[#F6D37B]",
-      sharedCheckIcon: "text-[#22D3EE]",
+        "bg-white/85 dark:bg-[#141824]/88 border-[#D4AF37]/40 dark:border-[#E5B84B]/28 text-[#334155] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-[#F8D477] hover:bg-white dark:hover:border-[#F6D37B]/55 dark:hover:bg-[#1B2030]/95 focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
+      sharedCheckIcon: "text-[#0891B2] dark:text-[#22D3EE]",
     },
     hero: {
       card: "bg-gradient-to-br from-[#12151F]/96 via-[#171C29]/95 to-[#0C0F17]/98 border-[#E5B84B]/70 shadow-[0_0_28px_-6px_rgba(229,184,75,0.32),inset_0_1px_0_rgba(248,212,119,0.28)]",
@@ -668,59 +682,62 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
         "bg-[#0B0E16] border-[#E5B84B]/80 text-[#F8D477] shadow-[0_0_14px_rgba(229,184,75,0.34)]",
     },
     guide: {
-      card: "bg-[#111520]/94 border-white/[0.13] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.7)]",
-      icon: "text-[#34D399]",
-      heading: "text-[#F8FAFC]",
-      subtitle: "text-[#94A3B8]",
+      card: "bg-white/95 dark:bg-[#111520]/94 border-[#E2E6EE] dark:border-white/[0.13] shadow-[0_8px_24px_-8px_rgba(15,23,42,0.12)] dark:shadow-[0_12px_30px_-8px_rgba(0,0,0,0.7)]",
+      icon: "text-[#059669] dark:text-[#34D399]",
+      heading: "text-[#0F172A] dark:text-[#F8FAFC]",
+      subtitle: "text-[#475569] dark:text-[#94A3B8]",
       badgeVisitFirst:
         "bg-gradient-to-r from-[#06B6D4] via-[#8B5CF6] to-[#EC4899] border-white/25 text-white font-bold tracking-wide shadow-[0_0_14px_rgba(236,72,153,0.35)]",
       badgeCopyFirst:
-        "bg-[#F59E0B]/18 border-[#FBBF24]/50 text-[#FDE68A]",
+        "bg-[#F59E0B]/14 dark:bg-[#F59E0B]/18 border-[#D97706]/40 dark:border-[#FBBF24]/50 text-[#92400E] dark:text-[#FDE68A]",
       visitFirstBadgeLabel: "HOT DEALS",
-      desktopIconWrap: "bg-[#22D3EE]/16 text-[#67E8F9]",
-      actionText: "text-[#F1F5F9]",
+      desktopIconWrap:
+        "bg-[#0891B2]/12 dark:bg-[#22D3EE]/16 text-[#0E7490] dark:text-[#67E8F9]",
+      actionText: "text-[#0F172A] dark:text-[#F1F5F9]",
     },
     sectionHeading: {
-      text: "text-[#F6D37B]",
-      arrow: "text-[#22D3EE]",
+      text: "text-[#1E293B] dark:text-[#F6D37B]",
+      arrow: "text-[#DB2777] dark:text-[#22D3EE]",
     },
     storeCard: {
       surfaces: [
-        "bg-[#10141E]/95 border-[#D4AF37]/50 hover:bg-[#161B29]/98 hover:border-[#F8D477]/85 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.75)]",
-        "bg-[#10141E]/95 border-[#EC4899]/40 hover:bg-[#161B29]/98 hover:border-[#F472B6]/80 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.75)]",
-        "bg-[#10141E]/95 border-[#22D3EE]/40 hover:bg-[#161B29]/98 hover:border-[#67E8F9]/80 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.75)]",
+        "bg-white/96 dark:bg-[#10141E]/95 border-[#DEC37A] dark:border-[#D4AF37]/50 hover:bg-white dark:hover:bg-[#161B29]/98 hover:border-[#CA8A04] dark:hover:border-[#F8D477]/85",
+        "bg-white/96 dark:bg-[#10141E]/95 border-[#F3B4D3] dark:border-[#EC4899]/40 hover:bg-white dark:hover:bg-[#161B29]/98 hover:border-[#DB2777] dark:hover:border-[#F472B6]/80",
+        "bg-white/96 dark:bg-[#10141E]/95 border-[#A5E8F5] dark:border-[#22D3EE]/40 hover:bg-white dark:hover:bg-[#161B29]/98 hover:border-[#0891B2] dark:hover:border-[#67E8F9]/80",
       ],
-      title: "text-[#F8FAFC]",
-      domain: "text-[#DFC173]",
-      subtitle: "text-[#9EA9BC]",
-      focusRing: "focus-visible:ring-[#F6D37B]",
+      title: "text-[#0F172A] dark:text-[#F8FAFC]",
+      domain: "text-[#A16207] dark:text-[#DFC173]",
+      subtitle: "text-[#475569] dark:text-[#9EA9BC]",
+      focusRing: "focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
       copyBtnDefault:
-        "bg-[#F59E0B]/15 border-[#E5B84B]/48 text-[#F8D477] font-semibold hover:bg-[#F59E0B]/25",
+        "bg-[#F1F5F9] dark:bg-[#F59E0B]/15 border-[#CBD5E1] dark:border-[#E5B84B]/48 text-[#334155] dark:text-[#F8D477] font-semibold hover:bg-[#E2E8F0] dark:hover:bg-[#F59E0B]/25",
       copyBtnVisitFirst:
-        "bg-white/[0.06] border-white/[0.14] text-[#CBD5E1] hover:bg-white/[0.13] hover:text-white",
+        "bg-[#F4F6FA] dark:bg-white/[0.06] border-[#D8DEE9] dark:border-white/[0.14] text-[#334155] dark:text-[#CBD5E1] hover:bg-[#E8EDF5] dark:hover:bg-white/[0.13] dark:hover:text-white",
       copyBtnCopied:
-        "bg-[#06B6D4]/22 border-[#22D3EE]/65 text-[#67E8F9] font-semibold",
-      copyIconCopied: "text-[#22D3EE]",
+        "bg-[#06B6D4]/14 dark:bg-[#06B6D4]/22 border-[#0891B2]/50 dark:border-[#22D3EE]/65 text-[#0E7490] dark:text-[#67E8F9] font-semibold",
+      copyIconCopied: "text-[#0891B2] dark:text-[#22D3EE]",
       visitBtns: [
-        "bg-[#0A1924]/90 border-[#22D3EE]/80 text-[#67E8F9] shadow-[0_0_12px_rgba(34,211,238,0.28)] group-hover:bg-[#22D3EE]/18 group-hover:text-white",
-        "bg-[#220B1C]/90 border-[#EC4899]/80 text-[#F9A8D4] shadow-[0_0_12px_rgba(236,72,153,0.28)] group-hover:bg-[#EC4899]/18 group-hover:text-white",
+        "bg-[#0F172A] dark:bg-[#0A1924]/90 border-[#0891B2]/65 dark:border-[#22D3EE]/80 text-[#67E8F9] shadow-[0_3px_10px_-2px_rgba(8,145,178,0.3)] dark:shadow-[0_0_12px_rgba(34,211,238,0.28)] group-hover:bg-[#164E63] dark:group-hover:bg-[#22D3EE]/18 group-hover:text-white",
+        "bg-[#1F0B1A] dark:bg-[#220B1C]/90 border-[#DB2777]/65 dark:border-[#EC4899]/80 text-[#F9A8D4] shadow-[0_3px_10px_-2px_rgba(219,39,119,0.3)] dark:shadow-[0_0_12px_rgba(236,72,153,0.28)] group-hover:bg-[#831843] dark:group-hover:bg-[#EC4899]/18 group-hover:text-white",
       ],
       ordinalBadges: BLACK_FRIDAY_ORDINAL_BADGES,
     },
     toast: {
-      pill: "bg-[#141824] text-[#F8D477] border border-[#E5B84B]/50 shadow-[0_8px_24px_rgba(0,0,0,0.65)]",
+      pill: "bg-[#111520] text-[#F8D477] border border-[#E5B84B]/50 shadow-[0_8px_24px_rgba(0,0,0,0.45)]",
     },
     qrModal: {
-      backdrop: "bg-black/80",
-      sheet: "bg-[#10141E]/98 border-[#E5B84B]/40 text-[#F8FAFC]",
-      grabHandle: "bg-[#E5B84B]/45",
-      title: "text-[#F8D477]",
-      subtitle: "text-[#94A3B8]",
+      backdrop: "bg-[#0F172A]/60 dark:bg-black/80",
+      sheet:
+        "bg-white/98 dark:bg-[#10141E]/98 border-[#E2E6EE] dark:border-[#E5B84B]/40 text-[#0F172A] dark:text-[#F8FAFC]",
+      grabHandle: "bg-[#CBD5E1] dark:bg-[#E5B84B]/45",
+      title: "text-[#0F172A] dark:text-[#F8D477]",
+      subtitle: "text-[#475569] dark:text-[#94A3B8]",
       closeBtn:
-        "bg-white/[0.08] text-[#CBD5E1] hover:text-white focus-visible:ring-[#F6D37B]",
-      qrFrame: "bg-white border-[#E5B84B]/70",
-      domain: "text-[#F6D37B]",
-      secondaryBtn: "bg-white/[0.09] text-[#F8FAFC] hover:bg-white/[0.16]",
+        "bg-[#F1F5F9] dark:bg-white/[0.08] text-[#475569] dark:text-[#CBD5E1] hover:text-[#0F172A] dark:hover:text-white focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
+      qrFrame: "bg-white border-[#DEC37A] dark:border-[#E5B84B]/70",
+      domain: "text-[#A16207] dark:text-[#F6D37B]",
+      secondaryBtn:
+        "bg-[#F1F5F9] dark:bg-white/[0.09] text-[#0F172A] dark:text-[#F8FAFC] hover:bg-[#E2E8F0] dark:hover:bg-white/[0.16]",
       primaryBtn:
         "bg-gradient-to-r from-[#E5B84B] to-[#F59E0B] text-[#0B0E14] font-bold hover:opacity-92",
       qrDarkColor: "#0B0E14",
@@ -731,25 +748,26 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "christmas",
     label: "Christmas & Holiday",
     season: "December Gift Season",
-    themeColorLight: "#0E3B2B",
+    preferredMode: "dark",
+    themeColorLight: "#EDF5F0",
     themeColorDark: "#082118",
     showWallpaper: false,
     backdrop: {
-      base: "bg-[#0E3A2B] dark:bg-[#071F17]",
+      base: "bg-[#ECF4EF] dark:bg-[#071F17]",
       gradient:
-        "bg-[radial-gradient(ellipse_at_top,_#195941_0%,_#0F3B2B_50%,_#082118_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#124230_0%,_#0A261C_52%,_#05140E_100%)]",
-      scrim: "bg-[#061A13]/20 dark:bg-[#05140E]/32",
+        "bg-[radial-gradient(ellipse_at_top,_#FFFFFF_0%,_#EDF5F0_52%,_#E1EFE7_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#164F3A_0%,_#0C2F22_50%,_#061811_100%)]",
+      scrim: "bg-white/10 dark:bg-[#05140E]/28",
     },
     header: {
       domainPill:
-        "bg-white/15 border-[#FDE68A]/35 hover:bg-white/24 focus-visible:ring-[#FDE68A]",
-      domainText: "text-[#FFFDF5]",
+        "bg-white/82 dark:bg-white/14 border-[#C5DEC9] dark:border-[#FDE68A]/32 hover:bg-white dark:hover:bg-white/22 focus-visible:ring-[#B91C1C] dark:focus-visible:ring-[#FDE68A]",
+      domainText: "text-[#144331] dark:text-[#FFFDF5]",
       actionBtn:
-        "bg-white/15 border-[#FDE68A]/35 text-[#FEF3C7] hover:text-white hover:bg-white/25 focus-visible:ring-[#FDE68A]",
-      sharedCheckIcon: "text-[#FDE68A]",
+        "bg-white/82 dark:bg-white/14 border-[#C5DEC9] dark:border-[#FDE68A]/32 text-[#1E5640] dark:text-[#FEF3C7] hover:text-[#0F3325] dark:hover:text-white hover:bg-white dark:hover:bg-white/24 focus-visible:ring-[#B91C1C] dark:focus-visible:ring-[#FDE68A]",
+      sharedCheckIcon: "text-[#B91C1C] dark:text-[#FDE68A]",
     },
     hero: {
-      card: "bg-gradient-to-br from-[#8B1622]/96 via-[#A81C2B]/94 to-[#7A1320]/96 border-[#F6CF75]/65 shadow-[0_14px_32px_-8px_rgba(0,0,0,0.45)]",
+      card: "bg-gradient-to-br from-[#8B1622]/96 via-[#A81C2B]/94 to-[#7A1320]/96 border-[#F6CF75]/65 shadow-[0_14px_32px_-8px_rgba(122,19,32,0.34)] dark:shadow-[0_14px_32px_-8px_rgba(0,0,0,0.48)]",
       avatarRing:
         "bg-white border-[#F6CF75] shadow-[0_0_16px_rgba(246,207,117,0.4)]",
       avatarFallbackText: "text-[#8B1622]",
@@ -757,39 +775,39 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       tagline: "text-[#FEE2E2]/92",
       eyebrowLabel: "HOLIDAY GIFT GUIDE",
       eyebrowClass:
-        "bg-[#0F3B2B] border-[#F6CF75]/80 text-[#FDE68A] shadow-[0_2px_10px_rgba(0,0,0,0.35)]",
+        "bg-[#0F3B2B] border-[#F6CF75]/80 text-[#FDE68A] shadow-[0_2px_10px_rgba(0,0,0,0.3)]",
     },
     guide: {
-      card: "bg-[#FFFDF8]/96 dark:bg-[#0E2C21]/92 border-[#E2D4B7] dark:border-[#F6CF75]/28 shadow-[0_10px_26px_-8px_rgba(0,0,0,0.3)]",
+      card: "bg-white/95 dark:bg-[#0D2A20]/92 border-[#CBE0D2] dark:border-[#F6CF75]/28 shadow-[0_8px_24px_-8px_rgba(15,59,43,0.12)] dark:shadow-[0_10px_26px_-8px_rgba(0,0,0,0.35)]",
       icon: "text-[#15803D] dark:text-[#4ADE80]",
       heading: "text-[#113124] dark:text-[#FFFDF5]",
       subtitle: "text-[#3D5E4F] dark:text-[#B9D6C8]",
       badgeVisitFirst:
         "bg-[#B91C1C] border-[#EF4444]/50 text-white shadow-[0_2px_8px_rgba(185,28,28,0.32)]",
       badgeCopyFirst:
-        "bg-[#B91C1C]/14 dark:bg-[#EF4444]/22 border-[#B91C1C]/38 text-[#991B1B] dark:text-[#FCA5A5]",
+        "bg-[#B91C1C]/12 dark:bg-[#EF4444]/22 border-[#B91C1C]/35 text-[#991B1B] dark:text-[#FCA5A5]",
       desktopIconWrap:
         "bg-[#15803D]/14 dark:bg-[#22C55E]/20 text-[#166534] dark:text-[#86EFAC]",
       actionText: "text-[#113124] dark:text-[#ECF8F1]",
     },
     sectionHeading: {
-      text: "text-[#FDE68A]",
-      arrow: "text-[#FCA5A5]",
+      text: "text-[#124532] dark:text-[#FDE68A]",
+      arrow: "text-[#B91C1C] dark:text-[#FCA5A5]",
     },
     storeCard: {
       surfaces: [
-        "bg-[#FFFDF9]/97 dark:bg-[#0D291F]/92 border-[#DFD2B5] dark:border-[#F6CF75]/28 hover:bg-white dark:hover:bg-[#123629]/95 hover:border-[#CA8A04]/70 dark:hover:border-[#FDE68A]/55",
+        "bg-white/96 dark:bg-[#0C261D]/92 border-[#C8DED0] dark:border-[#F6CF75]/30 hover:bg-white dark:hover:bg-[#123629]/95 hover:border-[#B91C1C]/50 dark:hover:border-[#FDE68A]/60",
       ],
       title: "text-[#112E22] dark:text-[#FFFDF7]",
       domain: "text-[#991B1B] dark:text-[#FDE68A]",
       subtitle: "text-[#3C564A] dark:text-[#BCD6CA]",
-      focusRing: "focus-visible:ring-[#B91C1C]",
+      focusRing: "focus-visible:ring-[#B91C1C] dark:focus-visible:ring-[#FDE68A]",
       copyBtnDefault:
-        "bg-[#B91C1C]/12 dark:bg-[#F59E0B]/18 border-[#B91C1C]/35 dark:border-[#FDE68A]/40 text-[#991B1B] dark:text-[#FDE68A] font-semibold hover:bg-[#B91C1C]/20",
+        "bg-[#EDF3EE] dark:bg-white/[0.08] border-[#C9DBD0] dark:border-[#F6CF75]/30 text-[#1E4736] dark:text-[#E5F2EB] font-semibold hover:bg-[#E1ECE4] dark:hover:bg-white/[0.15]",
       copyBtnVisitFirst:
-        "bg-[#F3F0E6] dark:bg-white/[0.08] border-[#DBD2BC] dark:border-white/[0.14] text-[#2F4B3E] dark:text-[#D1E5DB] hover:bg-[#EAE3D2] dark:hover:bg-white/[0.14]",
+        "bg-[#F1F6F2] dark:bg-white/[0.08] border-[#CEDFD4] dark:border-white/[0.14] text-[#2B4B3D] dark:text-[#D1E5DB] hover:bg-[#E4EFE7] dark:hover:bg-white/[0.14]",
       copyBtnCopied:
-        "bg-[#15803D]/16 dark:bg-[#22C55E]/24 border-[#15803D]/50 text-[#166534] dark:text-[#86EFAC] font-semibold",
+        "bg-[#15803D]/14 dark:bg-[#22C55E]/24 border-[#15803D]/45 text-[#166534] dark:text-[#86EFAC] font-semibold",
       copyIconCopied: "text-[#15803D] dark:text-[#4ADE80]",
       visitBtns: [
         "bg-[#B91C1C] border-[#DC2626]/50 text-white group-hover:bg-[#991B1B] shadow-[0_3px_10px_-2px_rgba(185,28,28,0.4)]",
@@ -801,18 +819,18 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       pill: "bg-[#8B1622] text-[#FFFDF5] border border-[#F6CF75]/55",
     },
     qrModal: {
-      backdrop: "bg-[#05140E]/75",
+      backdrop: "bg-[#082118]/65 dark:bg-[#05140E]/75",
       sheet:
-        "bg-[#FFFDF8]/98 dark:bg-[#0C261D]/96 border-[#DFD2B5] dark:border-[#F6CF75]/35 text-[#112E22] dark:text-[#FFFDF5]",
-      grabHandle: "bg-[#C7BA9C] dark:bg-[#F6CF75]/40",
+        "bg-white/98 dark:bg-[#0C261D]/96 border-[#CBE0D2] dark:border-[#F6CF75]/35 text-[#112E22] dark:text-[#FFFDF5]",
+      grabHandle: "bg-[#B7D0C0] dark:bg-[#F6CF75]/40",
       title: "text-[#112E22] dark:text-[#FFFDF5]",
       subtitle: "text-[#3D5E4F] dark:text-[#B9D6C8]",
       closeBtn:
-        "bg-[#F2EDE0] dark:bg-[#163D2F] text-[#2F4B3E] dark:text-[#D1E5DB] hover:text-[#112E22] dark:hover:text-white focus-visible:ring-[#B91C1C]",
-      qrFrame: "bg-white border-[#DFD2B5]",
+        "bg-[#EAF3ED] dark:bg-[#163D2F] text-[#2F4B3E] dark:text-[#D1E5DB] hover:text-[#112E22] dark:hover:text-white focus-visible:ring-[#B91C1C]",
+      qrFrame: "bg-white border-[#CBE0D2]",
       domain: "text-[#991B1B] dark:text-[#FDE68A]",
       secondaryBtn:
-        "bg-[#F2EDE0] dark:bg-[#163D2F] text-[#112E22] dark:text-[#FFFDF5] hover:bg-[#E5DEC9] dark:hover:bg-[#1D4E3D]",
+        "bg-[#EAF3ED] dark:bg-[#163D2F] text-[#112E22] dark:text-[#FFFDF5] hover:bg-[#DCEBE1] dark:hover:bg-[#1D4E3D]",
       primaryBtn: "bg-[#B91C1C] text-white hover:bg-[#991B1B]",
       qrDarkColor: "#112E22",
     },
@@ -822,6 +840,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "valentine",
     label: "Valentine's Day",
     season: "February Gift Season",
+    preferredMode: "light",
     themeColorLight: "#FFF0F4",
     themeColorDark: "#240914",
     showWallpaper: false,
@@ -912,22 +931,23 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
     id: "flash-sale",
     label: "Flash Sale / Lightning Deals",
     season: "Anytime Promo & Prime Day",
-    themeColorLight: "#0D1022",
+    preferredMode: "dark",
+    themeColorLight: "#FBF5F2",
     themeColorDark: "#080A16",
     showWallpaper: false,
     backdrop: {
-      base: "bg-[#0B0E1D]",
+      base: "bg-[#FBF5F2] dark:bg-[#0B0E1D]",
       gradient:
-        "bg-[radial-gradient(ellipse_at_top,_#2D132C_0%,_#11152B_48%,_#080A14_100%)]",
-      scrim: "bg-[#080A14]/25",
+        "bg-[radial-gradient(ellipse_at_top,_#FFF0E8_0%,_#FBF5F2_52%,_#F5ECE8_100%)] dark:bg-[radial-gradient(ellipse_at_top,_#2D132C_0%,_#11152B_48%,_#080A14_100%)]",
+      scrim: "bg-transparent dark:bg-[#080A14]/25",
     },
     header: {
       domainPill:
-        "bg-[#171C36]/85 border-[#F97316]/32 hover:bg-[#20274A]/92 focus-visible:ring-[#FBBF24]",
-      domainText: "text-[#F8FAFC]",
+        "bg-white/85 dark:bg-[#171C36]/85 border-[#FDBA74]/60 dark:border-[#F97316]/32 hover:bg-white dark:hover:bg-[#20274A]/92 focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#FBBF24]",
+      domainText: "text-[#431407] dark:text-[#F8FAFC]",
       actionBtn:
-        "bg-[#171C36]/85 border-[#F97316]/32 text-[#E2E8F0] hover:text-[#FDE68A] hover:bg-[#20274A]/92 focus-visible:ring-[#FBBF24]",
-      sharedCheckIcon: "text-[#FBBF24]",
+        "bg-white/85 dark:bg-[#171C36]/85 border-[#FDBA74]/60 dark:border-[#F97316]/32 text-[#7C2D12] dark:text-[#E2E8F0] hover:text-[#431407] dark:hover:text-[#FDE68A] hover:bg-white dark:hover:bg-[#20274A]/92 focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#FBBF24]",
+      sharedCheckIcon: "text-[#EA580C] dark:text-[#FBBF24]",
     },
     hero: {
       card: "bg-gradient-to-br from-[#2B1026]/96 via-[#4A1228]/94 to-[#7C1D1D]/94 border-[#F97316]/65 shadow-[0_14px_34px_-8px_rgba(239,68,68,0.4)]",
@@ -941,37 +961,38 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
         "bg-gradient-to-r from-[#EF4444] to-[#F59E0B] border-[#FDE68A]/70 text-white font-bold shadow-[0_2px_12px_rgba(239,68,68,0.45)]",
     },
     guide: {
-      card: "bg-[#14182D]/94 border-[#F97316]/26 shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)]",
-      icon: "text-[#FBBF24]",
-      heading: "text-[#F8FAFC]",
-      subtitle: "text-[#CBD5E1]",
+      card: "bg-white/95 dark:bg-[#14182D]/94 border-[#FAD6C4] dark:border-[#F97316]/26 shadow-[0_8px_24px_-8px_rgba(194,65,12,0.12)] dark:shadow-[0_10px_28px_-8px_rgba(0,0,0,0.6)]",
+      icon: "text-[#EA580C] dark:text-[#FBBF24]",
+      heading: "text-[#1E1B2E] dark:text-[#F8FAFC]",
+      subtitle: "text-[#5B4B58] dark:text-[#CBD5E1]",
       badgeVisitFirst:
         "bg-gradient-to-r from-[#EF4444] to-[#F97316] border-[#FDBA74]/55 text-white font-bold shadow-[0_2px_10px_rgba(239,68,68,0.38)]",
       badgeCopyFirst:
-        "bg-[#F59E0B]/20 border-[#FBBF24]/50 text-[#FDE68A]",
+        "bg-[#F97316]/12 dark:bg-[#F59E0B]/20 border-[#EA580C]/35 dark:border-[#FBBF24]/50 text-[#C2410C] dark:text-[#FDE68A]",
       visitFirstBadgeLabel: "FLASH DEALS",
-      desktopIconWrap: "bg-[#F97316]/20 text-[#FDBA74]",
-      actionText: "text-[#F8FAFC]",
+      desktopIconWrap:
+        "bg-[#F97316]/14 dark:bg-[#F97316]/20 text-[#C2410C] dark:text-[#FDBA74]",
+      actionText: "text-[#1E1B2E] dark:text-[#F8FAFC]",
     },
     sectionHeading: {
-      text: "text-[#FBBF24]",
-      arrow: "text-[#FB7185]",
+      text: "text-[#B91C1C] dark:text-[#FBBF24]",
+      arrow: "text-[#EA580C] dark:text-[#FB7185]",
     },
     storeCard: {
       surfaces: [
-        "bg-[#13182C]/94 border-[#F97316]/32 hover:bg-[#1A203A]/96 hover:border-[#FBBF24]/68 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.68)]",
+        "bg-white/96 dark:bg-[#13182C]/94 border-[#F6D3C1] dark:border-[#F97316]/32 hover:bg-white dark:hover:bg-[#1A203A]/96 hover:border-[#F97316]/75 dark:hover:border-[#FBBF24]/68",
       ],
-      title: "text-[#F8FAFC]",
-      domain: "text-[#FDBA74]",
-      subtitle: "text-[#B6C2D9]",
-      focusRing: "focus-visible:ring-[#F97316]",
+      title: "text-[#1E1B2E] dark:text-[#F8FAFC]",
+      domain: "text-[#C2410C] dark:text-[#FDBA74]",
+      subtitle: "text-[#574954] dark:text-[#B6C2D9]",
+      focusRing: "focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#F97316]",
       copyBtnDefault:
-        "bg-[#F97316]/18 border-[#FB923C]/48 text-[#FDBA74] font-semibold hover:bg-[#F97316]/28",
+        "bg-[#FFF2EC] dark:bg-[#F97316]/18 border-[#F5C5B0] dark:border-[#FB923C]/48 text-[#9A3412] dark:text-[#FDBA74] font-semibold hover:bg-[#FFE4D6] dark:hover:bg-[#F97316]/28",
       copyBtnVisitFirst:
-        "bg-white/[0.07] border-white/[0.14] text-[#CBD5E1] hover:bg-white/[0.14] hover:text-white",
+        "bg-[#F7F1EE] dark:bg-white/[0.07] border-[#E7D4CB] dark:border-white/[0.14] text-[#4C3C47] dark:text-[#CBD5E1] hover:bg-[#EFE4DE] dark:hover:bg-white/[0.14] dark:hover:text-white",
       copyBtnCopied:
-        "bg-[#22C55E]/20 border-[#4ADE80]/55 text-[#86EFAC] font-semibold",
-      copyIconCopied: "text-[#4ADE80]",
+        "bg-[#15803D]/14 dark:bg-[#22C55E]/20 border-[#15803D]/45 dark:border-[#4ADE80]/55 text-[#166534] dark:text-[#86EFAC] font-semibold",
+      copyIconCopied: "text-[#15803D] dark:text-[#4ADE80]",
       visitBtns: [
         "bg-gradient-to-r from-[#EF4444] to-[#F97316] border-[#FDBA74]/45 text-white group-hover:from-[#DC2626] group-hover:to-[#EA580C] shadow-[0_4px_14px_-2px_rgba(239,68,68,0.45)]",
       ],
@@ -981,16 +1002,18 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       pill: "bg-[#1C213B] text-[#FDE68A] border border-[#F97316]/50",
     },
     qrModal: {
-      backdrop: "bg-[#050712]/80",
-      sheet: "bg-[#12162A]/98 border-[#F97316]/35 text-[#F8FAFC]",
-      grabHandle: "bg-[#F97316]/45",
-      title: "text-[#F8FAFC]",
-      subtitle: "text-[#B6C2D9]",
+      backdrop: "bg-[#1E1B2E]/60 dark:bg-[#050712]/80",
+      sheet:
+        "bg-white/98 dark:bg-[#12162A]/98 border-[#FAD6C4] dark:border-[#F97316]/35 text-[#1E1B2E] dark:text-[#F8FAFC]",
+      grabHandle: "bg-[#E7C2B1] dark:bg-[#F97316]/45",
+      title: "text-[#1E1B2E] dark:text-[#F8FAFC]",
+      subtitle: "text-[#5B4B58] dark:text-[#B6C2D9]",
       closeBtn:
-        "bg-white/[0.08] text-[#CBD5E1] hover:text-white focus-visible:ring-[#FBBF24]",
-      qrFrame: "bg-white border-[#F97316]/60",
-      domain: "text-[#FDBA74]",
-      secondaryBtn: "bg-white/[0.09] text-[#F8FAFC] hover:bg-white/[0.16]",
+        "bg-[#F7ECE6] dark:bg-white/[0.08] text-[#5B4B58] dark:text-[#CBD5E1] hover:text-[#1E1B2E] dark:hover:text-white focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#FBBF24]",
+      qrFrame: "bg-white border-[#F6D3C1] dark:border-[#F97316]/60",
+      domain: "text-[#C2410C] dark:text-[#FDBA74]",
+      secondaryBtn:
+        "bg-[#F7ECE6] dark:bg-white/[0.09] text-[#1E1B2E] dark:text-[#F8FAFC] hover:bg-[#EFE0D7] dark:hover:bg-white/[0.16]",
       primaryBtn:
         "bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white font-semibold hover:opacity-92",
       qrDarkColor: "#0D1022",
@@ -1103,6 +1126,34 @@ export function getThemeTemplateConfig(
 ): ThemeTemplateConfig {
   const resolved = resolveThemeTemplateId(themeId);
   return THEME_TEMPLATES[resolved];
+}
+
+export const GLOBAL_COLOR_MODE_STORAGE_KEY = "yourlink-theme";
+
+export function getThemeColorModeStorageKey(themeId: ThemeTemplateId): string {
+  return themeId === "default"
+    ? GLOBAL_COLOR_MODE_STORAGE_KEY
+    : `${GLOBAL_COLOR_MODE_STORAGE_KEY}:${themeId}`;
+}
+
+/**
+ * Generates a minimal inline pre-paint script for seasonal themes so the page opens
+ * immediately in that theme's harmonious default color mode (e.g. dark for Christmas /
+ * Black Friday, light for 4th of July / Thanksgiving) unless the visitor explicitly toggled
+ * dark/light mode for that specific theme.
+ */
+export function buildSeasonalModeInitScript(
+  themeId: ThemeTemplateId,
+): string | null {
+  if (themeId === "default") return null;
+  const config = getThemeTemplateConfig(themeId);
+  if (config.preferredMode === "system") return null;
+
+  const storageKey = JSON.stringify(getThemeColorModeStorageKey(themeId));
+  const defaultDark = config.preferredMode === "dark" ? "true" : "false";
+  const safeThemeId = JSON.stringify(themeId);
+
+  return `(function(){try{var s=localStorage.getItem(${storageKey});var d=s==='dark'?true:s==='light'?false:${defaultDark};document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.shopTheme=${safeThemeId};}catch(e){}})();`;
 }
 
 export function getThemeOrdinalBadge(

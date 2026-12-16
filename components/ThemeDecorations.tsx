@@ -144,23 +144,23 @@ export function ThemeBackdropDecorations({
     case "black-friday":
       return (
         <>
-          <div className="absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full bg-[#E5B84B]/12 blur-[120px]" />
-          <div className="absolute top-1/4 -right-28 w-[340px] h-[340px] rounded-full bg-[#EC4899]/14 blur-[125px]" />
-          <div className="absolute -bottom-24 left-1/4 w-[360px] h-[360px] rounded-full bg-[#06B6D4]/14 blur-[125px]" />
+          <div className="absolute -top-24 -left-24 w-[380px] h-[380px] rounded-full bg-[#E5B84B]/18 dark:bg-[#E5B84B]/12 blur-[120px]" />
+          <div className="absolute top-1/4 -right-28 w-[340px] h-[340px] rounded-full bg-[#EC4899]/10 dark:bg-[#EC4899]/14 blur-[125px]" />
+          <div className="absolute -bottom-24 left-1/4 w-[360px] h-[360px] rounded-full bg-[#06B6D4]/10 dark:bg-[#06B6D4]/14 blur-[125px]" />
         </>
       );
 
     case "christmas":
       return (
         <>
-          <div className="absolute -top-24 -left-20 w-[360px] h-[360px] rounded-full bg-[#10B981]/18 blur-[110px]" />
-          <div className="absolute top-1/3 -right-24 w-[320px] h-[320px] rounded-full bg-[#DC2626]/14 blur-[115px]" />
-          <div className="absolute -bottom-24 left-1/3 w-[340px] h-[340px] rounded-full bg-[#F59E0B]/12 blur-[115px]" />
+          <div className="absolute -top-24 -left-20 w-[360px] h-[360px] rounded-full bg-[#10B981]/14 dark:bg-[#10B981]/18 blur-[110px]" />
+          <div className="absolute top-1/3 -right-24 w-[320px] h-[320px] rounded-full bg-[#DC2626]/10 dark:bg-[#DC2626]/14 blur-[115px]" />
+          <div className="absolute -bottom-24 left-1/3 w-[340px] h-[340px] rounded-full bg-[#F59E0B]/10 dark:bg-[#F59E0B]/12 blur-[115px]" />
           {/* Subtle snow crystals scattered across backdrop */}
           <svg
             aria-hidden="true"
             viewBox="0 0 320 420"
-            className="absolute inset-0 w-full h-full text-white/14"
+            className="absolute inset-0 w-full h-full text-[#15803D]/14 dark:text-white/15"
             fill="currentColor"
             preserveAspectRatio="xMidYMid slice"
           >
@@ -187,9 +187,9 @@ export function ThemeBackdropDecorations({
     case "flash-sale":
       return (
         <>
-          <div className="absolute -top-24 -left-20 w-[360px] h-[360px] rounded-full bg-[#EF4444]/20 blur-[115px]" />
-          <div className="absolute top-1/3 -right-24 w-[340px] h-[340px] rounded-full bg-[#F59E0B]/16 blur-[120px]" />
-          <div className="absolute -bottom-24 left-1/4 w-[360px] h-[360px] rounded-full bg-[#6366F1]/16 blur-[120px]" />
+          <div className="absolute -top-24 -left-20 w-[360px] h-[360px] rounded-full bg-[#EF4444]/12 dark:bg-[#EF4444]/20 blur-[115px]" />
+          <div className="absolute top-1/3 -right-24 w-[340px] h-[340px] rounded-full bg-[#F59E0B]/14 dark:bg-[#F59E0B]/16 blur-[120px]" />
+          <div className="absolute -bottom-24 left-1/4 w-[360px] h-[360px] rounded-full bg-[#F97316]/10 dark:bg-[#6366F1]/16 blur-[120px]" />
         </>
       );
   }
