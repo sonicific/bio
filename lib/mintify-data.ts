@@ -25,11 +25,25 @@ export interface SocialLinkItem {
   accentColor?: string;
 }
 
+export interface RichTextSegment {
+  text: string;
+  /** Light-mode hex color (e.g. "#ff0000"); omitted for default text color */
+  color?: string;
+  /** Contrast-adapted hex color for dark surfaces */
+  darkColor?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+}
+
 export interface ChannelLinkItem {
   id: string;
   icon: ChannelPlatform;
   title: string;
   subtitle: string;
+  /** Optional rich-text segments parsed from Google Sheets cell formatting (Col 2, Row 2+) */
+  subtitleRich?: RichTextSegment[];
   displayDomain?: string;
   href: string;
   actionType: "link" | "contact";

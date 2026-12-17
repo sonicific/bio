@@ -46,6 +46,7 @@ import { ArrowDown, ArrowUpRight, Check, Copy, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import {
+  type CSSProperties,
   useEffect,
   useMemo,
   useRef,
@@ -982,11 +983,71 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                         </div>
                       </div>
 
-                      {/* Full-Width Link Description */}
+                      {/* Full-Width Link Description (supports Google Sheets Col 2 rich formatting) */}
                       <p
-                        className={`w-full font-body text-body-sm break-words text-pretty leading-relaxed text-left ${themeConfig.storeCard.subtitle}`}
+                        className={`w-full font-body text-body-sm break-words text-pretty leading-relaxed text-left ${
+                          channel.subtitleRich ? "whitespace-pre-line" : ""
+                        } ${themeConfig.storeCard.subtitle}`}
                       >
-                        {channel.subtitle}
+                        {channel.subtitleRich && channel.subtitleRich.length > 0
+                          ? channel.subtitleRich.map((seg, segIdx) => {
+                              const hasFormatting = Boolean(
+                                seg.color ||
+                                  seg.bold ||
+                                  seg.italic ||
+                                  seg.underline ||
+                                  seg.strikethrough,
+                              );
+                              if (!hasFormatting) {
+                                return <span key={segIdx}>{seg.text}</span>;
+                              }
+
+                              const inlineStyle: CSSProperties & {
+                                "--rt-light"?: string;
+                                "--rt-dark"?: string;
+                              } = {};
+                              if (seg.color) {
+                                inlineStyle["--rt-light"] = seg.color;
+                                inlineStyle["--rt-dark"] =
+                                  seg.darkColor || seg.color;
+                              }
+                              if (seg.underline && seg.strikethrough) {
+                                inlineStyle.textDecorationLine =
+                                  "underline line-through";
+                              }
+
+                              const classNames = [
+                                seg.color ? "sheet-rich-color" : "",
+                                seg.bold ? "font-bold" : "",
+                                seg.italic ? "italic" : "",
+                                seg.underline && !seg.strikethrough
+                                  ? "underline underline-offset-2"
+                                  : "",
+                                seg.strikethrough && !seg.underline
+                                  ? "line-through"
+                                  : "",
+                                seg.underline && seg.strikethrough
+                                  ? "underline-offset-2"
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ");
+
+                              return (
+                                <span
+                                  key={segIdx}
+                                  style={
+                                    Object.keys(inlineStyle).length > 0
+                                      ? inlineStyle
+                                      : undefined
+                                  }
+                                  className={classNames || undefined}
+                                >
+                                  {seg.text}
+                                </span>
+                              );
+                            })
+                          : channel.subtitle}
                       </p>
                     </article>
                   </li>

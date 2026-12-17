@@ -79,7 +79,10 @@ export function detectDeviceCategoryFromUa(
   return "desktop";
 }
 
-function detectMobileOsHint(userAgent: string, maxTouchPoints = 0): MobileOsHint {
+function detectMobileOsHint(
+  userAgent: string,
+  maxTouchPoints = 0,
+): MobileOsHint {
   const ua = userAgent || "";
   if (
     /iPhone|iPad|iPod/i.test(ua) ||
@@ -116,7 +119,7 @@ const OTHER_IN_APP_NAMES: Partial<Record<InAppBrowserType, string>> = {
   other_webview: "In-App Browser",
 };
 
-const GUIDE_HEADING = "🔥 Don't Miss These Deals!";
+const GUIDE_HEADING = "🔥 Today's Hottest Deals!";
 const GUIDE_SUBTITLE = "Found a deal you love? Here's how to grab it:";
 const COPY_FIRST_ACTION_TEXT =
   "Copy Deal Link → Open Chrome or Safari → Paste & Shop!";

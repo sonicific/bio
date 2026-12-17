@@ -214,6 +214,15 @@
   z-index: -1;
 }
 
+/* Google Sheets rich-text colors (auto-adapted between light & dark cards with zero FOUC) */
+.sheet-rich-color {
+  color: var(--rt-light);
+}
+
+.dark .sheet-rich-color {
+  color: var(--rt-dark);
+}
+
 /* Softly fade right-anchored Hero SVG artwork behind multi-line taglines on mobile */
 .theme-hero-decor {
   opacity: 0.5;

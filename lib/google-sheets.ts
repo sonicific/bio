@@ -11,11 +11,17 @@ import {
   DEFAULT_AVATAR_URL,
   DEFAULT_WALLPAPER_URL,
   PROFILE,
+  RichTextSegment,
   ShopData,
   ShopProfile,
   getAppBaseUrl,
   getDefaultShopData,
 } from '@/lib/mintify-data';
+import {
+  type ParsedSheetRichColumns,
+  normalizePlainTextForMatch,
+  parseSheetCol2RichTextFromHtml,
+} from '@/lib/sheet-rich-text';
 import {
   type ThemeTemplateId,
   parseThemeTemplateKey,
@@ -290,16 +296,35 @@ function isSimpleHeaderRow(row: string[]): boolean {
   );
 }
 
+function resolveRowRichSubtitle(
+  rowIndex: number,
+  descVal: string,
+  richCol2?: ParsedSheetRichColumns | null
+): RichTextSegment[] | undefined {
+  // Apply rich-text styling only to Column 2 from Row 2 onwards (0-based rowIndex >= 1)
+  if (rowIndex < 1 || !descVal || !richCol2) return undefined;
+  const targetNorm = normalizePlainTextForMatch(descVal);
+  if (!targetNorm) return undefined;
+
+  const byRow = richCol2.byRowIndex.get(rowIndex);
+  if (byRow && normalizePlainTextForMatch(byRow.plainText) === targetNorm) {
+    return byRow.segments;
+  }
+
+  return richCol2.byNormalizedText.get(targetNorm);
+}
+
 /**
  * Parses a shop tab using the exact user format:
  * - Tab name = shop displayed domain (and derived shop display name)
  * - Row 1 = Col 1: Shop description | Col 2: Shop avatar URL (optional) | Col 3: Theme template key (optional)
- * - Row 2+ = Col 1: URL | Col 2: Description
+ * - Row 2+ = Col 1: URL | Col 2: Description (optionally rich-formatted via htmlview/sheet)
  */
 function parseShopTabMatrix(
   matrix: string[][],
   resolvedTabName: string | null,
-  source: 'google-sheet' | 'attached-sheet'
+  source: 'google-sheet' | 'attached-sheet',
+  richCol2?: ParsedSheetRichColumns | null
 ): ShopData | null {
   if (!matrix || matrix.length === 0) return null;
 
@@ -356,6 +381,8 @@ function parseShopTabMatrix(
     const safeUrl = sanitizeHref(col0);
     if (!safeUrl) continue;
 
+    const subtitleRich = resolveRowRichSubtitle(i, descVal, richCol2);
+
     if (safeUrl.startsWith('mailto:')) {
       const emailAddr = safeUrl.slice(7);
       profile.email = emailAddr;
@@ -365,6 +392,7 @@ function parseShopTabMatrix(
         title: 'Contact Me',
         displayDomain: emailAddr,
         subtitle: descVal || 'Partnerships & inquiries',
+        ...(subtitleRich ? { subtitleRich } : {}),
         href: safeUrl,
         actionType: 'contact',
       });
@@ -381,6 +409,7 @@ function parseShopTabMatrix(
       title,
       displayDomain: enriched.displayDomain,
       subtitle: desc,
+      ...(subtitleRich ? { subtitleRich } : {}),
       href: enriched.href,
       actionType: 'link',
     });
@@ -507,6 +536,27 @@ async function fetchSheetCsv(
   }
 }
 
+async function fetchSheetRichTextCol2(
+  sheetId: string,
+  gid: string,
+  revalidate: number
+): Promise<ParsedSheetRichColumns | null> {
+  try {
+    const htmlSheetUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/htmlview/sheet?headers=false&gid=${encodeURIComponent(gid)}`;
+    const res = await fetch(htmlSheetUrl, {
+      next: { revalidate },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(SHEET_FETCH_TIMEOUT_MS),
+    });
+    if (!res.ok) return null;
+    const html = await res.text();
+    if (!html || !html.includes('<tbody')) return null;
+    return parseSheetCol2RichTextFromHtml(html);
+  } catch {
+    return null;
+  }
+}
+
 export function isGoogleSheetConfigured(): boolean {
   return Boolean(extractSheetIdFromEnv());
 }
@@ -603,11 +653,14 @@ const fetchShopFromSheetOnlyCached = cache(
       }
 
       const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(matchedTab.gid)}`;
-      const res = await fetchSheetCsv(csvUrl, revalidate);
+      const [res, richCol2] = await Promise.all([
+        fetchSheetCsv(csvUrl, revalidate),
+        fetchSheetRichTextCol2(sheetId, matchedTab.gid, revalidate),
+      ]);
       if (!res) return null;
 
       const matrix = parseCsvRows(res.text);
-      return parseShopTabMatrix(matrix, matchedTab.name, 'google-sheet');
+      return parseShopTabMatrix(matrix, matchedTab.name, 'google-sheet', richCol2);
     }
 
     // 2. Fail-closed fallback when htmlview tab metadata is temporarily unavailable
@@ -615,7 +668,10 @@ const fetchShopFromSheetOnlyCached = cache(
 
     if (targetGid) {
       const csvUrl = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/export?format=csv&gid=${encodeURIComponent(targetGid)}`;
-      const res = await fetchSheetCsv(csvUrl, revalidate);
+      const [res, richCol2] = await Promise.all([
+        fetchSheetCsv(csvUrl, revalidate),
+        fetchSheetRichTextCol2(sheetId, targetGid, revalidate),
+      ]);
       if (!res) return null;
 
       const detectedTabName =
@@ -623,7 +679,7 @@ const fetchShopFromSheetOnlyCached = cache(
       if (!detectedTabName) return null;
 
       const matrix = parseCsvRows(res.text);
-      return parseShopTabMatrix(matrix, detectedTabName, 'google-sheet');
+      return parseShopTabMatrix(matrix, detectedTabName, 'google-sheet', richCol2);
     }
 
     if (!tabName) return null;
