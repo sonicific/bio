@@ -25,6 +25,9 @@ export function ShoppingGuideCard({
   const badgeText = isVisitFirst
     ? themeConfig.guide.visitFirstBadgeLabel || experience.badgeLabel
     : experience.badgeLabel;
+  const hasLeadingEmoji = /^\p{Extended_Pictographic}/u.test(
+    experience.guideHeading.trim(),
+  );
 
   return (
     <section
@@ -33,28 +36,29 @@ export function ShoppingGuideCard({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          {isVisitFirst ? (
-            <CheckCircle2
-              className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
-              aria-hidden="true"
-            />
-          ) : experience.environment === "tiktok" ||
-            experience.environment === "instagram" ||
-            experience.environment === "facebook" ||
-            experience.environment === "messenger" ? (
-            <Compass
-              className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
-              aria-hidden="true"
-            />
-          ) : (
-            <Globe
-              className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
-              aria-hidden="true"
-            />
-          )}
+          {!hasLeadingEmoji &&
+            (isVisitFirst ? (
+              <CheckCircle2
+                className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
+                aria-hidden="true"
+              />
+            ) : experience.environment === "tiktok" ||
+              experience.environment === "instagram" ||
+              experience.environment === "facebook" ||
+              experience.environment === "messenger" ? (
+              <Compass
+                className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
+                aria-hidden="true"
+              />
+            ) : (
+              <Globe
+                className={`w-[18px] h-[18px] shrink-0 ${themeConfig.guide.icon}`}
+                aria-hidden="true"
+              />
+            ))}
           <h2
             id="shopping-guide-heading"
-            className={`font-headline text-[16px] leading-[22px] font-semibold text-shadow-title truncate ${themeConfig.guide.heading}`}
+            className={`font-headline text-[15.5px] sm:text-[16px] leading-[22px] font-semibold text-shadow-title truncate ${themeConfig.guide.heading}`}
           >
             {experience.guideHeading}
           </h2>

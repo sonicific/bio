@@ -116,8 +116,10 @@ const OTHER_IN_APP_NAMES: Partial<Record<InAppBrowserType, string>> = {
   other_webview: "In-App Browser",
 };
 
+const GUIDE_HEADING = "🔥 Don't Miss These Deals!";
+const GUIDE_SUBTITLE = "Found a deal you love? Here's how to grab it:";
 const COPY_FIRST_ACTION_TEXT =
-  "Copy Link → Open Chrome or Safari → Paste & Shop!";
+  "Copy Deal Link → Open Chrome or Safari → Paste & Shop!";
 
 export function resolveBrowserExperience(
   userAgent: string,
@@ -180,9 +182,8 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: "TikTok Browser",
-      guideHeading: "Shopping from TikTok?",
-      guideSubtitle:
-        "TikTok's in-app browser blocks direct store links — open externally:",
+      guideHeading: GUIDE_HEADING,
+      guideSubtitle: GUIDE_SUBTITLE,
       guideActionText: COPY_FIRST_ACTION_TEXT,
       iconVariant: "both",
       recommendedExternalBrowser: "Chrome or Safari",
@@ -197,8 +198,8 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: "Instagram Browser",
-      guideHeading: "Shopping from Instagram?",
-      guideSubtitle: "For the best shopping & checkout experience:",
+      guideHeading: GUIDE_HEADING,
+      guideSubtitle: GUIDE_SUBTITLE,
       guideActionText: COPY_FIRST_ACTION_TEXT,
       iconVariant: "both",
       recommendedExternalBrowser: "Chrome or Safari",
@@ -215,8 +216,8 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: appLabel,
-      guideHeading: "Open in Chrome or Safari",
-      guideSubtitle: "In-app browsers may restrict direct store links:",
+      guideHeading: GUIDE_HEADING,
+      guideSubtitle: GUIDE_SUBTITLE,
       guideActionText: COPY_FIRST_ACTION_TEXT,
       iconVariant: "both",
       recommendedExternalBrowser: "Chrome or Safari",
@@ -231,8 +232,8 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: OTHER_IN_APP_NAMES[inAppBrowser] ?? "In-App Browser",
-      guideHeading: "Ready to Shop?",
-      guideSubtitle: "For the best shopping experience:",
+      guideHeading: GUIDE_HEADING,
+      guideSubtitle: GUIDE_SUBTITLE,
       guideActionText: COPY_FIRST_ACTION_TEXT,
       iconVariant: "both",
       recommendedExternalBrowser: "Chrome or Safari",
@@ -253,10 +254,10 @@ export function resolveBrowserExperience(
       deviceCategory: "desktop",
       osHint: "other",
       badgeLabel: "Direct Access",
-      guideHeading: "Ready to Shop",
-      guideSubtitle: "You're on a desktop browser — no copy-paste needed:",
+      guideHeading: GUIDE_HEADING,
+      guideSubtitle: GUIDE_SUBTITLE,
       guideActionText:
-        "Click Visit store below to open directly, or Copy link anytime.",
+        "Click Visit store below to open directly, or Copy Deal Link anytime.",
       iconVariant,
       recommendedExternalBrowser: "your browser",
     };
@@ -278,8 +279,8 @@ export function resolveBrowserExperience(
     deviceCategory,
     osHint,
     badgeLabel: "",
-    guideHeading: "Ready to Shop?",
-    guideSubtitle: "For the best shopping experience:",
+    guideHeading: GUIDE_HEADING,
+    guideSubtitle: GUIDE_SUBTITLE,
     guideActionText: COPY_FIRST_ACTION_TEXT,
     iconVariant: "both",
     recommendedExternalBrowser: "Chrome or Safari",
@@ -294,8 +295,8 @@ export const SERVER_BROWSER_EXPERIENCE: BrowserExperienceProfile = {
   deviceCategory: "mobile",
   osHint: "other",
   badgeLabel: "",
-  guideHeading: "Ready to Shop?",
-  guideSubtitle: "For the best shopping experience:",
+  guideHeading: GUIDE_HEADING,
+  guideSubtitle: GUIDE_SUBTITLE,
   guideActionText: COPY_FIRST_ACTION_TEXT,
   iconVariant: "both",
   recommendedExternalBrowser: "Chrome or Safari",

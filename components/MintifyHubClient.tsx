@@ -7,6 +7,7 @@ import {
   ThemeCardCornerDecor,
   ThemeHeroDecorations,
 } from "@/components/ThemeDecorations";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   ANALYTICS_EVENTS,
   buildShopContext,
@@ -21,7 +22,6 @@ import {
   trackShopSessionSummary,
   trackShopViewed,
 } from "@/lib/analytics";
-import { useIsMobile } from "@/hooks/use-mobile";
 import {
   SERVER_BROWSER_EXPERIENCE,
   getClientBrowserExperience,
@@ -93,7 +93,7 @@ function resolveStoredGlobalDarkMode(): boolean {
   }
   return Boolean(
     window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches,
+    window.matchMedia("(prefers-color-scheme: dark)").matches,
   );
 }
 
@@ -349,12 +349,18 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   // Track real viewport impressions per store card via a single shared IntersectionObserver
   // (requires >= 50% card visibility for at least 600ms, deduplicated once per card per visit).
   useEffect(() => {
-    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") {
+    if (
+      typeof window === "undefined" ||
+      typeof IntersectionObserver === "undefined"
+    ) {
       return;
     }
     if (channels.length === 0) return;
 
-    const channelMap = new Map<string, { channel: ChannelLinkItem; position: number }>();
+    const channelMap = new Map<
+      string,
+      { channel: ChannelLinkItem; position: number }
+    >();
     channels.forEach((channel, idx) => {
       channelMap.set(channel.id, { channel, position: idx + 1 });
     });
@@ -663,7 +669,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           {/* Profile Identity Card — immediately visible in SSR for fast FCP/LCP */}
           <section
             aria-labelledby="profile-heading"
-            className={themeConfig.hero.eyebrowLabel ? "relative mt-2" : "relative"}
+            className={
+              themeConfig.hero.eyebrowLabel ? "relative mt-2" : "relative"
+            }
           >
             {themeConfig.hero.eyebrowLabel && (
               <div className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-20">
@@ -680,7 +688,12 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                 themeConfig.hero.eyebrowLabel ? "pt-5" : ""
               }`}
             >
-              <ThemeHeroDecorations theme={activeThemeId} />
+              <div
+                aria-hidden="true"
+                className="theme-hero-decor pointer-events-none select-none absolute inset-0 overflow-hidden rounded-[inherit]"
+              >
+                <ThemeHeroDecorations theme={activeThemeId} />
+              </div>
 
               <div
                 className={`relative z-10 liquid-glass-pill shrink-0 w-[67px] h-[67px] sm:w-[75px] sm:h-[75px] rounded-full p-[3px] border flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out hover:scale-[1.04] ${themeConfig.hero.avatarRing}`}
@@ -740,7 +753,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           </section>
 
           {/* Adaptive Smart Browser Shopping Guide Card */}
-          <ShoppingGuideCard experience={browserExp} themeConfig={themeConfig} />
+          <ShoppingGuideCard
+            experience={browserExp}
+            themeConfig={themeConfig}
+          />
 
           {/* Store Web Links Stack from Sheet */}
           <section
@@ -823,8 +839,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                         index={index}
                       />
 
-                      {/* Top Row: Ordinal Badge + Title/Domain + Top-Aligned Copy link Button */}
-                      <div className="flex items-start gap-3">
+                      {/* Top Row: Ordinal Badge + Title/Domain + Centered Copy Deal Link CTA */}
+                      <div className="flex items-center gap-3">
                         <div
                           aria-hidden="true"
                           className={`shrink-0 w-10 h-10 rounded-md border flex items-center justify-center transition-all duration-200 ease-out group-hover:scale-105 ${badgeTheme.box}`}
@@ -903,16 +919,20 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           )}
                         </div>
 
-                        {/* Always-labeled Copy link button + Desktop-only Visit store CTA in visit_first mode */}
+                        {/* Always-labeled Copy Deal Link button + Desktop-only Visit store CTA in visit_first mode */}
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() =>
                               handleCopyChannelUrl(channel, index + 1)
                             }
-                            aria-label={`Copy link for ${channel.title}`}
+                            aria-label={`Copy deal link for ${channel.title}`}
                             title={`Copy ${channel.displayDomain || channel.href}`}
-                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 px-2.5 min-h-[32px] rounded-full border text-label-sm transition-all duration-150 active:scale-95 focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer whitespace-nowrap ${themeConfig.storeCard.focusRing} ${
+                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full border transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer whitespace-nowrap ${themeConfig.storeCard.focusRing} ${
+                              isVisitFirst
+                                ? "px-2.5 min-h-[32px] text-label-sm"
+                                : "copy-cta-primary px-3 sm:px-3.5 min-h-[36px] text-[12px] sm:text-[12.5px] leading-4 tracking-[0.01em] font-semibold hover:-translate-y-[0.5px]"
+                            } ${
                               isCopied
                                 ? themeConfig.storeCard.copyBtnCopied
                                 : isVisitFirst
@@ -923,18 +943,20 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                             {isCopied ? (
                               <>
                                 <Check
-                                  className={`w-3.5 h-3.5 ${themeConfig.storeCard.copyIconCopied}`}
+                                  className={`w-3.5 h-3.5 shrink-0 ${themeConfig.storeCard.copyIconCopied}`}
+                                  strokeWidth={2.4}
                                   aria-hidden="true"
                                 />
-                                <span>Copied</span>
+                                <span>Copied!</span>
                               </>
                             ) : (
                               <>
                                 <Copy
-                                  className="w-3.5 h-3.5"
+                                  className="w-3.5 h-3.5 shrink-0"
+                                  strokeWidth={isVisitFirst ? 2 : 2.3}
                                   aria-hidden="true"
                                 />
-                                <span>Copy link</span>
+                                <span>Copy Deal Link</span>
                               </>
                             )}
                           </button>

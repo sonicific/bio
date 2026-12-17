@@ -192,17 +192,82 @@
   box-shadow: inset 0 1.5px 0 0 rgba(255, 255, 255, 0.35), 0 14px 32px -6px rgba(4, 120, 87, 0.32);
 }
 
+/* Luminous primary mobile CTA specular sheen for "Copy Deal Link" */
+.copy-cta-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.copy-cta-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(0, 0, 0, 0.06) 100%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Softly fade right-anchored Hero SVG artwork behind multi-line taglines on mobile */
+.theme-hero-decor {
+  opacity: 0.5;
+  mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.9) 24%,
+    rgba(0, 0, 0, 0.26) 52%,
+    rgba(0, 0, 0, 0.85) 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.9) 0%,
+    rgba(0, 0, 0, 0.9) 24%,
+    rgba(0, 0, 0, 0.26) 52%,
+    rgba(0, 0, 0, 0.85) 100%
+  );
+}
+
+@media (min-width: 640px) {
+  .theme-hero-decor {
+    opacity: 0.78;
+    mask-image: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.92) 0%,
+      rgba(0, 0, 0, 0.92) 22%,
+      rgba(0, 0, 0, 0.45) 56%,
+      rgba(0, 0, 0, 0.95) 100%
+    );
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.92) 0%,
+      rgba(0, 0, 0, 0.92) 22%,
+      rgba(0, 0, 0, 0.45) 56%,
+      rgba(0, 0, 0, 0.95) 100%
+    );
+  }
+}
+
 /* Seasonal template surface shadows & overscroll harmony (keeps default Mint theme untouched) */
 [data-shop-theme="halloween"] .liquid-glass-pill {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 6px 20px -6px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 4px 14px -4px rgba(59, 24, 99, 0.14);
 }
 
 [data-shop-theme="halloween"] .liquid-glass-card {
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.22), 0 10px 28px -8px rgba(14, 6, 28, 0.55);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.7), 0 8px 24px -8px rgba(59, 24, 99, 0.14);
+}
+
+.dark [data-shop-theme="halloween"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), 0 6px 20px -6px rgba(0, 0, 0, 0.55);
 }
 
 [data-shop-theme="halloween"] .theme-hero-card {
-  box-shadow: inset 0 1px 0 0 rgba(253, 186, 116, 0.25), 0 12px 32px -8px rgba(249, 115, 22, 0.34);
+  box-shadow: inset 0 1px 0 0 rgba(253, 186, 116, 0.28), 0 12px 32px -8px rgba(249, 115, 22, 0.34);
 }
 
 [data-shop-theme="black-friday"] .liquid-glass-pill {
@@ -246,11 +311,15 @@
 }
 
 [data-shop-theme="thanksgiving"] .liquid-glass-pill {
-  box-shadow: inset 0 1px 0 0 rgba(255, 248, 232, 0.28), 0 6px 18px -4px rgba(20, 10, 4, 0.28);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 4px 14px -4px rgba(92, 32, 13, 0.12);
 }
 
 [data-shop-theme="thanksgiving"] .liquid-glass-card {
-  box-shadow: inset 0 1px 0 0 rgba(255, 250, 240, 0.48), 0 10px 26px -8px rgba(68, 22, 6, 0.26);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 8px 24px -8px rgba(92, 32, 13, 0.12);
+}
+
+.dark [data-shop-theme="thanksgiving"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 248, 232, 0.18), 0 6px 18px -4px rgba(10, 4, 2, 0.55);
 }
 
 [data-shop-theme="july4"] .liquid-glass-pill {
@@ -281,17 +350,137 @@
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.65), 0 10px 26px -8px rgba(190, 18, 60, 0.15);
 }
 
+[data-shop-theme="new-year"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 4px 14px -4px rgba(20, 32, 77, 0.12);
+}
+
+[data-shop-theme="new-year"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 8px 24px -8px rgba(20, 32, 77, 0.12);
+}
+
+.dark [data-shop-theme="new-year"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(248, 218, 130, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.62);
+}
+
+[data-shop-theme="new-year"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(248, 218, 130, 0.34), 0 0 28px -6px rgba(229, 184, 75, 0.32), 0 16px 36px -10px rgba(4, 6, 17, 0.55);
+}
+
+[data-shop-theme="easter"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.78), 0 4px 14px -4px rgba(109, 40, 217, 0.12);
+}
+
+[data-shop-theme="easter"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 8px 24px -8px rgba(109, 40, 217, 0.12);
+}
+
+[data-shop-theme="mother-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.78), 0 4px 14px -4px rgba(141, 52, 80, 0.12);
+}
+
+[data-shop-theme="mother-day"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 8px 24px -8px rgba(141, 52, 80, 0.12);
+}
+
+[data-shop-theme="father-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 4px 14px -4px rgba(15, 26, 44, 0.12);
+}
+
+[data-shop-theme="father-day"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.72), 0 8px 24px -8px rgba(15, 26, 44, 0.12);
+}
+
+.dark [data-shop-theme="father-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(243, 176, 92, 0.2), 0 6px 20px -6px rgba(0, 0, 0, 0.58);
+}
+
+[data-shop-theme="back-to-school"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.78), 0 4px 14px -4px rgba(29, 78, 216, 0.12);
+}
+
+[data-shop-theme="back-to-school"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 8px 24px -8px rgba(29, 78, 216, 0.12);
+}
+
+[data-shop-theme="labor-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.78), 0 4px 14px -4px rgba(15, 56, 71, 0.12);
+}
+
+[data-shop-theme="labor-day"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.75), 0 8px 24px -8px rgba(15, 56, 71, 0.12);
+}
+
+[data-shop-theme="cyber-monday"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.76), 0 4px 14px -4px rgba(79, 70, 229, 0.14);
+}
+
+[data-shop-theme="cyber-monday"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.74), 0 8px 24px -8px rgba(79, 70, 229, 0.14);
+}
+
+.dark [data-shop-theme="cyber-monday"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(34, 211, 238, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.65);
+}
+
+.dark [data-shop-theme="cyber-monday"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(34, 211, 238, 0.16), 0 14px 34px -10px rgba(0, 0, 0, 0.8);
+}
+
+[data-shop-theme="cyber-monday"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(103, 232, 249, 0.32), 0 0 30px -6px rgba(34, 211, 238, 0.34), 0 16px 36px -10px rgba(4, 6, 18, 0.6);
+}
+
+[data-shop-theme="prime-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.76), 0 4px 14px -4px rgba(11, 42, 77, 0.12);
+}
+
+[data-shop-theme="prime-day"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.74), 0 8px 24px -8px rgba(11, 42, 77, 0.12);
+}
+
+.dark [data-shop-theme="prime-day"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(56, 189, 248, 0.22), 0 6px 20px -6px rgba(0, 0, 0, 0.62);
+}
+
+[data-shop-theme="prime-day"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(125, 211, 252, 0.3), 0 0 28px -6px rgba(0, 168, 225, 0.34), 0 16px 36px -10px rgba(5, 16, 31, 0.58);
+}
+
+[data-shop-theme="super-bowl"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.76), 0 4px 14px -4px rgba(20, 83, 45, 0.12);
+}
+
+[data-shop-theme="super-bowl"] .liquid-glass-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.74), 0 8px 24px -8px rgba(20, 83, 45, 0.12);
+}
+
+.dark [data-shop-theme="super-bowl"] .liquid-glass-pill {
+  box-shadow: inset 0 1px 0 0 rgba(250, 204, 21, 0.2), 0 6px 20px -6px rgba(0, 0, 0, 0.62);
+}
+
+[data-shop-theme="super-bowl"] .theme-hero-card {
+  box-shadow: inset 0 1px 0 0 rgba(250, 204, 21, 0.3), 0 0 28px -6px rgba(34, 197, 94, 0.28), 0 16px 36px -10px rgba(6, 11, 14, 0.62);
+}
+
 .dark [data-shop-theme="thanksgiving"] .liquid-glass-card,
 .dark [data-shop-theme="july4"] .liquid-glass-card,
 .dark [data-shop-theme="christmas"] .liquid-glass-card,
 .dark [data-shop-theme="valentine"] .liquid-glass-card,
-.dark [data-shop-theme="halloween"] .liquid-glass-card {
+.dark [data-shop-theme="halloween"] .liquid-glass-card,
+.dark [data-shop-theme="new-year"] .liquid-glass-card,
+.dark [data-shop-theme="easter"] .liquid-glass-card,
+.dark [data-shop-theme="mother-day"] .liquid-glass-card,
+.dark [data-shop-theme="father-day"] .liquid-glass-card,
+.dark [data-shop-theme="back-to-school"] .liquid-glass-card,
+.dark [data-shop-theme="labor-day"] .liquid-glass-card,
+.dark [data-shop-theme="prime-day"] .liquid-glass-card,
+.dark [data-shop-theme="super-bowl"] .liquid-glass-card {
   box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 14px 32px -10px rgba(0, 0, 0, 0.68);
 }
 
 html[data-shop-theme="halloween"],
 html[data-shop-theme="halloween"] body {
-  background-color: #1D1030;
+  background-color: #F5F0FA;
 }
 
 html.dark[data-shop-theme="halloween"],
@@ -301,12 +490,12 @@ html.dark[data-shop-theme="halloween"] body {
 
 html[data-shop-theme="thanksgiving"],
 html[data-shop-theme="thanksgiving"] body {
-  background-color: #B85422;
+  background-color: #FAF3E8;
 }
 
 html.dark[data-shop-theme="thanksgiving"],
 html.dark[data-shop-theme="thanksgiving"] body {
-  background-color: #2A1308;
+  background-color: #1A0C06;
 }
 
 html[data-shop-theme="july4"],
@@ -357,6 +546,96 @@ html[data-shop-theme="flash-sale"] body {
 html.dark[data-shop-theme="flash-sale"],
 html.dark[data-shop-theme="flash-sale"] body {
   background-color: #0B0E1D;
+}
+
+html[data-shop-theme="new-year"],
+html[data-shop-theme="new-year"] body {
+  background-color: #FAF7F0;
+}
+
+html.dark[data-shop-theme="new-year"],
+html.dark[data-shop-theme="new-year"] body {
+  background-color: #060917;
+}
+
+html[data-shop-theme="easter"],
+html[data-shop-theme="easter"] body {
+  background-color: #F7F4FD;
+}
+
+html.dark[data-shop-theme="easter"],
+html.dark[data-shop-theme="easter"] body {
+  background-color: #151024;
+}
+
+html[data-shop-theme="mother-day"],
+html[data-shop-theme="mother-day"] body {
+  background-color: #FDF7F5;
+}
+
+html.dark[data-shop-theme="mother-day"],
+html.dark[data-shop-theme="mother-day"] body {
+  background-color: #1D0F15;
+}
+
+html[data-shop-theme="father-day"],
+html[data-shop-theme="father-day"] body {
+  background-color: #F2F4F7;
+}
+
+html.dark[data-shop-theme="father-day"],
+html.dark[data-shop-theme="father-day"] body {
+  background-color: #0B121E;
+}
+
+html[data-shop-theme="back-to-school"],
+html[data-shop-theme="back-to-school"] body {
+  background-color: #F5F8FD;
+}
+
+html.dark[data-shop-theme="back-to-school"],
+html.dark[data-shop-theme="back-to-school"] body {
+  background-color: #0B1322;
+}
+
+html[data-shop-theme="labor-day"],
+html[data-shop-theme="labor-day"] body {
+  background-color: #FCF7F1;
+}
+
+html.dark[data-shop-theme="labor-day"],
+html.dark[data-shop-theme="labor-day"] body {
+  background-color: #0A1921;
+}
+
+html[data-shop-theme="cyber-monday"],
+html[data-shop-theme="cyber-monday"] body {
+  background-color: #F2F6FF;
+}
+
+html.dark[data-shop-theme="cyber-monday"],
+html.dark[data-shop-theme="cyber-monday"] body {
+  background-color: #050816;
+}
+
+html[data-shop-theme="prime-day"],
+html[data-shop-theme="prime-day"] body {
+  background-color: #F2F8FD;
+}
+
+html.dark[data-shop-theme="prime-day"],
+html.dark[data-shop-theme="prime-day"] body {
+  background-color: #071426;
+}
+
+html[data-shop-theme="super-bowl"],
+html[data-shop-theme="super-bowl"] body {
+  background-color: #F3F6F4;
+}
+
+html.dark[data-shop-theme="super-bowl"],
+html.dark[data-shop-theme="super-bowl"] body {
+  background-color: #07110D;
 }
 
 /* Lighter blur on mobile viewports for smooth 60fps scrolling in TikTok/FB in-app browsers */
