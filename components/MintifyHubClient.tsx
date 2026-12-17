@@ -37,8 +37,10 @@ import {
   GLOBAL_COLOR_MODE_STORAGE_KEY,
   type ThemeTemplateId,
   getThemeColorModeStorageKey,
+  getThemeColorModeSupport,
   getThemeOrdinalBadge,
   getThemeTemplateConfig,
+  isThemeModeToggleable,
   parseThemeTemplateKey,
   resolveThemeTemplateId,
 } from "@/lib/theme-templates";
@@ -102,6 +104,10 @@ function resolveDesiredDarkModeForTheme(
   themeId: ThemeTemplateId,
   preferredMode: "system" | "light" | "dark",
 ): boolean {
+  const modeSupport = getThemeColorModeSupport(themeId);
+  if (modeSupport === "dark") return true;
+  if (modeSupport === "light") return false;
+
   if (themeId === "default" || preferredMode === "system") {
     return resolveStoredGlobalDarkMode();
   }
@@ -175,8 +181,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     () => getThemeTemplateConfig(activeThemeId),
     [activeThemeId],
   );
+  const modeSupport = getThemeColorModeSupport(activeThemeId);
+  const canToggleColorMode = isThemeModeToggleable(activeThemeId);
 
-  // Apply each seasonal theme's harmonious default color mode (unless user manually toggled it),
+  // Apply each theme's configured color mode (locked dark/light or harmonious default when "both"),
   // and restore global preference when navigating away from the shop page.
   useEffect(() => {
     const desiredDark = resolveDesiredDarkModeForTheme(
@@ -186,14 +194,14 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
     document.documentElement.classList.toggle("dark", desiredDark);
 
     return () => {
-      if (activeThemeId !== "default") {
+      if (activeThemeId !== "default" || modeSupport !== "both") {
         document.documentElement.classList.toggle(
           "dark",
           resolveStoredGlobalDarkMode(),
         );
       }
     };
-  }, [activeThemeId, themeConfig.preferredMode]);
+  }, [activeThemeId, modeSupport, themeConfig.preferredMode]);
 
   // Sync theme attribute and browser chrome theme-color for scrollbars & iOS safe-area overscroll
   useEffect(() => {
@@ -482,6 +490,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   };
 
   const handleToggleTheme = () => {
+    if (!canToggleColorMode) return;
     const nextDark = !isDark;
     document.documentElement.classList.toggle("dark", nextDark);
     markEngaged("interaction");
@@ -654,6 +663,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         <LiquidGlassHeader
           domain={profile.domain}
           isDark={isDark}
+          showThemeToggle={canToggleColorMode}
           onToggleTheme={handleToggleTheme}
           onOpenQr={() => {
             markEngaged("interaction");

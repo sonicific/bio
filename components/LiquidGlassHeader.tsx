@@ -10,6 +10,7 @@ import {
 interface LiquidGlassHeaderProps {
   domain: string;
   isDark: boolean;
+  showThemeToggle?: boolean;
   onToggleTheme: () => void;
   onOpenQr: () => void;
   onShare: () => void;
@@ -21,6 +22,7 @@ interface LiquidGlassHeaderProps {
 export function LiquidGlassHeader({
   domain,
   isDark,
+  showThemeToggle = true,
   onToggleTheme,
   onOpenQr,
   onShare,
@@ -57,20 +59,22 @@ export function LiquidGlassHeader({
           <QrCode className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <button
-          id="theme-toggle-btn"
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-pressed={isDark}
-          className={subtleActionBtnClass}
-        >
-          {isDark ? (
-            <Sun className="w-4 h-4" aria-hidden="true" />
-          ) : (
-            <Moon className="w-4 h-4" aria-hidden="true" />
-          )}
-        </button>
+        {showThemeToggle && (
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={isDark}
+            className={subtleActionBtnClass}
+          >
+            {isDark ? (
+              <Sun className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Moon className="w-4 h-4" aria-hidden="true" />
+            )}
+          </button>
+        )}
 
         <button
           id="share-btn"

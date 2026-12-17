@@ -20,6 +20,37 @@ export const THEME_TEMPLATE_IDS = [
 
 export type ThemeTemplateId = (typeof THEME_TEMPLATE_IDS)[number];
 
+export type ThemeColorModeSupport = "both" | "light" | "dark";
+
+/**
+ * Configure allowed color mode(s) per theme template:
+ * - `"both"`  : supports both Light & Dark mode and shows the Light/Dark toggle button
+ * - `"light"` : locked to Light mode only (hides the Light/Dark toggle button)
+ * - `"dark"`  : locked to Dark mode only (hides the Light/Dark toggle button)
+ */
+export const THEME_COLOR_MODE_CONFIG: Record<
+  ThemeTemplateId,
+  ThemeColorModeSupport
+> = {
+  default: "both",
+  halloween: "both",
+  thanksgiving: "both",
+  july4: "both",
+  "black-friday": "both",
+  christmas: "both",
+  valentine: "both",
+  "flash-sale": "dark",
+  "new-year": "both",
+  easter: "both",
+  "mother-day": "both",
+  "father-day": "both",
+  "back-to-school": "both",
+  "labor-day": "both",
+  "cyber-monday": "both",
+  "prime-day": "both",
+  "super-bowl": "both",
+};
+
 export interface OrdinalBadgeStyle {
   box: string;
   text: string;
@@ -519,7 +550,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
         "bg-light-surface-container-lowest/95 dark:bg-[#0F1916]/94 border-light-surface-container-lowest dark:border-white/[0.12] text-light-on-surface dark:text-[#F2F8F5]",
       grabHandle: "bg-light-outline-variant/80 dark:bg-dark-outline-variant",
       title: "text-light-on-surface dark:text-dark-on-surface",
-      subtitle: "text-light-on-surface-variant dark:text-dark-on-surface-variant",
+      subtitle:
+        "text-light-on-surface-variant dark:text-dark-on-surface-variant",
       closeBtn:
         "bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary",
       qrFrame: "bg-light-surface-container-lowest border-light-outline-variant",
@@ -591,7 +623,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#240F3B] dark:text-[#FAF5FF]",
       domain: "text-[#7C3AED] dark:text-[#FDBA74]",
       subtitle: "text-[#503B69] dark:text-[#D5C6EB]",
-      focusRing: "focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#FB923C]",
+      focusRing:
+        "focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#FB923C]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#C2410C] via-[#EA580C] to-[#F97316] dark:from-[#EA580C] dark:via-[#F97316] dark:to-[#FB923C] border-[#FDBA74]/55 text-white dark:text-[#1A0802] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(234,88,12,0.52)] hover:from-[#9A3412] hover:via-[#C2410C] hover:to-[#EA580C] dark:hover:from-[#F97316] dark:hover:via-[#FB923C] dark:hover:to-[#FDBA74]",
       copyBtnVisitFirst:
@@ -657,8 +690,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#FFFDF9] drop-shadow-[0_2px_6px_rgba(45,14,4,0.42)]",
       tagline: "text-[#FDE8CE]/92",
       eyebrowLabel: "AUTUMN HARVEST",
-      eyebrowClass:
-        "bg-[#FFF8EC] border-[#E8BA7A] text-[#7C2D12] shadow-sm",
+      eyebrowClass: "bg-[#FFF8EC] border-[#E8BA7A] text-[#7C2D12] shadow-sm",
     },
     guide: {
       card: "bg-white/95 dark:bg-[#2F150B]/92 border-[#E6CCA8] dark:border-[#D97706]/32 shadow-[0_8px_24px_-8px_rgba(92,32,13,0.12)] dark:shadow-[0_10px_26px_-8px_rgba(0,0,0,0.45)]",
@@ -685,7 +717,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#3B1B0C] dark:text-[#FFF6EB]",
       domain: "text-[#A0471D] dark:text-[#FBBF77]",
       subtitle: "text-[#633C24] dark:text-[#E3C4A4]",
-      focusRing: "focus-visible:ring-[#B45309] dark:focus-visible:ring-[#FBBF24]",
+      focusRing:
+        "focus-visible:ring-[#B45309] dark:focus-visible:ring-[#FBBF24]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#9A3412] via-[#C2410C] to-[#D97706] dark:from-[#D97706] dark:via-[#F59E0B] dark:to-[#FBBF24] border-[#D97706]/55 dark:border-[#FDE68A]/55 text-white dark:text-[#1C0B04] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(180,83,9,0.48)] dark:shadow-[0_6px_18px_-4px_rgba(245,158,11,0.45)] hover:from-[#7C2D12] hover:via-[#9A3412] hover:to-[#B45309] dark:hover:from-[#F59E0B] dark:hover:via-[#FBBF24] dark:hover:to-[#FDE68A]",
       copyBtnVisitFirst:
@@ -782,7 +815,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#12284B] dark:text-[#F2F7FF]",
       domain: "text-[#29559B] dark:text-[#93C5FD]",
       subtitle: "text-[#3E5372] dark:text-[#B8CBE8]",
-      focusRing: "focus-visible:ring-[#1D4ED8] dark:focus-visible:ring-[#60A5FA]",
+      focusRing:
+        "focus-visible:ring-[#1D4ED8] dark:focus-visible:ring-[#60A5FA]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#B91C1C] via-[#DC2626] to-[#E11D48] border-[#FCA5A5]/45 text-white font-semibold shadow-[0_6px_18px_-4px_rgba(200,35,51,0.52)] hover:from-[#991B1B] hover:via-[#B91C1C] hover:to-[#BE123C]",
       copyBtnVisitFirst:
@@ -877,7 +911,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#0F172A] dark:text-[#F8FAFC]",
       domain: "text-[#A16207] dark:text-[#DFC173]",
       subtitle: "text-[#475569] dark:text-[#9EA9BC]",
-      focusRing: "focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
+      focusRing:
+        "focus-visible:ring-[#D97706] dark:focus-visible:ring-[#F6D37B]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#0F172A] via-[#1A2033] to-[#0F172A] dark:from-[#CFA034] dark:via-[#F0C85A] dark:to-[#F8DF8C] border-[#D4AF37]/75 dark:border-[#FDE68A]/70 text-[#F8D477] dark:text-[#090B12] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(15,23,42,0.45)] dark:shadow-[0_6px_22px_-4px_rgba(229,184,75,0.55)] hover:from-[#1E293B] hover:via-[#27324A] hover:to-[#1E293B] dark:hover:from-[#E5B84B] dark:hover:via-[#F6D37B] dark:hover:to-[#FEF0B8]",
       copyBtnVisitFirst:
@@ -971,7 +1006,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#112E22] dark:text-[#FFFDF7]",
       domain: "text-[#991B1B] dark:text-[#FDE68A]",
       subtitle: "text-[#3C564A] dark:text-[#BCD6CA]",
-      focusRing: "focus-visible:ring-[#B91C1C] dark:focus-visible:ring-[#FDE68A]",
+      focusRing:
+        "focus-visible:ring-[#B91C1C] dark:focus-visible:ring-[#FDE68A]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#991B1B] via-[#B91C1C] to-[#DC2626] border-[#F6CF75]/55 text-white font-semibold shadow-[0_6px_18px_-4px_rgba(185,28,28,0.52)] hover:from-[#7F1D1D] hover:via-[#991B1B] hover:to-[#B91C1C]",
       copyBtnVisitFirst:
@@ -1037,8 +1073,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-white drop-shadow-[0_2px_6px_rgba(76,5,25,0.38)]",
       tagline: "text-[#FFE4EC]/92",
       eyebrowLabel: "VALENTINE'S PICKS",
-      eyebrowClass:
-        "bg-[#FFF1F5] border-[#FDA4AF] text-[#9F1239] shadow-sm",
+      eyebrowClass: "bg-[#FFF1F5] border-[#FDA4AF] text-[#9F1239] shadow-sm",
     },
     guide: {
       card: "bg-white/95 dark:bg-[#32101D]/92 border-[#F9C6D6] dark:border-[#FB7185]/28 shadow-[0_8px_24px_-8px_rgba(190,18,60,0.12)]",
@@ -1065,7 +1100,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#4C0519] dark:text-[#FFF1F5]",
       domain: "text-[#BE123C] dark:text-[#FDA4AF]",
       subtitle: "text-[#6D3245] dark:text-[#EBB8C7]",
-      focusRing: "focus-visible:ring-[#E11D48] dark:focus-visible:ring-[#FB7185]",
+      focusRing:
+        "focus-visible:ring-[#E11D48] dark:focus-visible:ring-[#FB7185]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#BE123C] via-[#E11D48] to-[#EC4899] border-[#FDA4AF]/50 text-white font-semibold shadow-[0_6px_18px_-4px_rgba(225,29,72,0.48)] hover:from-[#9F1239] hover:via-[#BE123C] hover:to-[#DB2777]",
       copyBtnVisitFirst:
@@ -1158,7 +1194,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#1E1B2E] dark:text-[#F8FAFC]",
       domain: "text-[#C2410C] dark:text-[#FDBA74]",
       subtitle: "text-[#574954] dark:text-[#B6C2D9]",
-      focusRing: "focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#F97316]",
+      focusRing:
+        "focus-visible:ring-[#EA580C] dark:focus-visible:ring-[#F97316]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#DC2626] via-[#EF4444] to-[#F97316] border-[#FDBA74]/55 text-white font-semibold shadow-[0_6px_20px_-4px_rgba(239,68,68,0.55)] hover:from-[#B91C1C] hover:via-[#DC2626] hover:to-[#EA580C]",
       copyBtnVisitFirst:
@@ -1252,7 +1289,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#101833] dark:text-[#FFFDF7]",
       domain: "text-[#9A6B16] dark:text-[#F5D076]",
       subtitle: "text-[#4B5563] dark:text-[#BAC6DC]",
-      focusRing: "focus-visible:ring-[#C8962E] dark:focus-visible:ring-[#F5D076]",
+      focusRing:
+        "focus-visible:ring-[#C8962E] dark:focus-visible:ring-[#F5D076]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#111A3A] via-[#1B2B5C] to-[#111A3A] dark:from-[#CFA034] dark:via-[#EBC45B] dark:to-[#F8DF8C] border-[#DFB955]/75 dark:border-[#FEF0B8]/75 text-[#F8DA82] dark:text-[#090D1D] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(17,26,58,0.48)] dark:shadow-[0_6px_22px_-4px_rgba(235,196,91,0.52)] hover:from-[#1B2B5C] hover:via-[#263C7A] hover:to-[#1B2B5C] dark:hover:from-[#E5B84B] dark:hover:via-[#F5D076] dark:hover:to-[#FEF3C7]",
       copyBtnVisitFirst:
@@ -1317,8 +1355,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-white drop-shadow-[0_2px_6px_rgba(46,16,101,0.38)]",
       tagline: "text-[#F3E8FF]/92",
       eyebrowLabel: "SPRING & EASTER",
-      eyebrowClass:
-        "bg-[#FEF9C3] border-[#FDE047] text-[#6B21A8] shadow-sm",
+      eyebrowClass: "bg-[#FEF9C3] border-[#FDE047] text-[#6B21A8] shadow-sm",
     },
     guide: {
       card: "bg-white/95 dark:bg-[#1E1633]/92 border-[#E2D6F7] dark:border-[#C4B5FD]/26 shadow-[0_8px_24px_-8px_rgba(109,40,217,0.10)]",
@@ -1347,7 +1384,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#2A1454] dark:text-[#FAF5FF]",
       domain: "text-[#6D28D9] dark:text-[#C4B5FD]",
       subtitle: "text-[#57496E] dark:text-[#CFC4E3]",
-      focusRing: "focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#C4B5FD]",
+      focusRing:
+        "focus-visible:ring-[#7C3AED] dark:focus-visible:ring-[#C4B5FD]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#6D28D9] via-[#7C3AED] to-[#9333EA] dark:from-[#A78BFA] dark:via-[#C084FC] dark:to-[#D8B4FE] border-[#C4B5FD]/55 dark:border-[#EDE9FE]/65 text-white dark:text-[#1D0A38] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(124,58,237,0.46)] dark:shadow-[0_6px_18px_-4px_rgba(167,139,250,0.46)] hover:from-[#5B21B6] hover:via-[#6D28D9] hover:to-[#7E22CE] dark:hover:from-[#C4B5FD] dark:hover:via-[#D8B4FE] dark:hover:to-[#EDE9FE]",
       copyBtnVisitFirst:
@@ -1413,8 +1451,7 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#FFFDFB] drop-shadow-[0_2px_6px_rgba(58,14,28,0.4)]",
       tagline: "text-[#FCE7EE]/92",
       eyebrowLabel: "MOTHER'S DAY GIFTS",
-      eyebrowClass:
-        "bg-[#FFF8F5] border-[#E7B9A6] text-[#7A2842] shadow-sm",
+      eyebrowClass: "bg-[#FFF8F5] border-[#E7B9A6] text-[#7A2842] shadow-sm",
     },
     guide: {
       card: "bg-white/95 dark:bg-[#2B131D]/92 border-[#EED3CC] dark:border-[#E5A99C]/26 shadow-[0_8px_24px_-8px_rgba(141,52,80,0.10)]",
@@ -1441,7 +1478,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#471625] dark:text-[#FFF6F8]",
       domain: "text-[#9D2C4D] dark:text-[#F4A7BE]",
       subtitle: "text-[#6E4451] dark:text-[#DFBCC7]",
-      focusRing: "focus-visible:ring-[#9D2C4D] dark:focus-visible:ring-[#F48FB1]",
+      focusRing:
+        "focus-visible:ring-[#9D2C4D] dark:focus-visible:ring-[#F48FB1]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#8C2644] via-[#B23659] to-[#CE4D70] dark:from-[#C94169] dark:via-[#E05880] dark:to-[#F0759A] border-[#F2CDBB]/55 dark:border-[#FBCFE8]/55 text-white font-semibold shadow-[0_6px_18px_-4px_rgba(157,44,77,0.48)] hover:from-[#701D36] hover:via-[#8C2644] hover:to-[#A83153] dark:hover:from-[#D94B75] dark:hover:via-[#EC678E] dark:hover:to-[#F589A9]",
       copyBtnVisitFirst:
@@ -1534,7 +1572,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#101C2E] dark:text-[#F8FAFC]",
       domain: "text-[#9A5110] dark:text-[#F3B05C]",
       subtitle: "text-[#475569] dark:text-[#A8B6CA]",
-      focusRing: "focus-visible:ring-[#C2691A] dark:focus-visible:ring-[#F3B05C]",
+      focusRing:
+        "focus-visible:ring-[#C2691A] dark:focus-visible:ring-[#F3B05C]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#13223A] via-[#1C3357] to-[#24416E] dark:from-[#C86D18] dark:via-[#E2892B] dark:to-[#F3A647] border-[#D98834]/60 dark:border-[#FBD39A]/65 text-white dark:text-[#0B1320] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(19,34,58,0.44)] dark:shadow-[0_6px_20px_-4px_rgba(226,137,43,0.48)] hover:from-[#0E1A2D] hover:via-[#162845] hover:to-[#1D355A] dark:hover:from-[#DE7C20] dark:hover:via-[#F09A3A] dark:hover:to-[#F9BC68]",
       copyBtnVisitFirst:
@@ -1627,7 +1666,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#112447] dark:text-[#F8FAFC]",
       domain: "text-[#1D4ED8] dark:text-[#93C5FD]",
       subtitle: "text-[#465978] dark:text-[#B5C6DF]",
-      focusRing: "focus-visible:ring-[#2563EB] dark:focus-visible:ring-[#FBBF24]",
+      focusRing:
+        "focus-visible:ring-[#2563EB] dark:focus-visible:ring-[#FBBF24]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#3B82F6] dark:from-[#D97706] dark:via-[#F59E0B] dark:to-[#FBBF24] border-[#60A5FA]/55 dark:border-[#FDE68A]/60 text-white dark:text-[#0B1424] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(37,99,235,0.48)] dark:shadow-[0_6px_18px_-4px_rgba(245,158,11,0.46)] hover:from-[#1E40AF] hover:via-[#1D4ED8] hover:to-[#2563EB] dark:hover:from-[#F59E0B] dark:hover:via-[#FBBF24] dark:hover:to-[#FDE68A]",
       copyBtnVisitFirst:
@@ -1721,7 +1761,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#0F2F3B] dark:text-[#F5FBFC]",
       domain: "text-[#B83B23] dark:text-[#F8B692]",
       subtitle: "text-[#4A626D] dark:text-[#B4CED6]",
-      focusRing: "focus-visible:ring-[#DC5338] dark:focus-visible:ring-[#F59573]",
+      focusRing:
+        "focus-visible:ring-[#DC5338] dark:focus-visible:ring-[#F59573]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#B83B23] via-[#DC5338] to-[#EE6C4D] border-[#FDBA9F]/50 text-white font-semibold shadow-[0_6px_18px_-4px_rgba(220,83,56,0.48)] hover:from-[#9A2E1A] hover:via-[#B83B23] hover:to-[#DC5338]",
       copyBtnVisitFirst:
@@ -1816,7 +1857,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#0F172A] dark:text-[#F8FAFC]",
       domain: "text-[#4338CA] dark:text-[#67E8F9]",
       subtitle: "text-[#475569] dark:text-[#A5B4CE]",
-      focusRing: "focus-visible:ring-[#4F46E5] dark:focus-visible:ring-[#22D3EE]",
+      focusRing:
+        "focus-visible:ring-[#4F46E5] dark:focus-visible:ring-[#22D3EE]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#4338CA] via-[#2563EB] to-[#0891B2] dark:from-[#06B6D4] dark:via-[#22D3EE] dark:to-[#67E8F9] border-[#67E8F9]/55 dark:border-[#CFFAFE]/75 text-white dark:text-[#041423] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(37,99,235,0.48)] dark:shadow-[0_0_22px_-3px_rgba(34,211,238,0.58)] hover:from-[#3730A3] hover:via-[#1D4ED8] hover:to-[#0E7490] dark:hover:from-[#22D3EE] dark:hover:via-[#67E8F9] dark:hover:to-[#A5F3FC]",
       copyBtnVisitFirst:
@@ -1910,7 +1952,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#0B223D] dark:text-[#F8FAFC]",
       domain: "text-[#0369A1] dark:text-[#7DD3FC]",
       subtitle: "text-[#455F7A] dark:text-[#B0C8E0]",
-      focusRing: "focus-visible:ring-[#0284C7] dark:focus-visible:ring-[#38BDF8]",
+      focusRing:
+        "focus-visible:ring-[#0284C7] dark:focus-visible:ring-[#38BDF8]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#E08200] via-[#F59E0B] to-[#FFB52E] border-[#FDE68A]/70 text-[#08172B] font-bold shadow-[0_6px_20px_-4px_rgba(245,158,11,0.52)] hover:from-[#CC7400] hover:via-[#E88F00] hover:to-[#FFA812]",
       copyBtnVisitFirst:
@@ -2003,7 +2046,8 @@ export const THEME_TEMPLATES: Record<ThemeTemplateId, ThemeTemplateConfig> = {
       title: "text-[#0F261A] dark:text-[#F8FAFC]",
       domain: "text-[#15803D] dark:text-[#86EFAC]",
       subtitle: "text-[#425B4E] dark:text-[#B0C4BA]",
-      focusRing: "focus-visible:ring-[#15803D] dark:focus-visible:ring-[#FACC15]",
+      focusRing:
+        "focus-visible:ring-[#15803D] dark:focus-visible:ring-[#FACC15]",
       copyBtnDefault:
         "bg-gradient-to-r from-[#14532D] via-[#15803D] to-[#16A34A] dark:from-[#CA8A04] dark:via-[#EAB308] dark:to-[#FACC15] border-[#4ADE80]/45 dark:border-[#FEF08A]/70 text-white dark:text-[#09140E] font-semibold dark:font-bold shadow-[0_6px_18px_-4px_rgba(21,128,61,0.48)] dark:shadow-[0_6px_22px_-4px_rgba(234,179,8,0.52)] hover:from-[#0F3F22] hover:via-[#14532D] hover:to-[#15803D] dark:hover:from-[#EAB308] dark:hover:via-[#FACC15] dark:hover:to-[#FEF08A]",
       copyBtnVisitFirst:
@@ -2223,22 +2267,43 @@ export function getThemeColorModeStorageKey(themeId: ThemeTemplateId): string {
     : `${GLOBAL_COLOR_MODE_STORAGE_KEY}:${themeId}`;
 }
 
+export function getThemeColorModeSupport(
+  themeId: ThemeTemplateId | string | null | undefined,
+): ThemeColorModeSupport {
+  const resolved = resolveThemeTemplateId(themeId);
+  return THEME_COLOR_MODE_CONFIG[resolved] ?? "both";
+}
+
+export function isThemeModeToggleable(
+  themeId: ThemeTemplateId | string | null | undefined,
+): boolean {
+  return getThemeColorModeSupport(themeId) === "both";
+}
+
 /**
- * Generates a minimal inline pre-paint script for seasonal themes so the page opens
- * immediately in that theme's harmonious default color mode (e.g. dark for Christmas /
- * Black Friday / New Year, light for Easter / Mother's Day / 4th of July) unless the visitor
- * explicitly toggled dark/light mode for that specific theme.
+ * Generates a minimal inline pre-paint script so the page opens immediately in the
+ * theme's configured color mode:
+ * - If `THEME_COLOR_MODE_CONFIG[themeId]` is `"dark"` or `"light"`, forces that mode unconditionally.
+ * - If `"both"`, opens in that seasonal theme's harmonious `preferredMode` unless the visitor
+ *   explicitly toggled dark/light mode for that specific theme.
  */
 export function buildSeasonalModeInitScript(
   themeId: ThemeTemplateId,
 ): string | null {
+  const modeSupport = getThemeColorModeSupport(themeId);
+  const safeThemeId = JSON.stringify(themeId);
+
+  if (modeSupport === "dark" || modeSupport === "light") {
+    const forcedDark = modeSupport === "dark" ? "true" : "false";
+    return `(function(){try{document.documentElement.classList.toggle('dark',${forcedDark});document.documentElement.dataset.shopTheme=${safeThemeId};}catch(e){}})();`;
+  }
+
   if (themeId === "default") return null;
   const config = getThemeTemplateConfig(themeId);
   if (config.preferredMode === "system") return null;
 
   const storageKey = JSON.stringify(getThemeColorModeStorageKey(themeId));
   const defaultDark = config.preferredMode === "dark" ? "true" : "false";
-  const safeThemeId = JSON.stringify(themeId);
 
   return `(function(){try{var s=localStorage.getItem(${storageKey});var d=s==='dark'?true:s==='light'?false:${defaultDark};document.documentElement.classList.toggle('dark',d);document.documentElement.dataset.shopTheme=${safeThemeId};}catch(e){}})();`;
 }
