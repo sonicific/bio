@@ -109,20 +109,14 @@ function detectNativeBrowser(
   return "other";
 }
 
-const OTHER_IN_APP_NAMES: Partial<Record<InAppBrowserType, string>> = {
-  zalo: "Zalo Browser",
-  threads: "Threads Browser",
-  line: "LINE Browser",
-  twitter: "X Browser",
-  snapchat: "Snapchat Browser",
-  wechat: "WeChat Browser",
-  other_webview: "In-App Browser",
-};
-
 const GUIDE_HEADING = "🔥 Today's Hottest Deals!";
 const GUIDE_SUBTITLE = "Found a deal you love? Here's how to grab it:";
 const COPY_FIRST_ACTION_TEXT =
   "Copy Deal Link → Open Chrome or Safari → Paste & Shop!";
+const DESKTOP_VISIT_FIRST_ACTION_TEXT =
+  "Click Visit store below to open directly, or Copy Deal Link anytime.";
+const MOBILE_VISIT_FIRST_ACTION_TEXT =
+  "Tap Visit store below to open any deal directly.";
 
 export function resolveBrowserExperience(
   userAgent: string,
@@ -147,7 +141,7 @@ export function resolveBrowserExperience(
   let deviceCategory = detectDeviceCategoryFromUa(userAgent, maxTouchPoints);
   let nativeBrowser = detectNativeBrowser(userAgent);
 
-  // Treat narrow mobile viewports as mobile copy-first (e.g. TikTok / mobile webviews & responsive size)
+  // Treat narrow viewports as mobile so responsive copy matches the mobile button layout
   if (viewportWidth > 0 && viewportWidth < 768 && preview !== "desktop") {
     deviceCategory = "mobile";
   }
@@ -177,6 +171,7 @@ export function resolveBrowserExperience(
     deviceCategory = "desktop";
   }
 
+  // Only TikTok in-app browser requires copy-first ("Copy Deal Link") flow
   if (inAppBrowser === "tiktok") {
     return {
       environment: "tiktok",
@@ -185,56 +180,6 @@ export function resolveBrowserExperience(
       deviceCategory,
       osHint,
       badgeLabel: "TikTok Browser",
-      guideHeading: GUIDE_HEADING,
-      guideSubtitle: GUIDE_SUBTITLE,
-      guideActionText: COPY_FIRST_ACTION_TEXT,
-      iconVariant: "both",
-      recommendedExternalBrowser: "Chrome or Safari",
-    };
-  }
-
-  if (inAppBrowser === "instagram") {
-    return {
-      environment: "instagram",
-      mode: "copy_first",
-      inAppBrowser,
-      deviceCategory,
-      osHint,
-      badgeLabel: "Instagram Browser",
-      guideHeading: GUIDE_HEADING,
-      guideSubtitle: GUIDE_SUBTITLE,
-      guideActionText: COPY_FIRST_ACTION_TEXT,
-      iconVariant: "both",
-      recommendedExternalBrowser: "Chrome or Safari",
-    };
-  }
-
-  if (inAppBrowser === "facebook" || inAppBrowser === "messenger") {
-    const appLabel =
-      inAppBrowser === "messenger" ? "Messenger Browser" : "Facebook Browser";
-    return {
-      environment: inAppBrowser,
-      mode: "copy_first",
-      inAppBrowser,
-      deviceCategory,
-      osHint,
-      badgeLabel: appLabel,
-      guideHeading: GUIDE_HEADING,
-      guideSubtitle: GUIDE_SUBTITLE,
-      guideActionText: COPY_FIRST_ACTION_TEXT,
-      iconVariant: "both",
-      recommendedExternalBrowser: "Chrome or Safari",
-    };
-  }
-
-  if (inAppBrowser !== "none") {
-    return {
-      environment: "other_in_app",
-      mode: "copy_first",
-      inAppBrowser,
-      deviceCategory,
-      osHint,
-      badgeLabel: OTHER_IN_APP_NAMES[inAppBrowser] ?? "In-App Browser",
       guideHeading: GUIDE_HEADING,
       guideSubtitle: GUIDE_SUBTITLE,
       guideActionText: COPY_FIRST_ACTION_TEXT,
@@ -253,56 +198,71 @@ export function resolveBrowserExperience(
     return {
       environment: "desktop",
       mode: "visit_first",
-      inAppBrowser: "none",
+      inAppBrowser,
       deviceCategory: "desktop",
       osHint: "other",
       badgeLabel: "Direct Access",
       guideHeading: GUIDE_HEADING,
       guideSubtitle: GUIDE_SUBTITLE,
-      guideActionText:
-        "Click Visit store below to open directly, or Copy Deal Link anytime.",
+      guideActionText: DESKTOP_VISIT_FIRST_ACTION_TEXT,
       iconVariant,
       recommendedExternalBrowser: "your browser",
     };
   }
 
-  // On mobile / tablet, always guide copy-paste with Chrome & Safari icons because
-  // TikTok and social in-app WebViews often mask their User-Agent and block direct external links.
+  // All non-TikTok mobile/tablet platforms (Safari, Chrome, Instagram, Facebook, etc.) open links directly
   const mobileEnvironment: BrowserEnvironmentId =
+    inAppBrowser === "instagram"
+      ? "instagram"
+      : inAppBrowser === "facebook" || inAppBrowser === "messenger"
+        ? inAppBrowser
+        : inAppBrowser !== "none"
+          ? "other_in_app"
+          : nativeBrowser === "chrome"
+            ? "chrome"
+            : nativeBrowser === "safari"
+              ? "safari"
+              : "mobile_browser";
+
+  const mobileIconVariant: BrowserIconVariant =
     nativeBrowser === "chrome"
       ? "chrome"
       : nativeBrowser === "safari"
         ? "safari"
-        : "mobile_browser";
+        : osHint === "ios"
+          ? "safari"
+          : osHint === "android"
+            ? "chrome"
+            : "both";
 
   return {
     environment: mobileEnvironment,
-    mode: "copy_first",
-    inAppBrowser: "none",
+    mode: "visit_first",
+    inAppBrowser,
     deviceCategory,
     osHint,
-    badgeLabel: "",
+    badgeLabel: "Direct Access",
     guideHeading: GUIDE_HEADING,
     guideSubtitle: GUIDE_SUBTITLE,
-    guideActionText: COPY_FIRST_ACTION_TEXT,
-    iconVariant: "both",
-    recommendedExternalBrowser: "Chrome or Safari",
+    guideActionText: MOBILE_VISIT_FIRST_ACTION_TEXT,
+    iconVariant: mobileIconVariant,
+    recommendedExternalBrowser: "your browser",
   };
 }
 
-// Default SSR snapshot — matches the original universal guide so static HTML has zero CLS
+// Default SSR snapshot — defaults to visit_first so non-TikTok visitors see direct-open CTA with zero flash
 export const SERVER_BROWSER_EXPERIENCE: BrowserExperienceProfile = {
-  environment: "other_in_app",
-  mode: "copy_first",
+  environment: "mobile_browser",
+  mode: "visit_first",
   inAppBrowser: "none",
   deviceCategory: "mobile",
   osHint: "other",
-  badgeLabel: "",
+  badgeLabel: "Direct Access",
   guideHeading: GUIDE_HEADING,
   guideSubtitle: GUIDE_SUBTITLE,
-  guideActionText: COPY_FIRST_ACTION_TEXT,
+  guideActionText: MOBILE_VISIT_FIRST_ACTION_TEXT,
   iconVariant: "both",
-  recommendedExternalBrowser: "Chrome or Safari",
+  recommendedExternalBrowser: "your browser",
 };
 
 let cachedClientProfile: BrowserExperienceProfile | null = null;

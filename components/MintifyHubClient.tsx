@@ -930,7 +930,8 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           )}
                         </div>
 
-                        {/* Always-labeled Copy Deal Link button + Desktop-only Visit store CTA in visit_first mode */}
+                        {/* TikTok copy-first: primary "Copy Deal Link" CTA.
+                            Other platforms: direct-open "Visit store" CTA on all viewports + desktop secondary "Copy Deal Link". */}
                         <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
@@ -939,10 +940,10 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                             }
                             aria-label={`Copy deal link for ${channel.title}`}
                             title={`Copy ${channel.displayDomain || channel.href}`}
-                            className={`relative z-10 shrink-0 inline-flex items-center justify-center gap-1.5 rounded-full border transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer whitespace-nowrap ${themeConfig.storeCard.focusRing} ${
+                            className={`relative z-10 shrink-0 items-center justify-center gap-1.5 rounded-full border transition-all duration-150 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 touch-manipulation cursor-pointer whitespace-nowrap ${themeConfig.storeCard.focusRing} ${
                               isVisitFirst
-                                ? "px-2.5 min-h-[32px] text-label-sm"
-                                : "copy-cta-primary px-3 sm:px-3.5 min-h-[36px] text-[12px] sm:text-[12.5px] leading-4 tracking-[0.01em] font-semibold hover:-translate-y-[0.5px]"
+                                ? "hidden md:inline-flex px-2.5 min-h-[32px] text-label-sm"
+                                : "inline-flex copy-cta-primary px-3 sm:px-3.5 min-h-[36px] text-[12px] sm:text-[12.5px] leading-4 tracking-[0.01em] font-semibold hover:-translate-y-[0.5px]"
                             } ${
                               isCopied
                                 ? themeConfig.storeCard.copyBtnCopied
@@ -975,17 +976,17 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
                           {isVisitFirst && (
                             <span
                               aria-hidden="true"
-                              className={`hidden md:inline-flex pointer-events-none items-center justify-center gap-1 px-2.5 min-h-[32px] rounded-full border text-label-sm font-semibold whitespace-nowrap transition-colors duration-150 ${visitBtnClass}`}
+                              className={`copy-cta-primary inline-flex pointer-events-none items-center justify-center gap-1.5 md:gap-1 px-3.5 md:px-2.5 min-h-[36px] md:min-h-[32px] rounded-full border text-[12.5px] md:text-label-sm leading-4 tracking-[0.01em] font-semibold whitespace-nowrap transition-all duration-150 group-active:scale-[0.96] ${visitBtnClass}`}
                             >
                               {channel.actionType === "contact" ? (
                                 <>
-                                  <Mail className="w-3.5 h-3.5" />
+                                  <Mail className="w-3.5 h-3.5 shrink-0" />
                                   <span>Contact</span>
                                 </>
                               ) : (
                                 <>
                                   <span>Visit store</span>
-                                  <ArrowUpRight className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                                 </>
                               )}
                             </span>
