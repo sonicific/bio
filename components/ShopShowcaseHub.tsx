@@ -1082,7 +1082,7 @@ export function ShopShowcaseHub({
                     className="min-w-0"
                   >
                     <article
-                      className={`group relative h-full overflow-hidden rounded-lg sm:rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-1.5 sm:p-2.5 flex items-stretch gap-1.5 sm:gap-2.5 touch-manipulation ${
+                      className={`group relative h-full overflow-hidden rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-2 sm:p-2.5 flex flex-col gap-2 sm:gap-2.5 touch-manipulation ${
                         isFlashSale ? "" : "liquid-glass-card"
                       } ${cardSurface}`}
                     >
@@ -1093,9 +1093,9 @@ export function ShopShowcaseHub({
                         />
                       )}
 
-                      {/* Left Thumbnail Image 1:1 Square (Sheet Col 3, Row 2+) + Top-Left Category Badge (Sheet Col 4, Row 2+) */}
+                      {/* Top Rectangular Thumbnail Image (Sheet Col 3, Row 2+) + Top-Left Category Badge (Sheet Col 4, Row 2+) */}
                       <div
-                        className={`relative z-10 shrink-0 self-start w-[44%] sm:w-[45%] aspect-square rounded-md sm:rounded-lg overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-black/10 dark:border-white/[0.08]`}
+                        className={`relative z-10 w-full aspect-[4/3] shrink-0 rounded-lg overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-black/10 dark:border-white/[0.08]`}
                       >
                         {showItemImg ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -1113,10 +1113,10 @@ export function ShopShowcaseHub({
                             className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-105"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center p-3">
+                          <div className="w-full h-full flex items-center justify-center p-4">
                             <CategoryBadgeIcon
                               category={categoryKey}
-                              className={`w-9 h-9 sm:w-11 sm:h-11 opacity-45 ${catMeta.fallbackAccent}`}
+                              className={`w-10 h-10 sm:w-12 sm:h-12 opacity-45 ${catMeta.fallbackAccent}`}
                             />
                           </div>
                         )}
@@ -1125,7 +1125,7 @@ export function ShopShowcaseHub({
                         <span
                           title={catMeta.label}
                           aria-hidden="true"
-                          className={`absolute top-1 left-1 sm:top-1.5 sm:left-1.5 z-10 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-[1.5px] border-white/85 shadow-[0_2px_8px_rgba(0,0,0,0.48)] flex items-center justify-center ${catMeta.badgeBg}`}
+                          className={`absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10 w-6 h-6 sm:w-7 sm:h-7 rounded-full border-[1.5px] border-white/85 shadow-[0_2px_8px_rgba(0,0,0,0.48)] flex items-center justify-center ${catMeta.badgeBg}`}
                         >
                           <CategoryBadgeIcon
                             category={categoryKey}
@@ -1134,11 +1134,11 @@ export function ShopShowcaseHub({
                         </span>
                       </div>
 
-                      {/* Right Content Column: Title, Desc (preserves Sheet newlines & rich formatting), Shop Now CTA */}
-                      <div className="relative z-10 min-w-0 flex-1 flex flex-col justify-between py-0.5 text-left">
+                      {/* Bottom Content Stack: Title, Desc (preserves Sheet newlines & rich formatting), Shop Now CTA */}
+                      <div className="relative z-10 min-w-0 flex-1 flex flex-col justify-between px-0.5 text-left">
                         <div className="min-w-0">
                           <h3
-                            className={`font-headline text-[11.5px] sm:text-[15px] font-bold leading-[1.2] truncate ${titleClass}`}
+                            className={`font-headline text-[13px] sm:text-[15.5px] font-bold leading-snug truncate ${titleClass}`}
                           >
                             {channel.actionType === "contact" ? (
                               <a
@@ -1177,7 +1177,7 @@ export function ShopShowcaseHub({
 
                           {channel.subtitle && (
                             <p
-                              className={`mt-1 font-body text-[10px] sm:text-[12px] leading-[1.35] whitespace-pre-line break-words ${descClass}`}
+                              className={`mt-1 font-body text-[11px] sm:text-[12.5px] leading-[1.4] whitespace-pre-line break-words ${descClass}`}
                             >
                               {channel.subtitleRich &&
                               channel.subtitleRich.length > 0
@@ -1187,10 +1187,10 @@ export function ShopShowcaseHub({
                           )}
                         </div>
 
-                        <div className="mt-2">
+                        <div className="mt-2.5 sm:mt-3">
                           <span
                             aria-hidden="true"
-                            className={`copy-cta-primary pointer-events-none inline-flex items-center justify-center gap-0.5 sm:gap-1 w-full py-1 sm:py-1.5 px-1.5 sm:px-2.5 rounded-full border text-[9.5px] sm:text-[12px] font-bold leading-none whitespace-nowrap group-hover:brightness-110 group-active:scale-[0.97] transition-all ${style.cardCta}`}
+                            className={`copy-cta-primary pointer-events-none inline-flex items-center justify-center gap-1 w-full py-1.5 sm:py-2 px-2.5 rounded-full border text-[11px] sm:text-[12.5px] font-bold leading-none whitespace-nowrap group-hover:brightness-110 group-active:scale-[0.97] transition-all ${style.cardCta}`}
                           >
                             <span>
                               {channel.actionType === "contact"
@@ -1198,7 +1198,7 @@ export function ShopShowcaseHub({
                                 : "Shop Now"}
                             </span>
                             <ArrowRight
-                              className="w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
+                              className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5"
                               strokeWidth={2.6}
                             />
                           </span>
