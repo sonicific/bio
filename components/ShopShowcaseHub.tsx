@@ -4,7 +4,6 @@ import { CategoryBadgeIcon } from "@/components/CategoryBadgeIcon";
 import {
   ThemeBackdropDecorations,
   ThemeCardCornerDecor,
-  ThemeHeroDecorations,
 } from "@/components/ThemeDecorations";
 import {
   getCategoryIconMeta,
@@ -25,10 +24,10 @@ import type {
 } from "@/lib/theme-templates";
 import {
   ArrowRight,
+  ArrowUp,
   Flame,
   Gem,
   ShieldCheck,
-  Sparkles,
   Truck,
 } from "lucide-react";
 import Image from "next/image";
@@ -36,8 +35,6 @@ import {
   type CSSProperties,
   type MutableRefObject,
   useCallback,
-  useEffect,
-  useRef,
   useState,
 } from "react";
 
@@ -155,360 +152,6 @@ function BrandShoppingBagIcon({
   );
 }
 
-function FlashSaleSlideArtwork({
-  variant,
-}: {
-  variant: "gift" | "flash" | "verified";
-}) {
-  if (variant === "flash") {
-    return (
-      <svg
-        viewBox="0 0 180 155"
-        fill="none"
-        className="w-full h-full max-w-[155px] sm:max-w-[185px] select-none pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <radialGradient id="fs-glow-2" cx="55%" cy="55%" r="50%">
-            <stop offset="0%" stopColor="#F97316" stopOpacity="0.65" />
-            <stop offset="60%" stopColor="#EA580C" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#EA580C" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient
-            id="fs-bolt-grad"
-            x1="65"
-            y1="30"
-            x2="135"
-            y2="145"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#FEF08A" />
-            <stop offset="50%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#EA580C" />
-          </linearGradient>
-        </defs>
-        <circle cx="98" cy="86" r="70" fill="url(#fs-glow-2)" />
-        <path
-          d="M150 38L165 28M156 64L172 60M36 96L18 104M144 128L162 138"
-          stroke="#FDBA74"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          opacity="0.7"
-        />
-        <path
-          d="M108 26L58 90H94L80 146L144 74H104L108 26Z"
-          fill="url(#fs-bolt-grad)"
-          stroke="#FEF9C3"
-          strokeWidth="2.4"
-          strokeLinejoin="round"
-        />
-        <g transform="translate(92, 6)">
-          <rect
-            x="2"
-            y="2"
-            width="76"
-            height="34"
-            rx="17"
-            fill="#DC2626"
-            stroke="#FDBA74"
-            strokeWidth="2"
-          />
-          <text
-            x="40"
-            y="16"
-            textAnchor="middle"
-            fill="#FEF08A"
-            fontSize="9"
-            fontWeight="800"
-            fontFamily="sans-serif"
-          >
-            DAILY
-          </text>
-          <text
-            x="40"
-            y="29"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="12"
-            fontWeight="900"
-            fontFamily="sans-serif"
-          >
-            DROPS
-          </text>
-        </g>
-        <circle cx="46" cy="54" r="3" fill="#FDE047" />
-        <circle cx="152" cy="108" r="2.5" fill="#FDBA74" />
-      </svg>
-    );
-  }
-
-  if (variant === "verified") {
-    return (
-      <svg
-        viewBox="0 0 180 155"
-        fill="none"
-        className="w-full h-full max-w-[155px] sm:max-w-[185px] select-none pointer-events-none"
-        aria-hidden="true"
-      >
-        <defs>
-          <radialGradient id="fs-glow-3" cx="55%" cy="55%" r="50%">
-            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.58" />
-            <stop offset="65%" stopColor="#C2410C" stopOpacity="0.18" />
-            <stop offset="100%" stopColor="#0B0E1D" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient
-            id="fs-shield-grad"
-            x1="56"
-            y1="36"
-            x2="136"
-            y2="140"
-            gradientUnits="userSpaceOnUse"
-          >
-            <stop offset="0%" stopColor="#FDE68A" />
-            <stop offset="52%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#B45309" />
-          </linearGradient>
-        </defs>
-        <circle cx="96" cy="86" r="70" fill="url(#fs-glow-3)" />
-        <path
-          d="M96 30L142 46V84C142 114 122 134 96 144C70 134 50 114 50 84V46L96 30Z"
-          fill="#1B1F38"
-          stroke="url(#fs-shield-grad)"
-          strokeWidth="4"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M77 86L91 100L119 70"
-          stroke="#FDE047"
-          strokeWidth="6.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <g transform="translate(100, 6)">
-          <rect
-            x="2"
-            y="2"
-            width="70"
-            height="32"
-            rx="16"
-            fill="#EA580C"
-            stroke="#FDE68A"
-            strokeWidth="2"
-          />
-          <text
-            x="37"
-            y="22"
-            textAnchor="middle"
-            fill="#FFFFFF"
-            fontSize="11"
-            fontWeight="900"
-            fontFamily="sans-serif"
-          >
-            VERIFIED
-          </text>
-        </g>
-        <path
-          d="M36 52L39 59L46 62L39 65L36 72L33 65L26 62L33 59Z"
-          fill="#FDE047"
-        />
-        <path
-          d="M154 96L156 101L161 103L156 105L154 110L152 105L147 103L152 101Z"
-          fill="#FDBA74"
-        />
-      </svg>
-    );
-  }
-
-  return (
-    <svg
-      viewBox="0 0 185 158"
-      fill="none"
-      className="w-full h-full max-w-[162px] sm:max-w-[192px] select-none pointer-events-none"
-      aria-hidden="true"
-    >
-      <defs>
-        <radialGradient id="fs-glow-1" cx="55%" cy="62%" r="52%">
-          <stop offset="0%" stopColor="#FF7A18" stopOpacity="0.72" />
-          <stop offset="55%" stopColor="#DC2626" stopOpacity="0.26" />
-          <stop offset="100%" stopColor="#DC2626" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient
-          id="fs-box-front"
-          x1="48"
-          y1="92"
-          x2="104"
-          y2="152"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#FDE2B8" />
-          <stop offset="100%" stopColor="#E6B27E" />
-        </linearGradient>
-        <linearGradient
-          id="fs-box-side"
-          x1="104"
-          y1="92"
-          x2="156"
-          y2="152"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#D79A63" />
-          <stop offset="100%" stopColor="#9A6138" />
-        </linearGradient>
-        <linearGradient
-          id="fs-lid-top"
-          x1="42"
-          y1="74"
-          x2="158"
-          y2="108"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#FFF0D6" />
-          <stop offset="100%" stopColor="#E7B37F" />
-        </linearGradient>
-        <linearGradient
-          id="fs-badge-red"
-          x1="74"
-          y1="6"
-          x2="150"
-          y2="82"
-          gradientUnits="userSpaceOnUse"
-        >
-          <stop offset="0%" stopColor="#EF4444" />
-          <stop offset="55%" stopColor="#DC2626" />
-          <stop offset="100%" stopColor="#991B1B" />
-        </linearGradient>
-      </defs>
-
-      <circle cx="102" cy="96" r="76" fill="url(#fs-glow-1)" />
-      <path
-        d="M150 56L173 45M156 76L176 72M146 34L162 20M30 112L12 122"
-        stroke="#FDBA74"
-        strokeWidth="2.8"
-        strokeLinecap="round"
-        opacity="0.78"
-      />
-      <g transform="translate(68, 4) rotate(8 42 40)">
-        <path
-          d="M42 4L52 10L64 8L70 19L81 24L80 36L86 47L78 57L77 69L65 73L58 82L46 79L34 83L26 74L14 71L12 59L4 50L9 38L7 26L18 20L24 9L36 10Z"
-          fill="url(#fs-badge-red)"
-          stroke="#FDE68A"
-          strokeWidth="2"
-        />
-        <text
-          x="45"
-          y="29"
-          textAnchor="middle"
-          fill="#FEF3C7"
-          fontSize="10"
-          fontWeight="800"
-          fontFamily="sans-serif"
-          letterSpacing="0.5"
-        >
-          UP TO
-        </text>
-        <text
-          x="45"
-          y="51"
-          textAnchor="middle"
-          fill="#FFFFFF"
-          fontSize="21"
-          fontWeight="900"
-          fontFamily="sans-serif"
-        >
-          70%
-        </text>
-        <text
-          x="45"
-          y="67"
-          textAnchor="middle"
-          fill="#FDE68A"
-          fontSize="12"
-          fontWeight="800"
-          fontFamily="sans-serif"
-          letterSpacing="0.8"
-        >
-          OFF
-        </text>
-      </g>
-      <g transform="translate(4, 10)">
-        <polygon
-          points="44,94 102,110 102,148 44,134"
-          fill="url(#fs-box-front)"
-        />
-        <polygon
-          points="102,110 156,94 156,134 102,148"
-          fill="url(#fs-box-side)"
-        />
-        <polygon points="67,100 81,104 81,143 67,139" fill="#DC2626" />
-        <polygon points="122,104 136,100 136,139 122,143" fill="#B91C1C" />
-        <polygon points="38,84 102,68 162,84 102,102" fill="url(#fs-lid-top)" />
-        <polygon points="38,84 102,102 102,113 38,95" fill="#F5C996" />
-        <polygon points="102,102 162,84 162,95 102,113" fill="#C48450" />
-        <polygon points="64,77 80,73 137,91 121,96" fill="#EF4444" />
-        <polygon points="66,92 80,96 80,107 66,103" fill="#DC2626" />
-        <polygon points="122,96 136,92 136,103 122,107" fill="#B91C1C" />
-        <path
-          d="M100 81C84 64 66 72 74 82C80 89 93 85 100 81Z"
-          fill="#EF4444"
-          stroke="#FCA5A5"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M100 81C116 64 134 72 126 82C120 89 107 85 100 81Z"
-          fill="#DC2626"
-          stroke="#FCA5A5"
-          strokeWidth="1.2"
-        />
-        <circle
-          cx="100"
-          cy="82"
-          r="5"
-          fill="#B91C1C"
-          stroke="#FCA5A5"
-          strokeWidth="1"
-        />
-      </g>
-    </svg>
-  );
-}
-
-function DefaultMintHeroDecor() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none select-none absolute inset-0 overflow-hidden rounded-[inherit]"
-    >
-      <svg
-        viewBox="0 0 180 120"
-        className="absolute right-0 bottom-0 h-full w-auto max-w-[46%] opacity-85"
-        fill="none"
-      >
-        <circle
-          cx="138"
-          cy="62"
-          r="42"
-          stroke="#6EE7B7"
-          strokeWidth="1.2"
-          strokeOpacity="0.28"
-          strokeDasharray="4 6"
-        />
-        <circle cx="138" cy="62" r="26" fill="#34D399" fillOpacity="0.16" />
-        <path
-          d="M104 26L107 33L114 36L107 39L104 46L101 39L94 36L101 33Z"
-          fill="#A7F3D0"
-          fillOpacity="0.82"
-        />
-        <path
-          d="M158 84L160 89L165 91L160 93L158 98L156 93L151 91L156 89Z"
-          fill="#6EE7B7"
-          fillOpacity="0.78"
-        />
-        <circle cx="116" cy="94" r="2.2" fill="#D1FAE5" fillOpacity="0.7" />
-      </svg>
-    </div>
-  );
-}
-
 export function ShopShowcaseHub({
   activeThemeId,
   themeConfig,
@@ -520,83 +163,25 @@ export function ShopShowcaseHub({
   onChannelClick,
   onContactClick,
 }: ShopShowcaseHubProps) {
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [isCarouselPaused, setIsCarouselPaused] = useState(false);
   const [headerAvatarError, setHeaderAvatarError] = useState(false);
   const [bgLoaded, setBgLoaded] = useState(false);
   const [bgError, setBgError] = useState(false);
   const [failedItemImages, setFailedItemImages] = useState<
     Record<string, boolean>
   >({});
-  const touchStartXRef = useRef<number | null>(null);
 
   const isFlashSale = activeThemeId === "flash-sale";
   const style =
     SHOWCASE_THEME_STYLES[activeThemeId] ?? SHOWCASE_THEME_STYLES.default;
-  const storeCount = channels.length;
-  const hasCustomTagline =
-    Boolean(profile.tagline) &&
-    profile.tagline !== "Curated Stores · Lifestyle · Essentials";
-
-  const slides = style.slides.map((slide, idx) => ({
-    ...slide,
-    headlineLead:
-      idx === 0 && style.useStoreCountLead
-        ? `${storeCount > 0 ? storeCount : 10} Stores.`
-        : slide.headlineLead,
-    subtitle: idx === 0 && hasCustomTagline ? profile.tagline : slide.subtitle,
-    flashArtwork:
-      idx === 0
-        ? ("gift" as const)
-        : idx === 1
-          ? ("flash" as const)
-          : ("verified" as const),
-  }));
-
-  // Auto-advance promo carousel smoothly every 4 seconds
-  useEffect(() => {
-    if (isCarouselPaused) return;
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
-
-    const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % slides.length);
-    }, 4000);
-
-    return () => clearInterval(timer);
-  }, [isCarouselPaused, slides.length]);
 
   const scrollToDeals = useCallback(() => {
     const el = document.getElementById("showcase-deals-grid");
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, []);
-
-  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
-    setIsCarouselPaused(true);
-  };
-
-  const handleTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    const startX = touchStartXRef.current;
-    const endX = e.changedTouches[0]?.clientX ?? null;
-    touchStartXRef.current = null;
-    if (startX !== null && endX !== null) {
-      const delta = endX - startX;
-      if (delta <= -40) {
-        setActiveSlide((prev) => (prev + 1) % slides.length);
-      } else if (delta >= 40) {
-        setActiveSlide((prev) => (prev - 1 + slides.length) % slides.length);
-      }
-    }
-    setIsCarouselPaused(false);
-  };
 
   const hasCustomShopAvatar =
     Boolean(profile.avatarUrl) &&
@@ -715,149 +300,27 @@ export function ShopShowcaseHub({
         </header>
 
         <main className="flex flex-col gap-3 sm:gap-4">
-          {/* Auto-Sliding Promo Hero Carousel with per-theme decorations */}
+          {/* Hero Banner Image (/public/banner.png) */}
           <section
             aria-label="Featured promotions"
-            onMouseEnter={() => setIsCarouselPaused(true)}
-            onMouseLeave={() => setIsCarouselPaused(false)}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            className={`relative overflow-hidden rounded-2xl border ${style.heroCard}`}
+            className="relative overflow-hidden rounded-2xl border border-white/[0.12] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.45)]"
           >
-            {/* Subtle glowing top edge sheen */}
-            <div
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent to-transparent z-20 ${style.heroTopSheen}`}
-            />
-
-            {/* Theme-specific hero SVG decorations behind slides for all non-flash-sale themes */}
-            {!isFlashSale && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none select-none absolute inset-0 overflow-hidden rounded-[inherit] z-0"
-              >
-                {activeThemeId === "default" ? (
-                  <DefaultMintHeroDecor />
-                ) : (
-                  <ThemeHeroDecorations theme={activeThemeId} />
-                )}
-              </div>
-            )}
-
-            <div
-              className="relative z-10 flex transition-transform duration-500 ease-out will-change-transform"
-              style={{ transform: `translate3d(-${activeSlide * 100}%, 0, 0)` }}
+            <button
+              type="button"
+              onClick={scrollToDeals}
+              aria-label="Explore today's deals"
+              className={`block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 ${style.focusRing}`}
             >
-              {slides.map((slide) => (
-                <div
-                  key={slide.id}
-                  className="w-full shrink-0 relative px-4 sm:px-6 pt-4 sm:pt-5 pb-7 sm:pb-8 flex items-center justify-between gap-2 sm:gap-4 min-h-[168px] sm:min-h-[205px]"
-                >
-                  {/* Ambient themed spotlight on right */}
-                  <div
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute -right-8 top-1/2 -translate-y-1/2 w-52 h-52 rounded-full blur-[50px] ${style.heroSpotlight}`}
-                  />
-
-                  <div className="relative z-10 flex-1 min-w-0 flex flex-col items-start text-left max-w-[65%]">
-                    {!isFlashSale && themeConfig.hero.eyebrowLabel && (
-                      <span
-                        className={`mb-1.5 inline-flex items-center px-2.5 py-0.5 rounded-full border text-[9px] sm:text-[10px] leading-3.5 font-bold tracking-[0.08em] uppercase whitespace-nowrap ${themeConfig.hero.eyebrowClass || ""}`}
-                      >
-                        {themeConfig.hero.eyebrowLabel}
-                      </span>
-                    )}
-
-                    <h2 className="font-headline text-[19px] sm:text-[27px] leading-[1.12] font-extrabold italic tracking-tight">
-                      <span className="text-white">{slide.headlineLead}</span>{" "}
-                      <span className={style.heroHeadlineAccent}>
-                        {slide.headlineAccent}
-                      </span>
-                    </h2>
-                    <p className="mt-1.5 sm:mt-2 font-body text-[11.5px] sm:text-[14px] leading-snug text-white/85 line-clamp-2 max-w-[330px]">
-                      {slide.subtitle}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={scrollToDeals}
-                      className={`mt-3 sm:mt-4 inline-flex items-center gap-1.5 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full border text-[11.5px] sm:text-[14px] font-bold leading-none hover:brightness-110 active:scale-[0.97] transition-all cursor-pointer touch-manipulation ${style.heroCta}`}
-                    >
-                      {isFlashSale ? (
-                        <Flame
-                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${style.heroCtaIcon}`}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Sparkles
-                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${style.heroCtaIcon}`}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{slide.ctaLabel}</span>
-                      <ArrowRight
-                        className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0"
-                        strokeWidth={2.5}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
-
-                  {/* Right Slide Visual */}
-                  <div className="relative z-10 w-[35%] flex items-center justify-end shrink-0 -mr-1 sm:mr-0">
-                    {isFlashSale ? (
-                      <FlashSaleSlideArtwork variant={slide.flashArtwork} />
-                    ) : (
-                      <div
-                        aria-hidden="true"
-                        className={`relative flex flex-col items-center justify-center w-[84px] h-[84px] sm:w-[104px] sm:h-[104px] rounded-full border-2 rotate-[8deg] select-none ${style.heroBadge}`}
-                      >
-                        <span
-                          className={`text-[9px] sm:text-[10.5px] font-extrabold uppercase tracking-[0.08em] leading-none ${style.heroBadgeTopText}`}
-                        >
-                          {slide.badgeTop}
-                        </span>
-                        <span
-                          className={`mt-0.5 font-headline text-[20px] sm:text-[25px] font-black leading-none tracking-tight ${style.heroBadgeMainText}`}
-                        >
-                          {slide.badgeMain}
-                        </span>
-                        {slide.badgeSub && (
-                          <span
-                            className={`mt-0.5 text-[9.5px] sm:text-[11px] font-extrabold uppercase tracking-[0.1em] leading-none ${style.heroBadgeTopText}`}
-                          >
-                            {slide.badgeSub}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Compact Carousel Pagination Dots */}
-            <div
-              role="tablist"
-              aria-label="Carousel slides"
-              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5"
-            >
-              {slides.map((slide, idx) => {
-                const isActive = idx === activeSlide;
-                return (
-                  <button
-                    key={slide.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`Slide ${idx + 1}`}
-                    onClick={() => setActiveSlide(idx)}
-                    className={`w-1.5 h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                      isActive ? style.dotActive : style.dotInactive
-                    }`}
-                  />
-                );
-              })}
-            </div>
+              <Image
+                src="/banner.png"
+                alt={`${profile.name} featured deals banner`}
+                width={2172}
+                height={724}
+                priority
+                sizes="(max-width: 680px) 100vw, 680px"
+                className="w-full h-auto block object-cover"
+              />
+            </button>
           </section>
 
           {/* Trust Highlights Strip */}
@@ -1016,7 +479,7 @@ export function ShopShowcaseHub({
                     className="min-w-0"
                   >
                     <article
-                      className={`group relative h-full overflow-hidden rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-1.5 sm:p-2.5 flex flex-col gap-2 sm:gap-2.5 touch-manipulation ${
+                      className={`group relative h-full overflow-hidden rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-2 sm:p-2.5 flex flex-col gap-2 sm:gap-2.5 touch-manipulation ${
                         isFlashSale ? "" : "liquid-glass-card"
                       } ${cardSurface}`}
                     >
@@ -1144,6 +607,66 @@ export function ShopShowcaseHub({
               })}
             </ul>
           </section>
+
+          {/* Bottom Call-to-Action Footer Card */}
+          <footer
+            className={`mt-1 sm:mt-2 rounded-2xl border px-4 sm:px-6 py-5 sm:py-6 flex flex-col items-center text-center ${
+              isFlashSale
+                ? "bg-[#191826]/92 border-[#F59E0B]/35 shadow-[0_14px_34px_-10px_rgba(0,0,0,0.75)]"
+                : `liquid-glass-card ${style.trustStrip}`
+            }`}
+          >
+            <p
+              className={`inline-flex items-center gap-1.5 font-headline text-[11px] sm:text-[12px] font-extrabold tracking-[0.08em] uppercase ${
+                isFlashSale ? "text-[#F5B041]" : style.headerAccent
+              }`}
+            >
+              <Flame
+                className={`w-3.5 h-3.5 shrink-0 ${style.headingIcon}`}
+                aria-hidden="true"
+              />
+              <span>DON&apos;T MISS OUT!</span>
+            </p>
+
+            <h2
+              className={`mt-2 font-headline text-[19px] sm:text-[23px] leading-tight font-extrabold tracking-tight ${
+                isFlashSale ? "text-white" : style.headingText
+              }`}
+            >
+              More Stores. More Deals.
+            </h2>
+
+            <p
+              className={`mt-1 font-headline text-[17px] sm:text-[21px] leading-tight font-extrabold tracking-tight ${
+                isFlashSale ? "text-[#F5B041]" : style.headerAccent
+              }`}
+            >
+              All in One Place.
+            </p>
+
+            <p
+              className={`mt-2 font-body text-[12px] sm:text-[13.5px] leading-snug ${
+                isFlashSale
+                  ? "text-slate-300/85"
+                  : themeConfig.storeCard.subtitle
+              }`}
+            >
+              Your next favorite find is just a click away.
+            </p>
+
+            <button
+              type="button"
+              onClick={scrollToDeals}
+              className={`copy-cta-primary mt-4 sm:mt-5 w-full inline-flex items-center justify-center gap-1.5 py-3 sm:py-3.5 px-6 rounded-full border text-[13.5px] sm:text-[15px] font-bold leading-none hover:brightness-110 active:scale-[0.98] transition-all cursor-pointer touch-manipulation ${
+                isFlashSale
+                  ? "bg-gradient-to-r from-[#F97316] via-[#F26419] to-[#EA580C] border-[#FDBA74]/40 text-white shadow-[0_8px_22px_-4px_rgba(249,115,22,0.58)]"
+                  : style.cardCta
+              }`}
+            >
+              <span>Explore All Deals</span>
+              <ArrowUp className="w-4 h-4 shrink-0" strokeWidth={2.5} aria-hidden="true" />
+            </button>
+          </footer>
         </main>
       </div>
     </div>

@@ -179,7 +179,7 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
-    // Skip Next.js internals, API/ingest routes, /analytics, root "/", metadata endpoints, and .well-known
-    "/((?!_next/|api/|ingest/|analytics(?:/|$)|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|icon\\.svg$|apple-icon|opengraph-image|favicon\\.ico$|\\.well-known/).+)",
+    // Skip Next.js internals, API/ingest routes, /analytics, root "/", metadata endpoints, public banner, and .well-known
+    "/((?!_next/|api/|ingest/|analytics(?:/|$)|robots\\.txt$|sitemap\\.xml$|manifest\\.webmanifest$|icon\\.svg$|banner\\.png$|apple-icon|opengraph-image|favicon\\.ico$|\\.well-known/).+)",
   ],
 };
