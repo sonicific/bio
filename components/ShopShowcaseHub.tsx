@@ -42,6 +42,7 @@ interface ShopShowcaseHubProps {
   activeThemeId: ThemeTemplateId;
   themeConfig: ThemeTemplateConfig;
   profile: ShopProfile;
+  brandHref: string;
   channels: ChannelLinkItem[];
   isMobile: boolean;
   cardNodesRef: MutableRefObject<Map<string, HTMLLIElement>>;
@@ -156,6 +157,7 @@ export function ShopShowcaseHub({
   activeThemeId,
   themeConfig,
   profile,
+  brandHref,
   channels,
   isMobile,
   cardNodesRef,
@@ -258,9 +260,7 @@ export function ShopShowcaseHub({
         {/* Top Bar: Centered Brand Logo + Name */}
         <header className="flex items-center justify-center px-1 py-1.5">
           <a
-            href={profile.fullUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={brandHref}
             onClick={onHeaderClick}
             className={`inline-flex items-center gap-2 min-w-0 max-w-full hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 rounded-lg px-1 ${style.focusRing}`}
           >

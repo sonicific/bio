@@ -48,6 +48,7 @@ import {
 import { ArrowDown, ArrowUpRight, Check, Copy, Mail } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import {
   type CSSProperties,
   useEffect,
@@ -148,6 +149,10 @@ interface MintifyHubClientProps {
 
 export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const { profile, channels } = shopData;
+  const pathname = usePathname();
+  const currentPageHref = pathname || "/";
+  const getCurrentPageUrl = () =>
+    typeof window !== "undefined" ? window.location.href : profile.fullUrl;
 
   const isDark = useSyncExternalStore(
     subscribeTheme,
@@ -555,22 +560,23 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         method: "fallback_toast",
         share_url: shareUrl,
       });
-      showToast(`Share URL: ${profile.fullUrl}`);
+      showToast(`Share URL: ${shareUrl}`);
     }
   };
 
   const handleCopyDomain = async () => {
     markEngaged("interaction");
-    const copyRes = await copyTextToClipboard(profile.fullUrl);
+    const copyUrl = getCurrentPageUrl();
+    const copyRes = await copyTextToClipboard(copyUrl);
     trackShopEvent(ANALYTICS_EVENTS.PROFILE_DOMAIN_COPIED, shopCtx, {
       domain: profile.domain,
       copy_method: copyRes.method,
       copy_success: copyRes.ok,
     });
     if (copyRes.ok) {
-      showToast(`Copied ${profile.fullUrl}`);
+      showToast(`Copied ${copyUrl}`);
     } else {
-      showToast(profile.fullUrl);
+      showToast(copyUrl);
     }
   };
 
@@ -622,13 +628,14 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
         activeThemeId={activeThemeId}
         themeConfig={themeConfig}
         profile={profile}
+        brandHref={currentPageHref}
         channels={channels}
         isMobile={isMobile}
         cardNodesRef={cardNodesRef}
         onHeaderClick={() => {
           markEngaged("interaction");
           trackShopEvent(ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED, shopCtx, {
-            destination_url: profile.fullUrl,
+            destination_url: getCurrentPageUrl(),
           });
         }}
         onChannelClick={(channel, position) => {
@@ -773,15 +780,13 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
 
               <div className="relative z-10 min-w-0 flex-1 flex flex-col items-start gap-1 text-left">
                 <a
-                  href={profile.fullUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={currentPageHref}
                   onClick={() => {
                     markEngaged("interaction");
                     trackShopEvent(
                       ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED,
                       shopCtx,
-                      { destination_url: profile.fullUrl },
+                      { destination_url: getCurrentPageUrl() },
                     );
                   }}
                   className={`group inline-flex items-center max-w-full hover:opacity-85 transition-opacity duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 rounded-sm ${themeConfig.storeCard.focusRing}`}

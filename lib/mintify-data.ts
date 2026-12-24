@@ -110,6 +110,10 @@ export function getAppBaseUrl(): string {
   const raw = (
     process.env.APP_URL ||
     process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    process.env.NEXT_PUBLIC_VERCEL_URL ||
     ""
   ).trim();
   if (raw && !raw.includes("MY_APP_URL")) {
