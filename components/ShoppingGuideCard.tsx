@@ -15,19 +15,20 @@ import { CheckCircle2, Compass, Globe, Monitor } from "lucide-react";
 interface ShoppingGuideCardProps {
   experience?: BrowserExperienceProfile;
   themeConfig?: ThemeTemplateConfig;
+  customHeading?: string;
 }
 
 export function ShoppingGuideCard({
   experience = SERVER_BROWSER_EXPERIENCE,
   themeConfig = THEME_TEMPLATES.default,
+  customHeading,
 }: ShoppingGuideCardProps) {
   const isVisitFirst = experience.mode === "visit_first";
   const badgeText = isVisitFirst
     ? themeConfig.guide.visitFirstBadgeLabel || experience.badgeLabel
     : experience.badgeLabel;
-  const hasLeadingEmoji = /^\p{Extended_Pictographic}/u.test(
-    experience.guideHeading.trim(),
-  );
+  const headingText = customHeading?.trim() || experience.guideHeading;
+  const hasLeadingEmoji = /^\p{Extended_Pictographic}/u.test(headingText);
 
   return (
     <section
@@ -60,7 +61,7 @@ export function ShoppingGuideCard({
             id="shopping-guide-heading"
             className={`font-headline text-[15.5px] sm:text-[16px] leading-[22px] font-semibold text-shadow-title truncate ${themeConfig.guide.heading}`}
           >
-            {experience.guideHeading}
+            {headingText}
           </h2>
         </div>
 

@@ -2225,7 +2225,7 @@ const THEME_KEY_ALIASES: Record<string, ThemeTemplateId> = {
 };
 
 /**
- * Parses a raw theme key string (from Google Sheet Row 1 Col 3 or URL query `?theme=`).
+ * Parses a raw theme key string (from Google Sheet Row 1 Col 4 or URL query `?theme=`).
  * Case-insensitive and tolerant of spaces, hyphens, underscores, and apostrophes.
  * Returns `null` if blank or unrecognized.
  */

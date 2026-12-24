@@ -1,3 +1,4 @@
+import type { CategoryIconType } from "@/lib/category-icons";
 import { ChannelPlatform } from "@/lib/channel-platforms";
 import type { ThemeTemplateId } from "@/lib/theme-templates";
 
@@ -11,6 +12,8 @@ export interface ShopProfile {
   email: string;
   tagline: string;
   bio: string;
+  /** Optional custom title for the guide / hottest deals section (Row 1, Col 2) */
+  guideTitle?: string;
   wallpaperUrl: string;
   avatarUrl: string;
   theme: ThemeTemplateId;
@@ -44,6 +47,10 @@ export interface ChannelLinkItem {
   subtitle: string;
   /** Optional rich-text segments parsed from Google Sheets cell formatting (Col 2, Row 2+) */
   subtitleRich?: RichTextSegment[];
+  /** Optional link item thumbnail/avatar image URL parsed from Google Sheets (Col 3, Row 2+) */
+  imageUrl?: string;
+  /** Optional category icon type parsed from Google Sheets (Col 4, Row 2+) */
+  category?: CategoryIconType;
   displayDomain?: string;
   href: string;
   actionType: "link" | "contact";
@@ -147,6 +154,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: "sheet-store-0",
     icon: ChannelPlatform.Coffee,
+    category: "coffee",
     title: "EspressoCraft",
     subtitle: "Home espresso tools & barista gear",
     displayDomain: "EspressoCraft.site",
@@ -156,6 +164,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: "sheet-store-1",
     icon: ChannelPlatform.Craft,
+    category: "craft",
     title: "CrochetAura",
     subtitle: "Cozy crochet kits, yarns & handmade crafts",
     displayDomain: "CrochetAura.site",
@@ -165,6 +174,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: "sheet-store-2",
     icon: ChannelPlatform.Fitness,
+    category: "fitness",
     title: "FitCompact",
     subtitle: "Compact home fitness & smart workout gear",
     displayDomain: "FitCompact.space",
@@ -174,6 +184,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: "sheet-store-3",
     icon: ChannelPlatform.Ergonomic,
+    category: "home",
     title: "ComfortGrip",
     subtitle: "Ergonomic grip & everyday comfort accessories",
     displayDomain: "ComfortGrip.site",
@@ -183,6 +194,7 @@ export const DEFAULT_CHANNEL_LINKS: ChannelLinkItem[] = [
   {
     id: "sheet-store-4",
     icon: ChannelPlatform.Lunch,
+    category: "food",
     title: "LunchNest",
     subtitle: "Insulated bento boxes & meal-prep essentials",
     displayDomain: "LunchNest.space",

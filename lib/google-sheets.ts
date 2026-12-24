@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { cache } from 'react';
+import { resolveCategoryIconType } from '@/lib/category-icons';
 import {
   ChannelPlatform,
   enrichDomainEntry,
+  resolveChannelPlatform,
 } from '@/lib/channel-platforms';
 import {
   CONTACT_EMAIL,
@@ -201,7 +203,10 @@ function formatShopNameFromTab(tabName: string): string {
   return spaced.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
+function sanitizeAvatarUrl(
+  raw: string | undefined,
+  driveWidth = 160
+): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (!trimmed || /\s/.test(trimmed)) return undefined;
@@ -231,7 +236,7 @@ function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
       const idParam = parsed.searchParams.get('id');
       const fileId = fileMatch?.[1] || (idParam && /^[a-zA-Z0-9_-]+$/.test(idParam) ? idParam : null);
       if (fileId) {
-        return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w160`;
+        return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w${driveWidth}`;
       }
     }
 
@@ -244,18 +249,21 @@ function sanitizeAvatarUrl(raw: string | undefined): string | undefined {
 function buildProfileFromTab(
   tabName: string | null,
   shopDesc?: string,
+  shopGuideTitle?: string,
   shopAvatarUrl?: string,
   shopTheme?: ThemeTemplateId
 ): ShopProfile {
   const cleanTab = tabName?.trim();
   const avatarUrl = shopAvatarUrl || DEFAULT_AVATAR_URL;
   const theme: ThemeTemplateId = shopTheme || 'default';
+  const guideTitle = shopGuideTitle?.trim() || undefined;
 
   if (!cleanTab) {
     return {
       ...PROFILE,
       tagline: shopDesc || PROFILE.tagline,
       bio: shopDesc || PROFILE.bio,
+      ...(guideTitle ? { guideTitle } : {}),
       avatarUrl,
       theme,
     };
@@ -274,6 +282,7 @@ function buildProfileFromTab(
     email: CONTACT_EMAIL,
     tagline: shopDesc || PROFILE.tagline,
     bio: shopDesc || PROFILE.bio,
+    ...(guideTitle ? { guideTitle } : {}),
     wallpaperUrl: DEFAULT_WALLPAPER_URL,
     avatarUrl,
     theme,
@@ -283,6 +292,31 @@ function buildProfileFromTab(
 const URL_HEADER_KEYS = ['url', 'link', 'domain', 'website', 'href'];
 const DESC_HEADER_KEYS = ['desc', 'description', 'subtitle', 'mo ta', 'mô tả'];
 const TITLE_HEADER_KEYS = ['title', 'name', 'ten', 'tên'];
+const IMAGE_HEADER_KEYS = [
+  'image',
+  'img',
+  'avatar',
+  'photo',
+  'thumbnail',
+  'thumb',
+  'anh',
+  'ảnh',
+  'hinh',
+  'hình',
+];
+const CATEGORY_HEADER_KEYS = [
+  'category',
+  'categories',
+  'cat',
+  'icon',
+  'type',
+  'niche',
+  'tag',
+  'danh muc',
+  'danh mục',
+  'linh vuc',
+  'lĩnh vực',
+];
 
 function isSimpleHeaderRow(row: string[]): boolean {
   const firstCell = (row[0] || '').replace(/^\ufeff/, '').trim().toLowerCase();
@@ -292,7 +326,11 @@ function isSimpleHeaderRow(row: string[]): boolean {
   if (otherCells.length === 0) return true;
 
   return otherCells.every(
-    (cell) => DESC_HEADER_KEYS.includes(cell) || TITLE_HEADER_KEYS.includes(cell)
+    (cell) =>
+      DESC_HEADER_KEYS.includes(cell) ||
+      TITLE_HEADER_KEYS.includes(cell) ||
+      IMAGE_HEADER_KEYS.includes(cell) ||
+      CATEGORY_HEADER_KEYS.includes(cell)
   );
 }
 
@@ -317,8 +355,8 @@ function resolveRowRichSubtitle(
 /**
  * Parses a shop tab using the exact user format:
  * - Tab name = shop displayed domain (and derived shop display name)
- * - Row 1 = Col 1: Shop description | Col 2: Shop avatar URL (optional) | Col 3: Theme template key (optional)
- * - Row 2+ = Col 1: URL | Col 2: Description (optionally rich-formatted via htmlview/sheet)
+ * - Row 1 = Col 1: Shop description | Col 2: Guide title (optional) | Col 3: Shop avatar URL (optional) | Col 4: Theme template key (optional)
+ * - Row 2+ = Col 1: URL | Col 2: Description & price (optionally rich-formatted via htmlview/sheet) | Col 3: Item image URL (optional) | Col 4: Category icon type (optional)
  */
 function parseShopTabMatrix(
   matrix: string[][],
@@ -329,25 +367,31 @@ function parseShopTabMatrix(
   if (!matrix || matrix.length === 0) return null;
 
   let shopDescription: string | undefined;
+  let shopGuideTitle: string | undefined;
   let shopAvatarUrl: string | undefined;
   let shopTheme: ThemeTemplateId | undefined;
   let linkStartIndex = 0;
 
-  // Check Row 1 (index 0): Col 1 = Shop description, Col 2 = Shop avatar URL, Col 3 = Theme key
+  // Check Row 1 (index 0):
+  // Col 1 = Shop description, Col 2 = Guide section title, Col 3 = Shop avatar URL, Col 4 = Theme key
   const line1 = matrix[0] || [];
   const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
   const line1Col1 = (line1[1] || '').trim();
   const line1Col2 = (line1[2] || '').trim();
-  const parsedLine1Theme = parseThemeTemplateKey(line1Col2);
+  const line1Col3 = (line1[3] || '').trim();
+  const parsedLine1Avatar = sanitizeAvatarUrl(line1Col2, 160);
+  const parsedLine1Theme = parseThemeTemplateKey(line1Col3);
 
   if (isSimpleHeaderRow(line1)) {
     linkStartIndex = 1;
   } else if (
     (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
-    (!line1Col0 && (Boolean(sanitizeAvatarUrl(line1Col1)) || Boolean(parsedLine1Theme)))
+    (!line1Col0 &&
+      (Boolean(line1Col1) || Boolean(parsedLine1Avatar) || Boolean(parsedLine1Theme)))
   ) {
     shopDescription = line1Col0 || undefined;
-    shopAvatarUrl = sanitizeAvatarUrl(line1Col1);
+    shopGuideTitle = line1Col1 || undefined;
+    shopAvatarUrl = parsedLine1Avatar;
     shopTheme = parsedLine1Theme ?? 'default';
     linkStartIndex = 1;
     // Skip optional header row on Line 2 right below the shop info row
@@ -360,6 +404,7 @@ function parseShopTabMatrix(
   const profile = buildProfileFromTab(
     resolvedTabName,
     shopDescription,
+    shopGuideTitle,
     shopAvatarUrl,
     shopTheme
   );
@@ -375,6 +420,8 @@ function parseShopTabMatrix(
 
     const col0 = (row[0] || '').replace(/^\ufeff/, '').trim();
     const descVal = (row[1] || '').trim();
+    const itemImageUrl = sanitizeAvatarUrl((row[2] || '').trim(), 480);
+    const categoryRaw = (row[3] || '').trim();
 
     if (!col0) continue;
 
@@ -386,6 +433,12 @@ function parseShopTabMatrix(
     if (safeUrl.startsWith('mailto:')) {
       const emailAddr = safeUrl.slice(7);
       profile.email = emailAddr;
+      const category = resolveCategoryIconType(
+        categoryRaw,
+        ChannelPlatform.Email,
+        descVal || 'Contact Me',
+        safeUrl
+      );
       channels.push({
         id: `${source}-link-${i}`,
         icon: ChannelPlatform.Email,
@@ -393,6 +446,8 @@ function parseShopTabMatrix(
         displayDomain: emailAddr,
         subtitle: descVal || 'Partnerships & inquiries',
         ...(subtitleRich ? { subtitleRich } : {}),
+        ...(itemImageUrl ? { imageUrl: itemImageUrl } : {}),
+        category,
         href: safeUrl,
         actionType: 'contact',
       });
@@ -402,14 +457,27 @@ function parseShopTabMatrix(
     const enriched = enrichDomainEntry(col0);
     const title = enriched.title;
     const desc = descVal || enriched.subtitle;
+    const resolvedIcon = resolveChannelPlatform(
+      categoryRaw || undefined,
+      enriched.href,
+      `${title} ${desc}`
+    );
+    const category = resolveCategoryIconType(
+      categoryRaw,
+      resolvedIcon !== ChannelPlatform.Website ? resolvedIcon : enriched.platform,
+      `${title} ${desc}`,
+      enriched.href
+    );
 
     channels.push({
       id: `${source}-link-${i}`,
-      icon: ChannelPlatform.Website,
+      icon: resolvedIcon,
       title,
       displayDomain: enriched.displayDomain,
       subtitle: desc,
       ...(subtitleRich ? { subtitleRich } : {}),
+      ...(itemImageUrl ? { imageUrl: itemImageUrl } : {}),
+      category,
       href: enriched.href,
       actionType: 'link',
     });

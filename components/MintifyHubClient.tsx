@@ -1,5 +1,6 @@
 "use client";
 
+import { FlashSaleShowcase } from "@/components/FlashSaleShowcase";
 import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
 import {
@@ -173,10 +174,12 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const [bgError, setBgError] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
 
-  // Primary production theme key comes from Google Sheet Row 1 Col 3 via `profile.theme`;
+  // Primary production theme key comes from Google Sheet Row 1 Col 4 via `profile.theme`;
   // optional `?theme=<key>` query param allows instant live preview without editing the sheet.
   const activeThemeId: ThemeTemplateId =
     previewThemeOverride ?? resolveThemeTemplateId(profile.theme);
+  const useFlashSaleShowcase =
+    activeThemeId === "flash-sale" && browserExp.environment !== "tiktok";
   const themeConfig = useMemo(
     () => getThemeTemplateConfig(activeThemeId),
     [activeThemeId],
@@ -479,7 +482,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [shopCtx, channels]);
+  }, [shopCtx, channels, useFlashSaleShowcase]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -611,6 +614,39 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
 
   const canOptimizeWallpaper = isNextImageOptimizable(profile.wallpaperUrl);
   const canOptimizeAvatar = isNextImageOptimizable(profile.avatarUrl);
+
+  if (useFlashSaleShowcase) {
+    return (
+      <FlashSaleShowcase
+        profile={profile}
+        channels={channels}
+        isMobile={isMobile}
+        cardNodesRef={cardNodesRef}
+        onHeaderClick={() => {
+          markEngaged("interaction");
+          trackShopEvent(ANALYTICS_EVENTS.PROFILE_HEADER_CLICKED, shopCtx, {
+            destination_url: profile.fullUrl,
+          });
+        }}
+        onChannelClick={(channel, position) => {
+          markEngaged("interaction");
+          clicksInVisitRef.current += 1;
+          trackLinkClicked(shopCtx, channel, position, {
+            timeToActionMs: getElapsedMs(),
+            isFirstClickInVisit: clicksInVisitRef.current === 1,
+            clicksInVisit: clicksInVisitRef.current,
+          });
+        }}
+        onContactClick={(channel, position) => {
+          markEngaged("interaction");
+          trackShopEvent(ANALYTICS_EVENTS.CONTACT_CLICKED, shopCtx, {
+            channel_id: channel.id,
+            link_position: position,
+          });
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -767,6 +803,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
           <ShoppingGuideCard
             experience={browserExp}
             themeConfig={themeConfig}
+            customHeading={profile.guideTitle}
           />
 
           {/* Store Web Links Stack from Sheet */}
