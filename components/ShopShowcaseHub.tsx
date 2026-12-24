@@ -25,14 +25,9 @@ import type {
 } from "@/lib/theme-templates";
 import {
   ArrowRight,
-  Dumbbell,
   Flame,
   Gem,
-  Gift,
-  Menu,
-  Search,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Truck,
 } from "lucide-react";
@@ -514,13 +509,6 @@ function DefaultMintHeroDecor() {
   );
 }
 
-const STATIC_CATEGORY_TABS = [
-  { id: "all", label: "All", active: true },
-  { id: "fitness", label: "Fitness", active: false },
-  { id: "hobbies", label: "Hobbies", active: false },
-  { id: "tech", label: "Tech", active: false },
-] as const;
-
 export function ShopShowcaseHub({
   activeThemeId,
   themeConfig,
@@ -682,21 +670,14 @@ export function ShopShowcaseHub({
       )}
 
       <div className="relative z-10 w-full max-w-[580px] sm:max-w-[680px] mx-auto px-2.5 sm:px-4 pt-2.5 sm:pt-3.5 flex flex-col gap-3 sm:gap-4">
-        {/* Top Bar: Static Menu Icon | Brand Logo + Name | Static Search Icon */}
-        <header className="flex items-center justify-between gap-2 px-1 py-1">
-          <span
-            aria-hidden="true"
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-lg shrink-0 opacity-90 ${style.headerText}`}
-          >
-            <Menu className="w-6 h-6" strokeWidth={2} />
-          </span>
-
+        {/* Top Bar: Centered Brand Logo + Name */}
+        <header className="flex items-center justify-center px-1 py-1.5">
           <a
             href={profile.fullUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={onHeaderClick}
-            className={`inline-flex items-center gap-2 min-w-0 max-w-[76%] hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 rounded-lg px-1 ${style.focusRing}`}
+            className={`inline-flex items-center gap-2 min-w-0 max-w-full hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 rounded-lg px-1 ${style.focusRing}`}
           >
             {hasCustomShopAvatar ? (
               <span
@@ -731,13 +712,6 @@ export function ShopShowcaseHub({
               )}
             </h1>
           </a>
-
-          <span
-            aria-hidden="true"
-            className={`inline-flex items-center justify-center w-9 h-9 rounded-lg shrink-0 opacity-90 ${style.headerText}`}
-          >
-            <Search className="w-[22px] h-[22px]" strokeWidth={2.1} />
-          </span>
         </header>
 
         <main className="flex flex-col gap-3 sm:gap-4">
@@ -937,48 +911,6 @@ export function ShopShowcaseHub({
             </div>
           </section>
 
-          {/* Category Tab Buttons (All active; Fitness, Hobbies, Tech UI-only; Home removed) */}
-          <nav
-            aria-label="Store categories"
-            className="flex items-center justify-center gap-1.5 sm:gap-2.5 overflow-x-auto no-scrollbar py-0.5"
-          >
-            {STATIC_CATEGORY_TABS.map((tab) => {
-              const isAll = tab.active;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-current={isAll ? "true" : undefined}
-                  className={`inline-flex items-center justify-center gap-1.5 px-4 sm:px-5 py-1.5 sm:py-2 rounded-full border text-[12px] sm:text-[13.5px] font-semibold whitespace-nowrap transition-all shrink-0 ${
-                    isAll
-                      ? `${style.tabActive} cursor-pointer`
-                      : `${style.tabInactive} cursor-default`
-                  }`}
-                >
-                  {tab.id === "fitness" && (
-                    <Dumbbell
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-90"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {tab.id === "hobbies" && (
-                    <Gift
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-90"
-                      aria-hidden="true"
-                    />
-                  )}
-                  {tab.id === "tech" && (
-                    <Smartphone
-                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-90"
-                      aria-hidden="true"
-                    />
-                  )}
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
           {/* Section Heading (Row 1 Col 2 guideTitle) */}
           <section
             id="showcase-deals-grid"
@@ -992,7 +924,9 @@ export function ShopShowcaseHub({
                     aria-hidden="true"
                     className="inline-flex items-center justify-center"
                   >
-                    <Flame className={`w-5 h-5 sm:w-6 sm:h-6 ${style.headingIcon}`} />
+                    <Flame
+                      className={`w-5 h-5 sm:w-6 sm:h-6 ${style.headingIcon}`}
+                    />
                   </span>
                 )}
                 <h2
@@ -1082,7 +1016,7 @@ export function ShopShowcaseHub({
                     className="min-w-0"
                   >
                     <article
-                      className={`group relative h-full overflow-hidden rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-2 sm:p-2.5 flex flex-col gap-2 sm:gap-2.5 touch-manipulation ${
+                      className={`group relative h-full overflow-hidden rounded-xl border hover:-translate-y-0.5 transition-all duration-200 ease-out p-1.5 sm:p-2.5 flex flex-col gap-2 sm:gap-2.5 touch-manipulation ${
                         isFlashSale ? "" : "liquid-glass-card"
                       } ${cardSurface}`}
                     >
