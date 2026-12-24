@@ -388,10 +388,12 @@ export function parseShopTabMatrix(
   const col2Theme = parseThemeTemplateKey(line1Col2);
   const col3Theme = parseThemeTemplateKey(line1Col3);
 
-  const isNew4ColRow1 = Boolean(col2Avatar || col3Theme);
+  // Legacy 3-col format (Ảnh 1): Col B is an avatar URL (and Col C is not),
+  // OR Col B is blank & Col C is a theme key (and Col D is not a theme key).
+  // Any arbitrary note/data in Col D will not hijack a Legacy 3-col tab.
   const isLegacy3ColRow1 =
-    !isNew4ColRow1 &&
-    (Boolean(col1Avatar) || (!line1Col1 && Boolean(col2Theme)));
+    (Boolean(col1Avatar) && !col2Avatar) ||
+    (!line1Col1 && Boolean(col2Theme) && !col3Theme);
 
   const hasRow1Metadata =
     (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
@@ -407,7 +409,7 @@ export function parseShopTabMatrix(
   } else if (hasRow1Metadata) {
     shopDescription = line1Col0 || undefined;
     if (isLegacy3ColRow1) {
-      // Legacy 3-col format: Col 2 = Shop avatar URL, Col 3 = Theme key
+      // Legacy 3-col format: Col 2 = Shop avatar URL, Col 3 = Theme key (ignore Col 4)
       shopGuideTitle = undefined;
       shopAvatarUrl = col1Avatar;
       shopTheme = col2Theme ?? 'default';
@@ -446,10 +448,13 @@ export function parseShopTabMatrix(
     const descVal = (row[1] || '').trim();
     const rawCol2 = (row[2] || '').trim();
     const rawCol3 = (row[3] || '').trim();
-    const itemImageUrl = sanitizeAvatarUrl(rawCol2, 480);
-    // In 4-col format: Col 3 = item image URL, Col 4 = category icon type.
-    // If Col 3 is not a URL and Col 4 is blank, allow legacy Col 3 category fallback.
-    const categoryRaw = rawCol3 || (!itemImageUrl ? rawCol2 : '');
+
+    // Legacy 3-col tabs only use Col A (URL) & Col B (Desc); ignore any extra notes in Col C/D.
+    // New 4-col tabs read Col C strictly as HTTPS image URL and Col D strictly as a known category key.
+    const itemImageUrl = isLegacy3ColRow1
+      ? undefined
+      : sanitizeAvatarUrl(rawCol2, 480);
+    const categoryRaw = isLegacy3ColRow1 ? '' : rawCol3;
 
     if (!col0) continue;
 

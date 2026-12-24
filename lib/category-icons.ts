@@ -416,18 +416,23 @@ const CHANNEL_PLATFORM_TO_CATEGORY: Partial<Record<ChannelPlatform, CategoryIcon
 
 /**
  * Parses a raw Google Sheet Column 4 category value into a typed `CategoryIconType`.
+ * Uses exact normalized key/alias matching by default so arbitrary non-category data
+ * in Column 4 never false-matches short aliases.
  */
 export function parseCategoryIconType(
   raw: string | null | undefined,
+  options?: { allowSubstring?: boolean },
 ): CategoryIconType | null {
   const key = normalizeCategoryKey(raw ?? undefined);
   if (!key) return null;
   if (CATEGORY_ALIAS_LOOKUP[key]) {
     return CATEGORY_ALIAS_LOOKUP[key];
   }
-  for (const [alias, category] of Object.entries(CATEGORY_ALIAS_LOOKUP)) {
-    if (alias.length >= 3 && key.includes(alias)) {
-      return category;
+  if (options?.allowSubstring) {
+    for (const [alias, category] of Object.entries(CATEGORY_ALIAS_LOOKUP)) {
+      if (alias.length >= 3 && key.includes(alias)) {
+        return category;
+      }
     }
   }
   return null;
@@ -435,7 +440,7 @@ export function parseCategoryIconType(
 
 /**
  * Resolves the best `CategoryIconType` for a link item:
- * 1. Explicit Category from Google Sheets Col 4 (Row 2+)
+ * 1. Explicit Category from Google Sheets Col 4 (Row 2+) via exact match
  * 2. Matched `ChannelPlatform` niche
  * 3. Keyword fallback from title/desc/URL
  * 4. Default `"deals"`
@@ -455,7 +460,7 @@ export function resolveCategoryIconType(
 
   const combined = `${titleOrDesc || ""} ${url || ""}`.trim();
   if (combined) {
-    const fromText = parseCategoryIconType(combined);
+    const fromText = parseCategoryIconType(combined, { allowSubstring: true });
     if (fromText) return fromText;
   }
 
