@@ -1093,9 +1093,9 @@ export function ShopShowcaseHub({
                         />
                       )}
 
-                      {/* Left Thumbnail Image (Sheet Col 3, Row 2+) + Top-Left Category Badge (Sheet Col 4, Row 2+) */}
+                      {/* Left Thumbnail Image 1:1 Square (Sheet Col 3, Row 2+) + Top-Left Category Badge (Sheet Col 4, Row 2+) */}
                       <div
-                        className={`relative z-10 shrink-0 w-[44%] sm:w-[46%] min-h-[104px] sm:min-h-[132px] rounded-md sm:rounded-lg overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-black/10 dark:border-white/[0.08]`}
+                        className={`relative z-10 shrink-0 self-start w-[44%] sm:w-[45%] aspect-square rounded-md sm:rounded-lg overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-black/10 dark:border-white/[0.08]`}
                       >
                         {showItemImg ? (
                           // eslint-disable-next-line @next/next/no-img-element
