@@ -44,203 +44,7 @@ interface FlashSaleShowcaseProps {
   onContactClick: (channel: ChannelLinkItem, position: number) => void;
 }
 
-interface ParsedCardCopy {
-  descText: string;
-  descRich?: RichTextSegment[];
-  priceText?: string;
-  priceRich?: RichTextSegment[];
-}
-
-const PRICE_OR_DEAL_REGEX =
-  /(?:(?:from|starting\s+at|starts\s+at|under|only|just|up\s+to|save|extra|flat|get)\s+(?:[$€£¥₫]\s*\d[\d.,]*k?|\d[\d.,]*\s*(?:%|₫|vnd|usd|k)\b(?:\s*off)?)|[$€£¥₫]\s*\d[\d.,]*k?(?:\s*[-–]\s*[$€£¥₫]?\s*\d[\d.,]*k?)?|\d{1,3}\s*%\s*off\b|free\s+shipping\b)/i;
-
-const TRAILING_PRICE_REGEX =
-  /(?:\s*(?:[|•·—–]|-\s+)\s*|\s+)((?:(?:from|starting\s+at|starts\s+at|under|only|just|up\s+to|save|extra|flat)\s+(?:[$€£¥₫]\s*\d[\d.,]*k?|\d[\d.,]*\s*(?:%|₫|vnd|usd|k)\b(?:\s*off)?)|[$€£¥₫]\s*\d[\d.,]*k?(?:\s*[-–]\s*[$€£¥₫]?\s*\d[\d.,]*k?)?|\d{1,3}\s*%\s*off\b)[^|•·\n]*)$/i;
-
-function looksLikePriceOrDeal(text: string): boolean {
-  return PRICE_OR_DEAL_REGEX.test(text.trim());
-}
-
-function splitRichSegmentsByNewline(
-  segments: RichTextSegment[],
-): RichTextSegment[][] {
-  const lines: RichTextSegment[][] = [[]];
-  for (const seg of segments) {
-    const parts = seg.text.split("\n");
-    parts.forEach((part, idx) => {
-      if (idx > 0) {
-        lines.push([]);
-      }
-      if (part.length > 0) {
-        lines[lines.length - 1].push({ ...seg, text: part });
-      }
-    });
-  }
-  return lines.filter((line) => line.some((seg) => seg.text.trim().length > 0));
-}
-
-function sliceRichSegmentsAtOffset(
-  segments: RichTextSegment[],
-  splitIndex: number,
-  skipMatchLength = 0,
-): { before: RichTextSegment[]; after: RichTextSegment[] } {
-  const before: RichTextSegment[] = [];
-  const after: RichTextSegment[] = [];
-  const afterStart = splitIndex + skipMatchLength;
-  let cursor = 0;
-
-  for (const seg of segments) {
-    const segStart = cursor;
-    const segEnd = cursor + seg.text.length;
-    cursor = segEnd;
-
-    if (segEnd <= splitIndex) {
-      before.push(seg);
-    } else if (segStart >= afterStart) {
-      after.push(seg);
-    } else {
-      if (segStart < splitIndex) {
-        const left = seg.text.slice(0, splitIndex - segStart);
-        if (left) before.push({ ...seg, text: left });
-      }
-      if (segEnd > afterStart) {
-        const right = seg.text.slice(Math.max(0, afterStart - segStart));
-        if (right) after.push({ ...seg, text: right });
-      }
-    }
-  }
-
-  return { before, after };
-}
-
-function trimRichSegments(segments: RichTextSegment[]): RichTextSegment[] {
-  const copy = segments.map((s) => ({ ...s }));
-  while (copy.length > 0) {
-    copy[0].text = copy[0].text.replace(/^[\s|•·—–-]+/, "");
-    if (!copy[0].text) copy.shift();
-    else break;
-  }
-  while (copy.length > 0) {
-    const last = copy[copy.length - 1];
-    last.text = last.text.replace(/[\s|•·—–-]+$/, "");
-    if (!last.text) copy.pop();
-    else break;
-  }
-  return copy;
-}
-
-function parseCardDescAndPrice(
-  subtitle: string,
-  subtitleRich?: RichTextSegment[],
-): ParsedCardCopy {
-  if (subtitleRich && subtitleRich.length > 0) {
-    const richLines = splitRichSegmentsByNewline(subtitleRich);
-    if (richLines.length >= 2) {
-      const lastLine = richLines[richLines.length - 1];
-      const lastPlain = lastLine.map((s) => s.text).join("").trim();
-      const lastHasHighlight =
-        looksLikePriceOrDeal(lastPlain) ||
-        lastLine.some((s) => Boolean(s.color || s.bold));
-
-      if (lastHasHighlight) {
-        const descMerged: RichTextSegment[] = [];
-        richLines.slice(0, -1).forEach((line, idx) => {
-          if (idx > 0) descMerged.push({ text: "\n" });
-          descMerged.push(...line);
-        });
-        return {
-          descText: descMerged.map((s) => s.text).join("").trim(),
-          descRich: trimRichSegments(descMerged),
-          priceText: lastPlain,
-          priceRich: trimRichSegments(lastLine),
-        };
-      }
-    }
-
-    const fullPlain = subtitleRich.map((s) => s.text).join("");
-    const match = fullPlain.match(TRAILING_PRICE_REGEX);
-    if (match && typeof match.index === "number" && match[1]) {
-      const priceText = match[1].trim();
-      const sepLen = match[0].length - match[1].length;
-      const { before, after } = sliceRichSegmentsAtOffset(
-        subtitleRich,
-        match.index,
-        sepLen,
-      );
-      const cleanBefore = trimRichSegments(before);
-      const cleanAfter = trimRichSegments(after);
-      if (cleanBefore.length > 0 && cleanAfter.length > 0) {
-        return {
-          descText: cleanBefore.map((s) => s.text).join("").trim(),
-          descRich: cleanBefore,
-          priceText,
-          priceRich: cleanAfter,
-        };
-      }
-    }
-
-    if (looksLikePriceOrDeal(fullPlain) && fullPlain.trim().length <= 28) {
-      return {
-        descText: "",
-        priceText: fullPlain.trim(),
-        priceRich: trimRichSegments(subtitleRich),
-      };
-    }
-
-    return {
-      descText: fullPlain.trim(),
-      descRich: subtitleRich,
-    };
-  }
-
-  const trimmed = (subtitle || "").trim();
-  if (!trimmed) {
-    return { descText: "" };
-  }
-
-  const lines = trimmed
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  if (lines.length >= 2) {
-    const lastLine = lines[lines.length - 1];
-    if (looksLikePriceOrDeal(lastLine)) {
-      return {
-        descText: lines.slice(0, -1).join(" · "),
-        priceText: lastLine,
-      };
-    }
-  }
-
-  const match = trimmed.match(TRAILING_PRICE_REGEX);
-  if (match && typeof match.index === "number" && match[1]) {
-    const descPart = trimmed
-      .slice(0, match.index)
-      .replace(/[\s|•·—–-]+$/, "")
-      .trim();
-    const pricePart = match[1].trim();
-    if (descPart && pricePart) {
-      return {
-        descText: descPart,
-        priceText: pricePart,
-      };
-    }
-  }
-
-  if (looksLikePriceOrDeal(trimmed) && trimmed.length <= 28) {
-    return {
-      descText: "",
-      priceText: trimmed,
-    };
-  }
-
-  return { descText: trimmed };
-}
-
-function renderRichSegments(
-  segments: RichTextSegment[],
-  inheritDefaultColor = false,
-) {
+function renderRichSegments(segments: RichTextSegment[]) {
   return segments.map((seg, segIdx) => {
     const hasFormatting = Boolean(
       seg.color || seg.bold || seg.italic || seg.underline || seg.strikethrough,
@@ -253,7 +57,7 @@ function renderRichSegments(
       "--rt-light"?: string;
       "--rt-dark"?: string;
     } = {};
-    if (seg.color && !inheritDefaultColor) {
+    if (seg.color) {
       inlineStyle["--rt-light"] = seg.color;
       inlineStyle["--rt-dark"] = seg.darkColor || seg.color;
     }
@@ -262,7 +66,7 @@ function renderRichSegments(
     }
 
     const classNames = [
-      seg.color && !inheritDefaultColor ? "sheet-rich-color" : "",
+      seg.color ? "sheet-rich-color" : "",
       seg.bold ? "font-bold" : "",
       seg.italic ? "italic" : "",
       seg.underline && !seg.strikethrough ? "underline underline-offset-2" : "",
@@ -330,7 +134,11 @@ function BrandShoppingBagIcon() {
   );
 }
 
-function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" }) {
+function HeroSlideArtwork({
+  variant,
+}: {
+  variant: "gift" | "flash" | "verified";
+}) {
   if (variant === "flash") {
     return (
       <svg
@@ -345,7 +153,14 @@ function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" 
             <stop offset="60%" stopColor="#EA580C" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#EA580C" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="fs-bolt-grad" x1="65" y1="30" x2="135" y2="145" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="fs-bolt-grad"
+            x1="65"
+            y1="30"
+            x2="135"
+            y2="145"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0%" stopColor="#FEF08A" />
             <stop offset="50%" stopColor="#F59E0B" />
             <stop offset="100%" stopColor="#EA580C" />
@@ -423,7 +238,14 @@ function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" 
             <stop offset="65%" stopColor="#C2410C" stopOpacity="0.18" />
             <stop offset="100%" stopColor="#0B0E1D" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="fs-shield-grad" x1="56" y1="36" x2="136" y2="140" gradientUnits="userSpaceOnUse">
+          <linearGradient
+            id="fs-shield-grad"
+            x1="56"
+            y1="36"
+            x2="136"
+            y2="140"
+            gradientUnits="userSpaceOnUse"
+          >
             <stop offset="0%" stopColor="#FDE68A" />
             <stop offset="52%" stopColor="#F59E0B" />
             <stop offset="100%" stopColor="#B45309" />
@@ -495,19 +317,47 @@ function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" 
           <stop offset="55%" stopColor="#DC2626" stopOpacity="0.26" />
           <stop offset="100%" stopColor="#DC2626" stopOpacity="0" />
         </radialGradient>
-        <linearGradient id="fs-box-front" x1="48" y1="92" x2="104" y2="152" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="fs-box-front"
+          x1="48"
+          y1="92"
+          x2="104"
+          y2="152"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0%" stopColor="#FDE2B8" />
           <stop offset="100%" stopColor="#E6B27E" />
         </linearGradient>
-        <linearGradient id="fs-box-side" x1="104" y1="92" x2="156" y2="152" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="fs-box-side"
+          x1="104"
+          y1="92"
+          x2="156"
+          y2="152"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0%" stopColor="#D79A63" />
           <stop offset="100%" stopColor="#9A6138" />
         </linearGradient>
-        <linearGradient id="fs-lid-top" x1="42" y1="74" x2="158" y2="108" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="fs-lid-top"
+          x1="42"
+          y1="74"
+          x2="158"
+          y2="108"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0%" stopColor="#FFF0D6" />
           <stop offset="100%" stopColor="#E7B37F" />
         </linearGradient>
-        <linearGradient id="fs-badge-red" x1="74" y1="6" x2="150" y2="82" gradientUnits="userSpaceOnUse">
+        <linearGradient
+          id="fs-badge-red"
+          x1="74"
+          y1="6"
+          x2="150"
+          y2="82"
+          gradientUnits="userSpaceOnUse"
+        >
           <stop offset="0%" stopColor="#EF4444" />
           <stop offset="55%" stopColor="#DC2626" />
           <stop offset="100%" stopColor="#991B1B" />
@@ -574,9 +424,15 @@ function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" 
       {/* 3D Isometric Gift Box */}
       <g transform="translate(4, 10)">
         {/* Front-left face */}
-        <polygon points="44,94 102,110 102,148 44,134" fill="url(#fs-box-front)" />
+        <polygon
+          points="44,94 102,110 102,148 44,134"
+          fill="url(#fs-box-front)"
+        />
         {/* Front-right face */}
-        <polygon points="102,110 156,94 156,134 102,148" fill="url(#fs-box-side)" />
+        <polygon
+          points="102,110 156,94 156,134 102,148"
+          fill="url(#fs-box-side)"
+        />
         {/* Vertical crimson ribbon front-left */}
         <polygon points="67,100 81,104 81,143 67,139" fill="#DC2626" />
         {/* Vertical crimson ribbon front-right */}
@@ -602,7 +458,14 @@ function HeroSlideArtwork({ variant }: { variant: "gift" | "flash" | "verified" 
           stroke="#FCA5A5"
           strokeWidth="1.2"
         />
-        <circle cx="100" cy="82" r="5" fill="#B91C1C" stroke="#FCA5A5" strokeWidth="1" />
+        <circle
+          cx="100"
+          cy="82"
+          r="5"
+          fill="#B91C1C"
+          stroke="#FCA5A5"
+          strokeWidth="1"
+        />
       </g>
     </svg>
   );
@@ -627,7 +490,9 @@ export function FlashSaleShowcase({
   const [activeSlide, setActiveSlide] = useState(0);
   const [isCarouselPaused, setIsCarouselPaused] = useState(false);
   const [headerAvatarError, setHeaderAvatarError] = useState(false);
-  const [failedItemImages, setFailedItemImages] = useState<Record<string, boolean>>({});
+  const [failedItemImages, setFailedItemImages] = useState<
+    Record<string, boolean>
+  >({});
   const touchStartXRef = useRef<number | null>(null);
 
   const storeCount = channels.length;
@@ -637,7 +502,8 @@ export function FlashSaleShowcase({
       headlineLead: `${storeCount > 0 ? storeCount : 10} Stores.`,
       headlineAccent: "Incredible Deals.",
       subtitle:
-        profile.tagline && profile.tagline !== "Curated Stores · Lifestyle · Essentials"
+        profile.tagline &&
+        profile.tagline !== "Curated Stores · Lifestyle · Essentials"
           ? profile.tagline
           : "Clever finds, exciting deals & everyday favorites.",
       ctaLabel: "Explore Today's Deals",
@@ -655,7 +521,8 @@ export function FlashSaleShowcase({
       id: "verified",
       headlineLead: "Direct Links.",
       headlineAccent: "Verified Stores.",
-      subtitle: "Fast U.S. shipping & secure checkout straight from official shops.",
+      subtitle:
+        "Fast U.S. shipping & secure checkout straight from official shops.",
       ctaLabel: "Browse All Stores",
       artwork: "verified" as const,
     },
@@ -820,7 +687,9 @@ export function FlashSaleShowcase({
                   <div className="relative z-10 flex-1 min-w-0 flex flex-col items-start text-left max-w-[64%]">
                     <h2 className="font-headline text-[19px] sm:text-[27px] leading-[1.12] font-extrabold italic tracking-tight">
                       <span className="text-white">{slide.headlineLead}</span>{" "}
-                      <span className="text-[#FBBF24]">{slide.headlineAccent}</span>
+                      <span className="text-[#FBBF24]">
+                        {slide.headlineAccent}
+                      </span>
                     </h2>
                     <p className="mt-1.5 sm:mt-2 font-body text-[11.5px] sm:text-[14px] leading-snug text-slate-200/90 line-clamp-2 max-w-[330px]">
                       {slide.subtitle}
@@ -854,7 +723,7 @@ export function FlashSaleShowcase({
             <div
               role="tablist"
               aria-label="Carousel slides"
-              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2"
+              className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5"
             >
               {slides.map((slide, idx) => {
                 const isActive = idx === activeSlide;
@@ -868,8 +737,8 @@ export function FlashSaleShowcase({
                     onClick={() => setActiveSlide(idx)}
                     className={`rounded-full transition-all duration-300 cursor-pointer ${
                       isActive
-                        ? "w-2.5 h-2.5 bg-[#FBBF24] shadow-[0_0_8px_rgba(251,191,36,0.75)]"
-                        : "w-2 h-2 bg-white/30 hover:bg-white/50"
+                        ? "w-1.5 h-1.5 bg-[#FBBF24] shadow-[0_0_6px_rgba(251,191,36,0.75)]"
+                        : "w-1.5 h-1.5 bg-white/30 hover:bg-white/50"
                     }`}
                   />
                 );
@@ -941,13 +810,22 @@ export function FlashSaleShowcase({
                   }`}
                 >
                   {tab.id === "fitness" && (
-                    <Dumbbell className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90" aria-hidden="true" />
+                    <Dumbbell
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90"
+                      aria-hidden="true"
+                    />
                   )}
                   {tab.id === "hobbies" && (
-                    <Gift className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90" aria-hidden="true" />
+                    <Gift
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90"
+                      aria-hidden="true"
+                    />
                   )}
                   {tab.id === "tech" && (
-                    <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90" aria-hidden="true" />
+                    <Smartphone
+                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/90"
+                      aria-hidden="true"
+                    />
                   )}
                   <span>{tab.label}</span>
                 </button>
@@ -992,7 +870,14 @@ export function FlashSaleShowcase({
                   strokeLinecap="round"
                 />
                 <defs>
-                  <linearGradient id="fs-swoosh" x1="4" y1="4" x2="176" y2="4" gradientUnits="userSpaceOnUse">
+                  <linearGradient
+                    id="fs-swoosh"
+                    x1="4"
+                    y1="4"
+                    x2="176"
+                    y2="4"
+                    gradientUnits="userSpaceOnUse"
+                  >
                     <stop offset="0%" stopColor="#F97316" stopOpacity="0.1" />
                     <stop offset="35%" stopColor="#F97316" />
                     <stop offset="65%" stopColor="#FBBF24" />
@@ -1016,10 +901,6 @@ export function FlashSaleShowcase({
                 const catMeta = getCategoryIconMeta(categoryKey);
                 const showItemImg =
                   Boolean(channel.imageUrl) && !failedItemImages[channel.id];
-                const copy = parseCardDescAndPrice(
-                  channel.subtitle,
-                  channel.subtitleRich,
-                );
 
                 return (
                   <li
@@ -1034,10 +915,10 @@ export function FlashSaleShowcase({
                     }}
                     className="min-w-0"
                   >
-                    <article className="group relative h-full overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.13] bg-gradient-to-br from-[#191E34]/95 via-[#131729]/95 to-[#0E1221]/95 hover:border-[#F97316]/65 hover:-translate-y-0.5 transition-all duration-200 ease-out shadow-[0_10px_26px_-10px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] p-1.5 sm:p-2.5 flex items-stretch gap-1.5 sm:gap-2.5 touch-manipulation">
+                    <article className="group relative h-full overflow-hidden rounded-lg sm:rounded-xl border border-white/[0.13] bg-gradient-to-br from-[#191E34]/95 via-[#131729]/95 to-[#0E1221]/95 hover:border-[#F97316]/65 hover:-translate-y-0.5 transition-all duration-200 ease-out shadow-[0_10px_26px_-10px_rgba(0,0,0,0.75),inset_0_1px_0_rgba(255,255,255,0.08)] p-1.5 sm:p-2.5 flex items-stretch gap-1.5 sm:gap-2.5 touch-manipulation">
                       {/* Left Thumbnail Image (Sheet Col 3, Row 2+) + Top-Left Category Badge (Sheet Col 4, Row 2+) */}
                       <div
-                        className={`relative shrink-0 w-[44%] sm:w-[46%] min-h-[104px] sm:min-h-[132px] rounded-lg sm:rounded-xl overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-white/[0.08]`}
+                        className={`relative shrink-0 w-[44%] sm:w-[46%] min-h-[104px] sm:min-h-[132px] rounded-md sm:rounded-lg overflow-hidden bg-gradient-to-br ${catMeta.fallbackBg} border border-white/[0.08]`}
                       >
                         {showItemImg ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -1076,7 +957,7 @@ export function FlashSaleShowcase({
                         </span>
                       </div>
 
-                      {/* Right Content Column: Title, Desc, Price (from Desc), Shop Now CTA */}
+                      {/* Right Content Column: Title, Desc (preserves Sheet newlines & rich formatting), Shop Now CTA */}
                       <div className="min-w-0 flex-1 flex flex-col justify-between py-0.5 text-left">
                         <div className="min-w-0">
                           <h3 className="font-headline text-[11.5px] sm:text-[15px] font-bold leading-[1.2] text-white truncate">
@@ -1093,7 +974,9 @@ export function FlashSaleShowcase({
                                 rel={
                                   isMobile ? undefined : "noopener noreferrer"
                                 }
-                                onClick={() => onContactClick(channel, index + 1)}
+                                onClick={() =>
+                                  onContactClick(channel, index + 1)
+                                }
                                 className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-sm"
                               >
                                 {channel.title}
@@ -1103,7 +986,9 @@ export function FlashSaleShowcase({
                                 href={channel.href}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                onClick={() => onChannelClick(channel, index + 1)}
+                                onClick={() =>
+                                  onChannelClick(channel, index + 1)
+                                }
                                 className="block max-w-full truncate after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-sm"
                               >
                                 {channel.title}
@@ -1111,28 +996,17 @@ export function FlashSaleShowcase({
                             )}
                           </h3>
 
-                          {copy.descText && (
-                            <p
-                              className={`mt-0.5 sm:mt-1 font-body text-[9.5px] sm:text-[11.5px] leading-[1.28] text-slate-300/85 break-words ${
-                                copy.priceText ? "line-clamp-2" : "line-clamp-3"
-                              }`}
-                            >
-                              {copy.descRich && copy.descRich.length > 0
-                                ? renderRichSegments(copy.descRich)
-                                : copy.descText}
+                          {channel.subtitle && (
+                            <p className="mt-1 font-body text-[10px] sm:text-[12px] leading-[1.35] text-slate-300/90 whitespace-pre-line break-words">
+                              {channel.subtitleRich &&
+                              channel.subtitleRich.length > 0
+                                ? renderRichSegments(channel.subtitleRich)
+                                : channel.subtitle}
                             </p>
                           )}
                         </div>
 
-                        <div className="mt-1.5 sm:mt-2 flex flex-col gap-1 sm:gap-1.5">
-                          {copy.priceText && (
-                            <p className="font-headline text-[10.5px] sm:text-[13.5px] font-extrabold leading-tight text-[#FACC15] truncate">
-                              {copy.priceRich && copy.priceRich.length > 0
-                                ? renderRichSegments(copy.priceRich)
-                                : copy.priceText}
-                            </p>
-                          )}
-
+                        <div className="mt-2">
                           <span
                             aria-hidden="true"
                             className="copy-cta-primary pointer-events-none inline-flex items-center justify-center gap-0.5 sm:gap-1 w-full py-1 sm:py-1.5 px-1.5 sm:px-2.5 rounded-full bg-gradient-to-r from-[#FF7A18] via-[#FF5A12] to-[#E63E00] border border-[#FDBA74]/40 text-white text-[9.5px] sm:text-[12px] font-bold leading-none whitespace-nowrap shadow-[0_4px_12px_-2px_rgba(249,115,22,0.55)] group-hover:brightness-110 group-active:scale-[0.97] transition-all"
