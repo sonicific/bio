@@ -1,7 +1,7 @@
 "use client";
 
-import { FlashSaleShowcase } from "@/components/FlashSaleShowcase";
 import { LiquidGlassHeader } from "@/components/LiquidGlassHeader";
+import { ShopShowcaseHub } from "@/components/ShopShowcaseHub";
 import { ShoppingGuideCard } from "@/components/ShoppingGuideCard";
 import {
   ThemeBackdropDecorations,
@@ -178,8 +178,9 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   // optional `?theme=<key>` query param allows instant live preview without editing the sheet.
   const activeThemeId: ThemeTemplateId =
     previewThemeOverride ?? resolveThemeTemplateId(profile.theme);
-  const useFlashSaleShowcase =
-    activeThemeId === "flash-sale" && browserExp.environment !== "tiktok";
+  // Use the Showcase Hub layout across all theme templates on Facebook & other non-TikTok apps/browsers;
+  // keep the existing copy-first layout unchanged for TikTok in-app browser.
+  const useShowcaseHub = browserExp.environment !== "tiktok";
   const themeConfig = useMemo(
     () => getThemeTemplateConfig(activeThemeId),
     [activeThemeId],
@@ -482,7 +483,7 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
       observer.disconnect();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [shopCtx, channels, useFlashSaleShowcase]);
+  }, [shopCtx, channels, useShowcaseHub]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -615,9 +616,11 @@ export function MintifyHubClient({ shopData }: MintifyHubClientProps) {
   const canOptimizeWallpaper = isNextImageOptimizable(profile.wallpaperUrl);
   const canOptimizeAvatar = isNextImageOptimizable(profile.avatarUrl);
 
-  if (useFlashSaleShowcase) {
+  if (useShowcaseHub) {
     return (
-      <FlashSaleShowcase
+      <ShopShowcaseHub
+        activeThemeId={activeThemeId}
+        themeConfig={themeConfig}
         profile={profile}
         channels={channels}
         isMobile={isMobile}

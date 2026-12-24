@@ -353,12 +353,16 @@ function resolveRowRichSubtitle(
 }
 
 /**
- * Parses a shop tab using the exact user format:
+ * Parses a shop tab supporting both Google Sheet formats seamlessly:
  * - Tab name = shop displayed domain (and derived shop display name)
- * - Row 1 = Col 1: Shop description | Col 2: Guide title (optional) | Col 3: Shop avatar URL (optional) | Col 4: Theme template key (optional)
- * - Row 2+ = Col 1: URL | Col 2: Description & price (optionally rich-formatted via htmlview/sheet) | Col 3: Item image URL (optional) | Col 4: Category icon type (optional)
+ * - Legacy 3-column format (TikTok tabs):
+ *     Row 1  = Col 1: Shop description | Col 2: Shop avatar URL (optional) | Col 3: Theme key (optional)
+ *     Row 2+ = Col 1: URL | Col 2: Description (optionally rich-formatted)
+ * - New 4-column format (Facebook & other apps/browsers):
+ *     Row 1  = Col 1: Shop description | Col 2: Guide title (optional) | Col 3: Shop avatar URL (optional) | Col 4: Theme key (optional)
+ *     Row 2+ = Col 1: URL | Col 2: Description (optionally rich-formatted) | Col 3: Item image URL (optional) | Col 4: Category icon type (optional)
  */
-function parseShopTabMatrix(
+export function parseShopTabMatrix(
   matrix: string[][],
   resolvedTabName: string | null,
   source: 'google-sheet' | 'attached-sheet',
@@ -372,27 +376,47 @@ function parseShopTabMatrix(
   let shopTheme: ThemeTemplateId | undefined;
   let linkStartIndex = 0;
 
-  // Check Row 1 (index 0):
-  // Col 1 = Shop description, Col 2 = Guide section title, Col 3 = Shop avatar URL, Col 4 = Theme key
+  // Auto-detect Row 1 format (legacy 3-col vs new 4-col):
   const line1 = matrix[0] || [];
   const line1Col0 = (line1[0] || '').replace(/^\ufeff/, '').trim();
   const line1Col1 = (line1[1] || '').trim();
   const line1Col2 = (line1[2] || '').trim();
   const line1Col3 = (line1[3] || '').trim();
-  const parsedLine1Avatar = sanitizeAvatarUrl(line1Col2, 160);
-  const parsedLine1Theme = parseThemeTemplateKey(line1Col3);
+
+  const col1Avatar = sanitizeAvatarUrl(line1Col1, 160);
+  const col2Avatar = sanitizeAvatarUrl(line1Col2, 160);
+  const col2Theme = parseThemeTemplateKey(line1Col2);
+  const col3Theme = parseThemeTemplateKey(line1Col3);
+
+  const isNew4ColRow1 = Boolean(col2Avatar || col3Theme);
+  const isLegacy3ColRow1 =
+    !isNew4ColRow1 &&
+    (Boolean(col1Avatar) || (!line1Col1 && Boolean(col2Theme)));
+
+  const hasRow1Metadata =
+    (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
+    (!line1Col0 &&
+      (Boolean(line1Col1) ||
+        Boolean(col1Avatar) ||
+        Boolean(col2Avatar) ||
+        Boolean(col2Theme) ||
+        Boolean(col3Theme)));
 
   if (isSimpleHeaderRow(line1)) {
     linkStartIndex = 1;
-  } else if (
-    (line1Col0 && !isUrlOrEmailCell(line1Col0)) ||
-    (!line1Col0 &&
-      (Boolean(line1Col1) || Boolean(parsedLine1Avatar) || Boolean(parsedLine1Theme)))
-  ) {
+  } else if (hasRow1Metadata) {
     shopDescription = line1Col0 || undefined;
-    shopGuideTitle = line1Col1 || undefined;
-    shopAvatarUrl = parsedLine1Avatar;
-    shopTheme = parsedLine1Theme ?? 'default';
+    if (isLegacy3ColRow1) {
+      // Legacy 3-col format: Col 2 = Shop avatar URL, Col 3 = Theme key
+      shopGuideTitle = undefined;
+      shopAvatarUrl = col1Avatar;
+      shopTheme = col2Theme ?? 'default';
+    } else {
+      // New 4-col format: Col 2 = Guide title, Col 3 = Shop avatar URL, Col 4 = Theme key
+      shopGuideTitle = line1Col1 || undefined;
+      shopAvatarUrl = col2Avatar;
+      shopTheme = col3Theme ?? (!col2Avatar ? col2Theme : null) ?? 'default';
+    }
     linkStartIndex = 1;
     // Skip optional header row on Line 2 right below the shop info row
     const line2 = matrix[1];
@@ -420,8 +444,12 @@ function parseShopTabMatrix(
 
     const col0 = (row[0] || '').replace(/^\ufeff/, '').trim();
     const descVal = (row[1] || '').trim();
-    const itemImageUrl = sanitizeAvatarUrl((row[2] || '').trim(), 480);
-    const categoryRaw = (row[3] || '').trim();
+    const rawCol2 = (row[2] || '').trim();
+    const rawCol3 = (row[3] || '').trim();
+    const itemImageUrl = sanitizeAvatarUrl(rawCol2, 480);
+    // In 4-col format: Col 3 = item image URL, Col 4 = category icon type.
+    // If Col 3 is not a URL and Col 4 is blank, allow legacy Col 3 category fallback.
+    const categoryRaw = rawCol3 || (!itemImageUrl ? rawCol2 : '');
 
     if (!col0) continue;
 
